@@ -1,10 +1,22 @@
 # Changelog
 
-## Unreleased
+## 1.11.3 — 2026-11-28
+
+Logged-in media sessions download audio again: the images ship yt-dlp 2026.11.23.
 
 ### Changes
 
 - **Logged-in media sessions get audio formats again:** the images now ship yt-dlp 2026.11.23, installed from PyPI with a pinned version and wheel hash, instead of the Alpine package. The Alpine-packaged yt-dlp 2026.10.21 can no longer solve YouTube's player challenges, which left logged-in media sessions with "Requested format is not available" for every track. Deno and the EJS challenge solver (`yt-dlp-ejs` 0.8.0) stay as before, and the release smoke test now fails an image whose yt-dlp is older than 2026.11.23 or lacks either of them.
+
+### Upgrade from v1.11.2
+
+Use the checksum-verified v1.11.3 CLI and Compose files from this release. Preserve
+private configuration, proxy settings, mounts, cookies and the database volume.
+Run `ytmdlctl update --channel stable --target 1.11.3 --dry-run` before
+`ytmdlctl update --channel stable --target 1.11.3`. The database stays at schema 24;
+there is no migration. Keep a verified backup. Protect the media separately; the
+database dump does not contain music files.
+With the single image, pull the image and recreate the stack instead.
 
 ## 1.11.2 — 2026-11-27
 
