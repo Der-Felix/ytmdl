@@ -106,11 +106,11 @@ Python 3 and Docker (or add `--engine podman`):
 python3 scripts/smoke-release-containers.py \
   --backend ytmdl-backend:release-smoke \
   --frontend ytmdl-frontend:release-smoke \
-  --version 1.11.3
+  --version 1.11.4
 
 # The single image (Containerfile.all-in-one, built from the repository root)
 docker build -f Containerfile.all-in-one -t ytmdl:release-smoke .
-python3 scripts/smoke-release-containers.py --all-in-one ytmdl:release-smoke --version 1.11.3
+python3 scripts/smoke-release-containers.py --all-in-one ytmdl:release-smoke --version 1.11.4
 ```
 
 The test creates uniquely named networks, disposable PostgreSQL 18,
