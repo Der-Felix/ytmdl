@@ -131,6 +131,66 @@ func TestNoUsableFormatIsNeverCached(t *testing.T) {
 	}
 }
 
+// A phrase that only a warning carries never decides: the failure is
+// classified by the text --no-warnings used to leave. A logged-in session
+// prints routine warnings; none of them may turn a missing video into a
+// provider pause or a session failure.
+func TestWarningsDoNotReachThePreExistingRules(t *testing.T) {
+	const videoUnavailable = "ERROR: [youtube] 0aBcDeFgHiJ: Video unavailable"
+	cause := errors.New("exit status 1")
+	for _, warning := range []string{
+		"WARNING: [youtube] 0aBcDeFgHiJ: HTTP Error 429: Too Many Requests. Retrying (1/3)...",
+		"WARNING: [youtube] 0aBcDeFgHiJ: The current session has been rate-limited by YouTube for up to an hour",
+		"WARNING: [youtube] 0aBcDeFgHiJ: Sign in to confirm you're not a bot. Retrying with another client",
+		"WARNING: [youtube] The provided YouTube account cookies are no longer valid. They have likely been rotated in the browser as a security measure. Your cookies are expired.",
+		"WARNING: [youtube] 0aBcDeFgHiJ: Unable to download API page: The read operation timed out; retrying",
+		"WARNING: [youtube] 0aBcDeFgHiJ: login required for this client, skipping",
+		// A multi-line warning: the continuation carries no prefix.
+		"WARNING: [youtube] Unable to fetch the player\ntry again later: connection reset by peer",
+		"Deprecated Feature: Support for Python 3.9 has been deprecated. Please update to Python 3.10 or above",
+	} {
+		for _, classify := range []func(string, error) error{ClassifyError, classifyDownloadError} {
+			err := classify(warning+"\n"+videoUnavailable, cause)
+			if code := apperr.CodeOf(err); code != apperr.CodeMediaUnavailable {
+				t.Errorf("%q: code = %s, want MEDIA_UNAVAILABLE from the ERROR line alone", warning, code)
+			}
+		}
+	}
+
+	// An unknown error next to a network warning stays a plain download
+	// failure; the warning does not make it a provider outage.
+	err := classifyDownloadError("WARNING: [youtube] x: connection reset by peer; retrying\nERROR: unable to rename file", cause)
+	if code := apperr.CodeOf(err); code != apperr.CodeDownloadFailed {
+		t.Fatalf("download code = %s, want DOWNLOAD_FAILED", code)
+	}
+
+	// The 2026-11-27 sample with yt-dlp's warning still reaches the
+	// extraction rule, which alone reads warnings.
+	if code := apperr.CodeOf(ClassifyError(challengeSample, cause)); code != apperr.CodeToolExtractionBroken {
+		t.Fatalf("incident sample = %s, want TOOL_EXTRACTION_BROKEN", code)
+	}
+}
+
+// challengeSample is the incident as yt-dlp prints it without --no-warnings.
+const challengeSample = warnNChallenge + "\n" + warnSignature + "\n" + warnImagesOnly + "\n" + stderrRequestedFormat
+
+func TestWithoutWarnings(t *testing.T) {
+	cases := map[string]string{
+		stderrRequestedFormat: stderrRequestedFormat,
+		challengeSample:       stderrRequestedFormat,
+		// A warning's continuation goes with it; an error's stays.
+		"WARNING: a\n  continued\nERROR: b\n  error detail": "ERROR: b\n  error detail",
+		// A progress line ends a warning.
+		"WARNING: a\n[youtube] x: Downloading webpage\nERROR: b":  "[youtube] x: Downloading webpage\nERROR: b",
+		"plain line\nWARNING: a\nDeprecated Feature: c\nERROR: b": "plain line\nERROR: b",
+	}
+	for in, want := range cases {
+		if got := withoutWarnings(in); got != want {
+			t.Errorf("withoutWarnings(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 // The client no longer suppresses warnings, so the challenge statement
 // reaches the classifier.
 func TestBaseArgsKeepWarnings(t *testing.T) {

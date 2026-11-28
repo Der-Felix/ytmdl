@@ -261,7 +261,8 @@ func (c *Client) Version(ctx context.Context) (string, error) {
 // the same as for a single video without audio. Standard error is only held
 // in memory for the classifier and never logged as a whole; the messages built
 // from it quote the ERROR line (see statementLine), so warnings add no log
-// lines.
+// lines. Apart from the extraction rule, the classifier reads standard error
+// without the warnings, as before (see withoutWarnings).
 func (c *Client) baseArgs() []string {
 	args := []string{
 		"--ignore-config", // never pick up a user configuration file
@@ -558,11 +559,13 @@ func (c *Client) Download(ctx context.Context, req DownloadRequest, onProgress P
 	return path, nil
 }
 
-func classifyDownloadError(stderr string, cause error) error {
-	classified := ClassifyError(stderr, cause)
+func classifyDownloadError(fullStderr string, cause error) error {
+	classified := ClassifyError(fullStderr, cause)
 	// If ClassifyError mapped to generic ProviderUnavailable without specific network failure indicators,
-	// preserve CodeDownloadFailed for generic download failures.
+	// preserve CodeDownloadFailed for generic download failures. Like
+	// ClassifyError it reads standard error without warnings.
 	if apperr.CodeOf(classified) == apperr.CodeProviderUnavailable {
+		stderr := withoutWarnings(fullStderr)
 		lower := strings.ToLower(stderr)
 		if !strings.Contains(lower, "timed out") &&
 			!strings.Contains(lower, "connection reset") &&
@@ -664,7 +667,14 @@ func startError(binary string, err error) error {
 
 // ClassifyError maps yt-dlp's stderr onto an application error code following
 // the refined error taxonomy: candidate-specific, session-specific, or provider-systemic.
-func ClassifyError(stderr string, cause error) error {
+//
+// Every rule reads standard error without yt-dlp's warnings - exactly the text
+// the client saw while it passed --no-warnings (see withoutWarnings) - so a
+// routine warning of a logged-in session cannot turn an unrelated failure into
+// a provider pause or a session failure. Only the extraction rule reads the
+// warnings, because yt-dlp states a failed challenge as a warning only.
+func ClassifyError(fullStderr string, cause error) error {
+	stderr := withoutWarnings(fullStderr)
 	lower := strings.ToLower(stderr)
 	message := statementLine(stderr)
 	switch {
@@ -724,9 +734,9 @@ func ClassifyError(stderr string, cause error) error {
 	// 4. The tool could not get at the formats at all: yt-dlp says so itself
 	// (challenge solving failed, only images left). Every other video meets
 	// the same failure, so it must not be charged to the item.
-	case isExtractionBroken(stderr):
+	case isExtractionBroken(fullStderr):
 		return apperr.Wrap(apperr.CodeToolExtractionBroken,
-			"yt-dlp could not get any audio format: "+extractionBrokenReason(stderr)+" ("+message+")",
+			"yt-dlp could not get any audio format: "+extractionBrokenReason(fullStderr)+" ("+message+")",
 			fmt.Errorf("%w: %w", ErrNoUsableFormat, cause))
 
 	// 5. Candidate-specific no usable format. Without one of the statements
@@ -924,6 +934,57 @@ func errorLines(stderr string) string {
 		}
 	}
 	return strings.Join(out, "\n")
+}
+
+// warningPrefixes start the lines yt-dlp prints only without --no-warnings:
+// report_warning ("WARNING:") and deprecated_feature ("Deprecated Feature:"),
+// both of which --no-warnings silences.
+var warningPrefixes = []string{"WARNING:", "Deprecated Feature:"}
+
+// statementPrefixes start a line that is a statement of its own rather than
+// the continuation of a warning: an error, a further warning, or one of
+// yt-dlp's "[extractor] …" progress lines.
+var statementPrefixes = []string{"ERROR:", "WARNING:", "Deprecated Feature:", "["}
+
+func hasAnyPrefix(line string, prefixes []string) bool {
+	for _, p := range prefixes {
+		if strings.HasPrefix(line, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// withoutWarnings returns standard error as yt-dlp prints it with
+// --no-warnings: every warning is dropped, every other line kept as it is.
+//
+// A warning can run over several lines - yt-dlp prints a message that holds a
+// line break as it is, and the continuation carries no prefix. --no-warnings
+// dropped the whole message, so a line without a prefix that follows a warning
+// is dropped with it, up to the next line that starts a statement of its own
+// (ERROR:, WARNING:, "[extractor]"). Continuation lines of an ERROR stay, as
+// they always did. Blank lines end nothing and are kept out.
+func withoutWarnings(stderr string) string {
+	if !strings.Contains(stderr, "WARNING:") && !strings.Contains(stderr, "Deprecated Feature:") {
+		return stderr
+	}
+	lines := strings.Split(stderr, "\n")
+	kept := lines[:0:0]
+	inWarning := false
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		switch {
+		case hasAnyPrefix(trimmed, warningPrefixes):
+			inWarning = true
+		case hasAnyPrefix(trimmed, statementPrefixes):
+			inWarning = false
+			kept = append(kept, line)
+		case inWarning || trimmed == "":
+		default:
+			kept = append(kept, line)
+		}
+	}
+	return strings.Join(kept, "\n")
 }
 
 // statementLine is the line of standard error a message quotes: the first
