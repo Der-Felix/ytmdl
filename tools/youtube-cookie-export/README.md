@@ -29,7 +29,8 @@ makes an exported file stop working. To get cookies that stay valid:
 
 1. Open a **new Incognito window** and sign in to YouTube there.
 2. In the same tab, open `https://www.youtube.com/robots.txt`.
-3. Click the extension icon, then **cookies.txt speichern**.
+3. Click the extension icon. Optionally enter the account's e-mail address in
+   **Konto (E-Mail), optional**, then click **cookies.txt speichern**.
 4. **Close the Incognito window** straight away, without signing out.
 
 ## Use
@@ -37,3 +38,22 @@ makes an exported file stop working. To get cookies that stay valid:
 In YTMDL: **Servereinstellungen → Session hinzufügen**, pick the
 saved `cookies.txt`, save. The server stores the file and never shows it
 again. Delete the downloaded `cookies.txt` afterwards.
+
+## Account label
+
+With several sessions it helps to see which Google account each one belongs
+to. The cookies do not contain the address, so the extension only writes what
+you type: with **Konto (E-Mail), optional** filled in, the file gets a comment
+line right after the header,
+
+```
+# Netscape HTTP Cookie File
+# YTMDL-Account: someone@example.com
+```
+
+YTMDL fills **Konto (E-Mail)** of the upload dialog from it and shows the label
+under the session name. yt-dlp skips `#` comment lines, so the file works the
+same with or without it. Line breaks in the input are removed. The extension
+does not read the address from the page or the browser profile, asks for no
+further permission and stores nothing; leave the field empty to export without
+a label.

@@ -43,13 +43,19 @@ export function createMediaSession(
   })
 }
 
-/** Installs or replaces cookies for a media session (Admin only). */
+/**
+ * Installs or replaces cookies for a media session (Admin only). A non-empty
+ * `account` labels the session; without it the server takes the label from a
+ * `# YTMDL-Account:` comment line of the file, if there is one.
+ */
 export function uploadMediaSessionCookies(
   id: string,
   file: File | Blob,
-  options: RequestOptions = {},
+  { account, ...options }: RequestOptions & { account?: string } = {},
 ): Promise<UploadCookiesResponse> {
   const formData = new FormData()
+  const label = account?.trim()
+  if (label) formData.append('account', label)
   formData.append('cookie_file', file)
   return request<UploadCookiesResponse>(
     `/admin/media-sessions/${encodeURIComponent(id)}/cookies`,
@@ -105,6 +111,62 @@ export function deleteMediaSession(
   )
 }
 
+/** Longest account label the server accepts. */
+export const MAX_ACCOUNT_LENGTH = 254
+
+/** How much of a chosen cookie file is read to find the account line. */
+const ACCOUNT_SCAN_BYTES = 8 * 1024
+
+/**
+ * The account named by a `# YTMDL-Account: …` comment line in the leading
+ * comment block of a Netscape cookie text, or '' without one. Mirrors the
+ * server: the key is case-insensitive, `#HttpOnly_` lines are cookie records
+ * and end the block like any other record.
+ */
+export function accountFromCookieText(text: string): string {
+  for (const raw of text.replace(/^\u{FEFF}/u, '').split(/\r?\n/)) {
+    const line = raw.trim()
+    if (!line) continue
+    if (!line.startsWith('#') || line.startsWith('#HttpOnly_')) return ''
+    const body = line.slice(1).trim()
+    const colon = body.indexOf(':')
+    if (colon < 0 || body.slice(0, colon).trim().toLowerCase() !== 'ytmdl-account') continue
+    const value = body.slice(colon + 1).trim()
+    if (Array.from(value).length > MAX_ACCOUNT_LENGTH || hasControlCharacter(value)) return ''
+    return value
+  }
+  return ''
+}
+
+/** Reads the first few KB of a chosen cookie file and returns its account line. */
+export async function readAccountFromCookieFile(file: Blob): Promise<string> {
+  try {
+    return accountFromCookieText(await file.slice(0, ACCOUNT_SCAN_BYTES).text())
+  } catch {
+    return ''
+  }
+}
+
+function hasControlCharacter(value: string): boolean {
+  for (const ch of value) {
+    const code = ch.codePointAt(0) ?? 0
+    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) return true
+  }
+  return false
+}
+
+/** Client-side check of an account label; returns a German error or null. */
+export function validateAccount(value: string): string | null {
+  const trimmed = value.trim()
+  if (Array.from(trimmed).length > MAX_ACCOUNT_LENGTH) {
+    return `Das Konto darf höchstens ${MAX_ACCOUNT_LENGTH} Zeichen lang sein.`
+  }
+  if (hasControlCharacter(trimmed)) {
+    return 'Das Konto darf keine Zeilenumbrüche oder Steuerzeichen enthalten.'
+  }
+  return null
+}
+
 /** Checks whether a session is a synthetic/external legacy session. */
 export function isLegacySession(session: Pick<MediaSession, 'id'> | string): boolean {
   const id = typeof session === 'string' ? session : session.id
@@ -133,6 +195,12 @@ export function mapMediaSessionError(err: unknown, fallback?: string): string {
       case 'CSRF_INVALID':
         return 'Die Sitzung ist abgelaufen oder das Sicherheits-Token ist ungültig. Bitte lade die Seite neu.'
       case 'INVALID_REQUEST':
+        if (/session account/i.test(err.message)) {
+          return `Das Konto darf höchstens ${MAX_ACCOUNT_LENGTH} Zeichen lang sein und keine Steuerzeichen enthalten.`
+        }
+        if (/session name must not be empty/i.test(err.message)) {
+          return 'Bitte gib einen Namen für die Session ein.'
+        }
         if (/\d+\s*MiB|\d+\s*MB|limit|too large|exceeds/i.test(err.message)) {
           return 'Die Cookie-Datei überschreitet das Limit von 25 MB.'
         }

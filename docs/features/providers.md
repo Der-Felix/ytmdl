@@ -70,6 +70,23 @@ Cookie exports can be up to **25 MiB** (shown as 25 MB in the interface). Both
 the upload API and bundled frontend proxy allow room for multipart framing.
 If you use an additional reverse proxy, allow request bodies of at least 26 MiB.
 
+### Which account a session belongs to
+
+With several sessions, give each one an account label, usually the e-mail
+address of its Google account. The cookies do not contain the address and
+YTMDL never asks Google or YouTube for it, so the label is whatever you enter:
+
+- In **Session hinzufügen** and **Cookies ersetzen**, the optional field
+  **Konto (E-Mail)**. When the chosen file has a line
+  `# YTMDL-Account: someone@example.com`, the field is filled from it.
+- The [cookie export extension](https://github.com/Der-Felix/ytmdl/tree/main/tools/youtube-cookie-export)
+  writes that line when you enter the address in its popup.
+- The pencil button of a session row changes the name and the label later.
+
+The session row shows the label under the name. It is only a label: it is shown
+to administrators, never verified and never logged. The comment line is a plain
+`#` comment that yt-dlp ignores; a session without a label works the same way.
+
 Legacy single-file configuration (`YTDM_COOKIEFILE` / `MUSICDL_COOKIE_FILE`)
 continues to work and coexists with managed sessions in the runtime pool.
 

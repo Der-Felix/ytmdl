@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   AlertTriangleIcon,
   ClockIcon,
   InfoIcon,
   KeyIcon,
   LayersIcon,
+  PencilIcon,
   PlusIcon,
   RefreshCwIcon,
   Trash2Icon,
@@ -37,9 +38,12 @@ import {
   isLegacySession,
   listMediaSessions,
   mapMediaSessionError,
+  MAX_ACCOUNT_LENGTH,
   probeMediaSession,
+  readAccountFromCookieFile,
   updateMediaSession,
   uploadMediaSessionCookies,
+  validateAccount,
 } from '@/lib/api/mediaSessions'
 import { formatRelative } from '@/lib/utils/format'
 import { cn } from '@/lib/utils'
@@ -162,6 +166,7 @@ export function MediaSessionsPanel() {
   const [addDialogOpen, setAddDialogOpen] = useState(false)
   const [replaceTarget, setReplaceTarget] = useState<MediaSession | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<MediaSession | null>(null)
+  const [editTarget, setEditTarget] = useState<MediaSession | null>(null)
 
   // Shared timer interval
   useEffect(() => {
@@ -398,7 +403,7 @@ export function MediaSessionsPanel() {
                     return (
                       <tr key={s.id} className="transition-colors hover:bg-muted">
                         <td className="py-3 pr-4 align-top">
-                          <div className="space-y-1">
+                          <div className="min-w-0 max-w-xs space-y-1">
                             <div className="flex items-center gap-2">
                               <span className="font-medium text-foreground">
                                 {s.name}
@@ -410,6 +415,7 @@ export function MediaSessionsPanel() {
                                 <Badge variant="warning">In Verwendung</Badge>
                               )}
                             </div>
+                            <SessionAccount account={s.account} />
                             <div className="text-[0.75rem] text-muted-foreground">
                               {s.last_success_at ? (
                                 <span>
@@ -479,6 +485,15 @@ export function MediaSessionsPanel() {
                                 <Button
                                   variant="ghost"
                                   size="icon-sm"
+                                  title="Session bearbeiten"
+                                  aria-label={`Session "${s.name}" bearbeiten`}
+                                  onClick={() => setEditTarget(s)}
+                                >
+                                  <PencilIcon className="size-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
                                   title="Cookies ersetzen"
                                   aria-label={`Cookies für "${s.name}" ersetzen`}
                                   onClick={() => setReplaceTarget(s)}
@@ -522,7 +537,7 @@ export function MediaSessionsPanel() {
                     className="space-y-3 rounded-xl border border-border bg-muted p-3.5 text-xs"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="space-y-1">
+                      <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-medium text-foreground">{s.name}</span>
                           {isLegacy && (
@@ -532,6 +547,7 @@ export function MediaSessionsPanel() {
                             <Badge variant="warning">In Verwendung</Badge>
                           )}
                         </div>
+                        <SessionAccount account={s.account} />
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge variant={badge.variant}>{badge.label}</Badge>
                           {cooldownText && (
@@ -569,14 +585,14 @@ export function MediaSessionsPanel() {
                       </p>
                     )}
 
-                    <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-2.5">
-                      <span className="text-[0.7rem] text-muted-foreground">
+                    <div className="space-y-1.5 border-t border-border/50 pt-2.5">
+                      <span className="block text-[0.7rem] text-muted-foreground">
                         {s.last_success_at
                           ? `Zuletzt: ${formatRelative(s.last_success_at)}`
                           : 'Noch kein Download'}
                       </span>
 
-                      <div className="flex items-center gap-1">
+                      <div className="-ml-2 flex flex-wrap items-center gap-1">
                         <Button
                           variant="ghost"
                           size="sm"
@@ -592,6 +608,16 @@ export function MediaSessionsPanel() {
 
                         {!isLegacy && (
                           <>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`Session "${s.name}" bearbeiten`}
+                              onClick={() => setEditTarget(s)}
+                              className="h-7 px-2 text-[0.75rem] gap-1"
+                            >
+                              <PencilIcon className="size-3.5" />
+                              Bearbeiten
+                            </Button>
                             <Button
                               variant="ghost"
                               size="sm"
@@ -676,7 +702,251 @@ export function MediaSessionsPanel() {
           }}
         />
       )}
+
+      {/* Edit Name & Account Dialog */}
+      {editTarget && (
+        <EditSessionDialog
+          session={editTarget}
+          open={!!editTarget}
+          onOpenChange={(open) => {
+            if (!open) setEditTarget(null)
+          }}
+          onSuccess={(updated) => {
+            setEditTarget(null)
+            setSessionsData((prev) => prev.map((s) => (s.id === updated.id ? updated : s)))
+            setNotification({
+              type: 'success',
+              message: `Session "${updated.name}" wurde gespeichert.`,
+            })
+          }}
+        />
+      )}
     </div>
+  )
+}
+
+/** The account label under the session name; nothing when there is none. */
+function SessionAccount({ account }: { account?: string | null }) {
+  const label = account?.trim()
+  if (!label) return null
+  return (
+    <p className="truncate text-[0.75rem] text-muted-foreground" title={label}>
+      <span className="sr-only">Konto: </span>
+      {label}
+    </p>
+  )
+}
+
+const ACCOUNT_HINT =
+  'Nur eine Beschriftung, damit du die Sessions auseinanderhältst. YTMDL prüft sie nicht und fragt Google nicht danach.'
+
+/** Optional "Konto (E-Mail)" input shared by the dialogs. */
+function AccountField({
+  id,
+  value,
+  onChange,
+  disabled,
+  fromFile,
+}: {
+  id: string
+  value: string
+  onChange: (value: string) => void
+  disabled?: boolean
+  fromFile?: boolean
+}) {
+  const hintId = `${id}-hint`
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-xs font-medium text-foreground">
+        Konto (E-Mail) <span className="font-normal text-muted-foreground">· optional</span>
+      </label>
+      <Input
+        id={id}
+        type="text"
+        inputMode="email"
+        autoComplete="off"
+        spellCheck={false}
+        maxLength={MAX_ACCOUNT_LENGTH}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="z. B. konto@example.com"
+        disabled={disabled}
+        aria-describedby={hintId}
+      />
+      <p id={hintId} className="text-[0.75rem] leading-relaxed text-muted-foreground">
+        {fromFile ? 'Aus der Cookie-Datei übernommen. ' : ''}
+        {ACCOUNT_HINT}
+      </p>
+    </div>
+  )
+}
+
+/**
+ * Account state of a cookie upload dialog: typed by the user, or prefilled
+ * from the `# YTMDL-Account:` line of the chosen file as long as the user has
+ * not typed anything of their own.
+ */
+function useUploadAccount(initial: string) {
+  const [account, setAccount] = useState(initial)
+  const [fromFile, setFromFile] = useState(false)
+  // A ref, so a file read that finishes after the user typed does not
+  // overwrite what they typed.
+  const edited = useRef(false)
+
+  async function prefillFrom(file: File | null) {
+    if (edited.current) return
+    const found = file ? await readAccountFromCookieFile(file) : ''
+    if (edited.current) return
+    if (found) {
+      setAccount(found)
+      setFromFile(true)
+    } else if (fromFile) {
+      // The previous file named an account, this one does not.
+      setAccount(initial)
+      setFromFile(false)
+    }
+  }
+
+  return {
+    account,
+    fromFile,
+    prefillFrom,
+    onChange(value: string) {
+      edited.current = true
+      setAccount(value)
+      setFromFile(false)
+    },
+    reset() {
+      edited.current = false
+      setAccount(initial)
+      setFromFile(false)
+    },
+  }
+}
+
+function EditSessionDialog({
+  session,
+  open,
+  onOpenChange,
+  onSuccess,
+}: {
+  session: MediaSession
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onSuccess: (updated: MediaSession) => void
+}) {
+  const [name, setName] = useState(session.name)
+  const [account, setAccount] = useState(session.account ?? '')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  function handleClose(nextOpen: boolean) {
+    if (!submitting) {
+      if (!nextOpen) setError(null)
+      onOpenChange(nextOpen)
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (submitting) return
+
+    const trimmedName = name.trim()
+    if (!trimmedName) {
+      setError('Bitte gib einen Namen für die Session ein.')
+      return
+    }
+    const accountError = validateAccount(account)
+    if (accountError) {
+      setError(accountError)
+      return
+    }
+
+    setSubmitting(true)
+    setError(null)
+    try {
+      const updated = await updateMediaSession(session.id, {
+        name: trimmedName,
+        account: account.trim(),
+      })
+      onOpenChange(false)
+      onSuccess(updated)
+    } catch (err) {
+      setError(mapMediaSessionError(err, 'Fehler beim Speichern der Session.'))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Session bearbeiten</DialogTitle>
+          <DialogDescription>
+            Name und Konto von &bdquo;{session.name}&ldquo; ändern. Cookies und Status bleiben unverändert.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <label htmlFor="edit-session-name-input" className="block text-xs font-medium text-foreground">
+              Name der Session
+            </label>
+            <Input
+              id="edit-session-name-input"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value)
+                setError(null)
+              }}
+              disabled={submitting}
+              autoFocus
+            />
+          </div>
+
+          <AccountField
+            id="edit-session-account-input"
+            value={account}
+            onChange={(value) => {
+              setAccount(value)
+              setError(null)
+            }}
+            disabled={submitting}
+          />
+
+          {error && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive leading-relaxed"
+            >
+              <AlertTriangleIcon className="size-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <DialogFooter className="gap-2 sm:gap-0 pt-2">
+            <DialogClose
+              render={
+                <Button variant="ghost" disabled={submitting}>
+                  Abbrechen
+                </Button>
+              }
+            />
+            <Button type="submit" variant="default" disabled={submitting}>
+              {submitting ? (
+                <>
+                  <RefreshCwIcon className="size-4 animate-spin" />
+                  Wird gespeichert...
+                </>
+              ) : (
+                'Änderungen speichern'
+              )}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -695,11 +965,13 @@ function AddSessionDialog({
   const [file, setFile] = useState<File | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const account = useUploadAccount('')
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const selected = e.target.files?.[0] || null
     setFile(selected)
     setError(null)
+    void account.prefillFrom(selected)
   }
 
   function handleClose(nextOpen: boolean) {
@@ -708,6 +980,7 @@ function AddSessionDialog({
         setName('')
         setFile(null)
         setError(null)
+        account.reset()
       }
       onOpenChange(nextOpen)
     }
@@ -728,6 +1001,13 @@ function AddSessionDialog({
       return
     }
 
+    const accountError = validateAccount(account.account)
+    if (accountError) {
+      setError(accountError)
+      return
+    }
+    const accountLabel = account.account.trim()
+
     setSubmitting(true)
     setError(null)
 
@@ -738,6 +1018,7 @@ function AddSessionDialog({
       createdSession = await createMediaSession({
         name: trimmedName,
         provider_family: 'youtube',
+        ...(accountLabel ? { account: accountLabel } : {}),
       })
     } catch (err) {
       setError(mapMediaSessionError(err, 'Fehler beim Erstellen der Session.'))
@@ -747,9 +1028,10 @@ function AddSessionDialog({
 
     try {
       // Step 2: Upload credentials
-      await uploadMediaSessionCookies(createdSession.id, file)
+      await uploadMediaSessionCookies(createdSession.id, file, { account: accountLabel })
       setName('')
       setFile(null)
+      account.reset()
       onOpenChange(false)
       onSuccess()
     } catch (uploadErr) {
@@ -808,6 +1090,17 @@ function AddSessionDialog({
               <p className="text-[0.75rem] text-success">Cookie-Datei ausgewählt</p>
             )}
           </div>
+
+          <AccountField
+            id="session-account-input"
+            value={account.account}
+            onChange={(value) => {
+              account.onChange(value)
+              setError(null)
+            }}
+            disabled={submitting}
+            fromFile={account.fromFile}
+          />
 
           <div className="rounded-xl border border-border bg-muted p-3 text-[0.75rem] leading-relaxed text-muted-foreground space-y-1">
             <div className="flex items-center gap-1.5 font-medium text-foreground">
@@ -869,12 +1162,14 @@ function ReplaceCookiesDialog({
   const [file, setFile] = useState<File | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const account = useUploadAccount(session.account ?? '')
 
   function handleClose(nextOpen: boolean) {
     if (!submitting) {
       if (!nextOpen) {
         setFile(null)
         setError(null)
+        account.reset()
       }
       onOpenChange(nextOpen)
     }
@@ -889,11 +1184,17 @@ function ReplaceCookiesDialog({
       return
     }
 
+    const accountError = validateAccount(account.account)
+    if (accountError) {
+      setError(accountError)
+      return
+    }
+
     setSubmitting(true)
     setError(null)
 
     try {
-      await uploadMediaSessionCookies(session.id, file)
+      await uploadMediaSessionCookies(session.id, file, { account: account.account })
       setFile(null)
       onOpenChange(false)
       onSuccess()
@@ -932,8 +1233,10 @@ function ReplaceCookiesDialog({
               type="file"
               accept=".txt,text/plain"
               onChange={(e) => {
-                setFile(e.target.files?.[0] || null)
+                const selected = e.target.files?.[0] || null
+                setFile(selected)
                 setError(null)
+                void account.prefillFrom(selected)
               }}
               disabled={submitting}
               className="cursor-pointer file:cursor-pointer file:border-0 file:bg-transparent file:text-xs file:font-medium file:text-foreground"
@@ -942,6 +1245,17 @@ function ReplaceCookiesDialog({
               <p className="text-[0.75rem] text-success">Cookie-Datei ausgewählt</p>
             )}
           </div>
+
+          <AccountField
+            id="replace-account-input"
+            value={account.account}
+            onChange={(value) => {
+              account.onChange(value)
+              setError(null)
+            }}
+            disabled={submitting}
+            fromFile={account.fromFile}
+          />
 
           <div className="rounded-xl border border-border bg-muted p-3 text-[0.75rem] leading-relaxed text-muted-foreground space-y-1">
             <div className="flex items-center gap-1.5 font-medium text-foreground">

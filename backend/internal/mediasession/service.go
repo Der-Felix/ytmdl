@@ -16,8 +16,11 @@ import (
 // Sensitive fields such as CookieRef, raw cookie contents, filesystem paths,
 // auth headers, and stderr are NEVER exposed.
 type SessionView struct {
-	ID                string          `json:"id"`
-	Name              string          `json:"name"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Account labels the account the session belongs to (usually its e-mail
+	// address); empty when none was given. Admin-supplied, never verified.
+	Account           string          `json:"account"`
 	ProviderFamily    provider.Family `json:"provider_family"`
 	Enabled           bool            `json:"enabled"`
 	HealthStatus      HealthStatus    `json:"health_status"`
@@ -49,14 +52,24 @@ type probeOutcome struct {
 // CreateSessionRequest encapsulates fields accepted when creating a new session.
 type CreateSessionRequest struct {
 	Name           string          `json:"name"`
+	Account        string          `json:"account"`
 	ProviderFamily provider.Family `json:"provider_family"`
 	Enabled        *bool           `json:"enabled"`
 }
 
-// UpdateSessionRequest encapsulates mutable administrative fields.
+// UpdateSessionRequest encapsulates mutable administrative fields. A nil
+// field is left unchanged; an empty account clears the label.
 type UpdateSessionRequest struct {
 	Name    *string `json:"name"`
+	Account *string `json:"account"`
 	Enabled *bool   `json:"enabled"`
+}
+
+// SessionMetadata holds the administrator-managed fields of a session.
+type SessionMetadata struct {
+	Name    string
+	Account string
+	Enabled bool
 }
 
 // Repository defines database operations required by the media session service.
@@ -64,7 +77,7 @@ type Repository interface {
 	ListSessions(ctx context.Context, filter Filter) ([]Session, error)
 	GetSession(ctx context.Context, id string) (*Session, error)
 	CreateSession(ctx context.Context, s *Session) error
-	UpdateSessionMetadata(ctx context.Context, id string, name string, enabled bool) (*Session, error)
+	UpdateSessionMetadata(ctx context.Context, id string, meta SessionMetadata) (*Session, error)
 	UpdateCookieRef(ctx context.Context, id string, cookieRef string) (*Session, error)
 	UpdateHealth(ctx context.Context, id string, params HealthUpdate) (*Session, error)
 	DeleteSession(ctx context.Context, id string) error
@@ -233,6 +246,11 @@ func (s *Service) CreateSession(ctx context.Context, req CreateSessionRequest) (
 		return nil, apperr.New(apperr.CodeInvalidRequest, "Invalid provider family.")
 	}
 
+	account, err := NormalizeAccount(req.Account)
+	if err != nil {
+		return nil, err
+	}
+
 	enabled := true
 	if req.Enabled != nil {
 		enabled = *req.Enabled
@@ -240,6 +258,7 @@ func (s *Service) CreateSession(ctx context.Context, req CreateSessionRequest) (
 
 	sess := &Session{
 		Name:           name,
+		Account:        account,
 		ProviderFamily: family,
 		Enabled:        enabled,
 		HealthStatus:   HealthUnknown,
@@ -263,6 +282,7 @@ func (s *Service) CreateSession(ctx context.Context, req CreateSessionRequest) (
 		"name", sess.Name,
 		"provider_family", sess.ProviderFamily,
 		"enabled", sess.Enabled,
+		"account_set", sess.Account != "",
 	)
 
 	view := s.sessionToView(sess)
@@ -273,8 +293,21 @@ func (s *Service) CreateSession(ctx context.Context, req CreateSessionRequest) (
 // Returns 409 Conflict if the session is currently in active data-plane use.
 // On replacement, validates candidate with probe before promoting; previous credentials remain intact on failure.
 func (s *Service) UploadCookies(ctx context.Context, id string, content []byte) (*SessionView, *ProbeResult, error) {
+	return s.UploadCookiesForAccount(ctx, id, content, "")
+}
+
+// UploadCookiesForAccount is UploadCookies with the account label the upload
+// form gave. Without one, the label comes from a "# YTMDL-Account: ..."
+// comment line of the file, if it has one; without either, the session keeps
+// its label. The label is only written once the cookies were accepted.
+func (s *Service) UploadCookiesForAccount(ctx context.Context, id string, content []byte, account string) (*SessionView, *ProbeResult, error) {
 	if id == LegacySessionID {
 		return nil, nil, apperr.New(apperr.CodeInvalidRequest, "Legacy session cookies are managed externally via environment configuration and cannot be modified through the admin API.")
+	}
+
+	label, err := NormalizeAccount(account)
+	if err != nil {
+		return nil, nil, err
 	}
 
 	if s.repo == nil {
@@ -294,6 +327,9 @@ func (s *Service) UploadCookies(ctx context.Context, id string, content []byte) 
 	// Netscape structural validation: bounds, record structure, no NUL bytes, no secret echoing
 	if err := ValidateNetscapeCookies(content); err != nil {
 		return nil, nil, err
+	}
+	if label == "" {
+		label = AccountFromCookies(content)
 	}
 
 	if s.storage == nil {
@@ -315,6 +351,7 @@ func (s *Service) UploadCookies(ctx context.Context, id string, content []byte) 
 			_ = s.storage.Delete(cookieRef)
 			return nil, nil, err
 		}
+		updated = s.applyUploadedAccount(ctx, updated, label)
 
 		if s.pool != nil {
 			s.pool.UpsertSession(updated)
@@ -378,6 +415,7 @@ func (s *Service) UploadCookies(ctx context.Context, id string, content []byte) 
 		}
 		updated = refreshed
 	}
+	updated = s.applyUploadedAccount(ctx, updated, label)
 
 	if s.pool != nil {
 		s.pool.UpsertSession(updated)
@@ -504,17 +542,26 @@ func (s *Service) UpdateSession(ctx context.Context, id string, req UpdateSessio
 		return nil, err
 	}
 
-	name := sess.Name
-	if req.Name != nil && strings.TrimSpace(*req.Name) != "" {
-		name = strings.TrimSpace(*req.Name)
+	meta := SessionMetadata{Name: sess.Name, Account: sess.Account, Enabled: sess.Enabled}
+	if req.Name != nil {
+		// Same rule as on create: a name is required.
+		meta.Name = strings.TrimSpace(*req.Name)
+		if meta.Name == "" {
+			return nil, apperr.New(apperr.CodeInvalidRequest, "Session name must not be empty.")
+		}
 	}
-
-	enabled := sess.Enabled
+	if req.Account != nil {
+		account, err := NormalizeAccount(*req.Account)
+		if err != nil {
+			return nil, err
+		}
+		meta.Account = account
+	}
 	if req.Enabled != nil {
-		enabled = *req.Enabled
+		meta.Enabled = *req.Enabled
 	}
 
-	updated, err := s.repo.UpdateSessionMetadata(ctx, id, name, enabled)
+	updated, err := s.repo.UpdateSessionMetadata(ctx, id, meta)
 	if err != nil {
 		return nil, err
 	}
@@ -527,10 +574,26 @@ func (s *Service) UpdateSession(ctx context.Context, id string, req UpdateSessio
 		"session_id", id,
 		"name", updated.Name,
 		"enabled", updated.Enabled,
+		"account_set", updated.Account != "",
 	)
 
 	view := s.sessionToView(updated)
 	return &view, nil
+}
+
+// applyUploadedAccount stores the account label of an accepted cookie upload.
+// The cookies are already in place, so a failure to store the label is
+// logged and the session returned as it is.
+func (s *Service) applyUploadedAccount(ctx context.Context, sess *Session, account string) *Session {
+	if account == "" || sess == nil || account == sess.Account {
+		return sess
+	}
+	updated, err := s.repo.UpdateSessionMetadata(ctx, sess.ID, SessionMetadata{Name: sess.Name, Account: account, Enabled: sess.Enabled})
+	if err != nil {
+		s.logger.Warn("media session account label not stored after cookie upload", "session_id", sess.ID, "error", err)
+		return sess
+	}
+	return updated
 }
 
 // DeleteSession safely deletes a media session.
@@ -587,6 +650,7 @@ func (s *Service) sessionToView(sess *Session) SessionView {
 	return s.withProbeOutcome(SessionView{
 		ID:                sess.ID,
 		Name:              sess.Name,
+		Account:           sess.Account,
 		ProviderFamily:    sess.ProviderFamily,
 		Enabled:           sess.Enabled,
 		HealthStatus:      sess.HealthStatus,

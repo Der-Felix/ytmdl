@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import {
+  accountFromCookieText,
   createMediaSession,
   deleteMediaSession,
   getMediaSession,
@@ -8,8 +9,10 @@ import {
   listMediaSessions,
   mapMediaSessionError,
   probeMediaSession,
+  readAccountFromCookieFile,
   updateMediaSession,
   uploadMediaSessionCookies,
+  validateAccount,
 } from './mediaSessions'
 import { ApiError } from './client'
 import type { MediaSession } from '@/types/api'
@@ -285,5 +288,57 @@ describe('mediaSessions api client', () => {
     } finally {
       globalThis.fetch = originalFetch
     }
+  })
+})
+
+describe('media session account label', () => {
+  it('reads the account line of the leading comment block like the server', async () => {
+    const record = '.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tv'
+    expect(accountFromCookieText(`# Netscape HTTP Cookie File\n# YTMDL-Account: konto1@example.com\n\n${record}\n`)).toBe('konto1@example.com')
+    expect(accountFromCookieText(`# Netscape HTTP Cookie File\r\n#ytmdl-account:  konto2@example.com \r\n${record}\r\n`)).toBe('konto2@example.com')
+    expect(accountFromCookieText(`# Netscape HTTP Cookie File\n${record}\n`)).toBe('')
+    expect(accountFromCookieText(`# Netscape HTTP Cookie File\n${record}\n# YTMDL-Account: spaet@example.com\n`)).toBe('')
+    expect(accountFromCookieText(`# Netscape HTTP Cookie File\n#HttpOnly_${record}\n# YTMDL-Account: spaet@example.com\n`)).toBe('')
+    expect(accountFromCookieText(`# YTMDL-Account: ${'a'.repeat(255)}\n`)).toBe('')
+
+    const file = new File([`# Netscape HTTP Cookie File\n# YTMDL-Account: konto3@example.com\n${record}\n`], 'cookies.txt')
+    expect(await readAccountFromCookieFile(file)).toBe('konto3@example.com')
+
+    expect(validateAccount(' konto1@example.com ')).toBeNull()
+    expect(validateAccount('a\nb')).toContain('Zeilenumbrüche')
+    expect(validateAccount('a'.repeat(255))).toContain('254')
+  })
+
+  it('sends a non-empty account with the cookie upload and nothing otherwise', async () => {
+    const originalFetch = globalThis.fetch
+    const forms: FormData[] = []
+    globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+      forms.push(init?.body as FormData)
+      return new Response(JSON.stringify({ data: { session: {}, probe: {} } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }) as unknown as typeof fetch
+    try {
+      const file = new File(['x'], 'cookies.txt')
+      await uploadMediaSessionCookies('sess_1', file, { account: '  konto1@example.com ' })
+      await uploadMediaSessionCookies('sess_1', file, { account: '   ' })
+      await uploadMediaSessionCookies('sess_1', file)
+      expect(forms[0].get('account')).toBe('konto1@example.com')
+      expect(forms[1].get('account')).toBeNull()
+      expect(forms[2].get('account')).toBeNull()
+      expect(forms.every((f) => f.get('cookie_file') !== null)).toBe(true)
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('maps the server account and name errors to German', () => {
+    expect(
+      mapMediaSessionError(new ApiError({ code: 'INVALID_REQUEST', message: 'Session account must not be longer than 254 characters.', status: 400 })),
+    ).toContain('Das Konto darf höchstens 254 Zeichen')
+    expect(
+      mapMediaSessionError(new ApiError({ code: 'INVALID_REQUEST', message: 'Session name must not be empty.', status: 400 })),
+    ).toBe('Bitte gib einen Namen für die Session ein.')
   })
 })

@@ -5,6 +5,7 @@
 
 const button = document.getElementById("export");
 const status = document.getElementById("status");
+const accountInput = document.getElementById("account");
 
 function say(text, kind) {
   status.textContent = text;
@@ -20,10 +21,27 @@ async function storeOfThisWindow() {
   return match ? match.id : undefined;
 }
 
+// C0 and C1 control characters (line breaks included) and the Unicode line
+// and paragraph separators.
+const CONTROL_CHARS = new RegExp("[\\x00-\\x1f\\x7f-\\x9f" + String.fromCharCode(0x2028, 0x2029) + "]+", "g");
+
+// The account label typed into the popup, as one line: line breaks and other
+// control characters become spaces, so the label cannot start a new line in
+// the file. Nothing is read from the page or the browser profile.
+function accountLabel() {
+  const raw = accountInput ? accountInput.value : "";
+  const line = raw.replace(CONTROL_CHARS, " ").trim();
+  return Array.from(line).slice(0, 254).join("").trim();
+}
+
 // One line per cookie:
 // domain, include subdomains, path, secure, expiry (unix seconds), name, value.
-function toNetscape(cookies) {
-  const lines = ["# Netscape HTTP Cookie File", ""];
+// An account label goes into a "#" comment right after the header; yt-dlp
+// skips comment lines and YTMDL reads the label from it.
+function toNetscape(cookies, account) {
+  const lines = ["# Netscape HTTP Cookie File"];
+  if (account) lines.push("# YTMDL-Account: " + account);
+  lines.push("");
   for (const c of cookies) {
     const domain = c.hostOnly ? c.domain : c.domain.startsWith(".") ? c.domain : "." + c.domain;
     lines.push(
@@ -65,7 +83,7 @@ button.addEventListener("click", async () => {
     // Without a login cookie the export is an anonymous session and would
     // meet the same bot check on the server.
     const signedIn = cookies.some((c) => c.name === "SID" || c.name === "__Secure-3PSID");
-    save(toNetscape(cookies));
+    save(toNetscape(cookies, accountLabel()));
     say(
       signedIn
         ? `${cookies.length} Cookies gespeichert.`
