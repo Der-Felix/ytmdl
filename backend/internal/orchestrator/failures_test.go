@@ -7,7 +7,10 @@ import (
 	"time"
 
 	"ytdm/backend/internal/apperr"
+	"ytdm/backend/internal/mediasession"
+	"ytdm/backend/internal/orchestrator"
 	"ytdm/backend/internal/provider"
+	"ytdm/backend/internal/ytdlp"
 )
 
 func formatLimitation() error {
@@ -263,5 +266,70 @@ func TestAvailabilitySummaryRequiresAgreementAcrossCandidates(t *testing.T) {
 				t.Fatalf("mixed causes misrepresented: %v", mixed)
 			}
 		})
+	}
+}
+
+const (
+	stderrNoFormat   = "ERROR: [youtube] x: Requested format is not available. Use --list-formats for a list of available formats"
+	stderrNChallenge = "WARNING: [youtube] x: n challenge solving failed: Some formats may be missing. Ensure you have a supported JavaScript runtime and challenge solver script distribution installed."
+)
+
+// Every candidate ended with yt-dlp's "no usable format": the item keeps
+// TRACK_NOT_FOUND, but says so in its own wording and keeps the marker the
+// queue's circuit breaker reads.
+func TestAllCandidatesWithoutAudioAreNamed(t *testing.T) {
+	err := exhaustCandidates(t, classified(stderrNoFormat), classified(stderrNoFormat))
+	if apperr.CodeOf(err) != apperr.CodeTrackNotFound {
+		t.Fatalf("err = %v", err)
+	}
+	if want := fmt.Sprintf(orchestrator.NoAudioMessage, 2); apperr.MessageOf(err) != want {
+		t.Fatalf("message = %q, want %q", apperr.MessageOf(err), want)
+	}
+	if !errors.Is(err, ytdlp.ErrNoUsableFormat) {
+		t.Fatalf("marker lost: %v", err)
+	}
+	// One candidate that failed differently keeps the generic summary.
+	mixed := exhaustCandidates(t, absent(), classified(stderrNoFormat))
+	if want := "Keine der 2 passenden Quellen konnte aufgelöst werden."; apperr.MessageOf(mixed) != want {
+		t.Fatalf("mixed message = %q", apperr.MessageOf(mixed))
+	}
+}
+
+// yt-dlp said it could not solve the player challenge: the fanout stops at
+// the first candidate, the code survives, and neither the session nor the
+// family cooldown is touched - the queue pauses the family itself.
+func TestBrokenExtractionStopsTheFanoutNeutrally(t *testing.T) {
+	_, pool, ytm, yt, sc, cooldown := setupPreRoutingEnv(t, healthyAuditSession())
+	ytm.SetCandidates([]provider.MediaCandidate{auditCandidate("ytmusic", "a"), auditCandidate("ytmusic", "b")})
+	ytm.SetResolveErr("a", classified(stderrNChallenge+"\n"+stderrNoFormat))
+	ytm.SetResolveErr("b", classified(stderrNChallenge+"\n"+stderrNoFormat))
+	orch := newOrchestrator(pool, cooldown, ytm, yt, sc)
+
+	_, err := orch.ResolveMedia(manualCtx(), "ytmusic", auditTrack(), 5)
+	if apperr.CodeOf(err) != apperr.CodeToolExtractionBroken {
+		t.Fatalf("err = %v, want TOOL_EXTRACTION_BROKEN", err)
+	}
+	if ytm.ResolveCalls() != 1 {
+		t.Fatalf("resolve calls = %d, want the fanout stopped at once", ytm.ResolveCalls())
+	}
+	if _, cooling := cooldown.Remaining("youtube"); cooling {
+		t.Fatal("the orchestrator put the family on hold; the queue's pause owns that")
+	}
+	for _, s := range pool.Sessions() {
+		if s.HealthStatus != mediasession.HealthHealthy || s.ConsecutiveFailures != 0 {
+			t.Fatalf("session %s was charged for the tool's defect: %s/%d", s.ID, s.HealthStatus, s.ConsecutiveFailures)
+		}
+	}
+}
+
+// The same holds when the search's runtime enrichment meets it.
+func TestBrokenExtractionDuringSearchIsNotSwallowed(t *testing.T) {
+	_, pool, ytm, yt, sc, cooldown := setupPreRoutingEnv(t, healthyAuditSession())
+	ytm.SetSearchErr(classified(stderrNChallenge + "\n" + stderrNoFormat))
+	orch := newOrchestrator(pool, cooldown, ytm, yt, sc)
+
+	_, err := orch.ResolveMedia(manualCtx(), "ytmusic", auditTrack(), 5)
+	if apperr.CodeOf(err) != apperr.CodeToolExtractionBroken {
+		t.Fatalf("err = %v, want TOOL_EXTRACTION_BROKEN", err)
 	}
 }

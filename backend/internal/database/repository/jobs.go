@@ -963,6 +963,16 @@ func failedItemCondition(filter jobs.FailedItemFilter, first int) (string, []any
 		args = append(args, zeroScoreMatchPattern)
 		parts = append(parts, "(error_code = "+codeAt+" AND error_message LIKE "+patternAt+")")
 	}
+	if filter.NoAudioFormatFailures {
+		codeAt := "$" + strconv.Itoa(first+len(args))
+		args = append(args, string(apperr.CodeTrackNotFound))
+		likes := make([]string, len(jobs.NoAudioFormatMessages))
+		for i, pattern := range jobs.NoAudioFormatMessages {
+			likes[i] = "error_message LIKE $" + strconv.Itoa(first+len(args))
+			args = append(args, pattern)
+		}
+		parts = append(parts, "(error_code = "+codeAt+" AND ("+strings.Join(likes, " OR ")+"))")
+	}
 	if len(parts) == 0 {
 		return "FALSE", nil
 	}

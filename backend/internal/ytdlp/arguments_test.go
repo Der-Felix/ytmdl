@@ -34,6 +34,9 @@ func TestArgumentVectorsAreAcceptedByYTDLP(t *testing.T) {
 		"download rate limit": append(client.baseArgs(),
 			downloadArgs(DefaultFormatSelector, 3, t.TempDir(), "5M", 0)...),
 		"version": append(client.baseArgs(), "--version"),
+		// mediasession.YTDLPProber
+		"session probe": append(client.baseArgs(),
+			"--dump-json", "--no-playlist", "--no-warnings", "--ignore-no-formats-error"),
 	}
 
 	for name, args := range vectors {

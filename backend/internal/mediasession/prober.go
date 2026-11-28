@@ -66,7 +66,14 @@ func (p *YTDLPProber) Probe(ctx context.Context, sessionID string, cookiePath st
 		c = c.WithExecutionGate(p.gateResolver(sessionID))
 	}
 
-	infos, err := c.Query(ctx, p.target, "--no-playlist", "--no-warnings")
+	// --ignore-no-formats-error lets the metadata come back when no format is
+	// usable. Without it yt-dlp answers "Requested format is not available"
+	// and the probe reported metadata_ok=false with nothing actionable
+	// (2026-11-27), although the session itself was accepted; with it the
+	// probe tells "metadata, but no audio" (NO_USABLE_AUDIO_FORMATS) apart.
+	// The target is a video that certainly has audio, so that answer means
+	// the tool cannot get at the streams.
+	infos, err := c.Query(ctx, p.target, "--no-playlist", "--no-warnings", "--ignore-no-formats-error")
 	if err != nil {
 		code := apperr.CodeOf(err)
 		status := HealthUnknown

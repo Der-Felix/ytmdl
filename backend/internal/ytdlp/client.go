@@ -254,11 +254,18 @@ func (c *Client) Version(ctx context.Context) (string, error) {
 }
 
 // baseArgs are the flags every invocation shares.
+//
+// Warnings are not suppressed: yt-dlp states only as a warning that it could
+// not solve the player's JavaScript challenges or that nothing but images was
+// left, and the error that follows ("Requested format is not available") reads
+// the same as for a single video without audio. Standard error is only held
+// in memory for the classifier and never logged as a whole; the messages built
+// from it quote the ERROR line (see statementLine), so warnings add no log
+// lines.
 func (c *Client) baseArgs() []string {
 	args := []string{
 		"--ignore-config", // never pick up a user configuration file
 		"--no-colors",
-		"--no-warnings",
 		"--socket-timeout", "30",
 	}
 	if c.cookieFile != "" {
@@ -562,7 +569,7 @@ func classifyDownloadError(stderr string, cause error) error {
 			!strings.Contains(lower, "temporary failure in name resolution") &&
 			!strings.Contains(lower, "network is unreachable") &&
 			!strings.Contains(lower, "connection refused") {
-			return apperr.Wrapf(apperr.CodeDownloadFailed, cause, "yt-dlp failed: %s", firstLine(stderr))
+			return apperr.Wrapf(apperr.CodeDownloadFailed, cause, "yt-dlp failed: %s", statementLine(stderr))
 		}
 	}
 	return classified
@@ -659,7 +666,7 @@ func startError(binary string, err error) error {
 // the refined error taxonomy: candidate-specific, session-specific, or provider-systemic.
 func ClassifyError(stderr string, cause error) error {
 	lower := strings.ToLower(stderr)
-	message := firstLine(stderr)
+	message := statementLine(stderr)
 	switch {
 	// 1. Session throttle vs provider rate limit
 	case strings.Contains(lower, "session has been rate-limited") ||
@@ -714,12 +721,24 @@ func ClassifyError(stderr string, cause error) error {
 		return apperr.Wrapf(apperr.CodeProviderUnavailable, cause,
 			"Network error contacting media provider: %s", message)
 
-	// 4. Candidate-specific no usable format
-	case strings.Contains(lower, "requested format is not available") ||
-		strings.Contains(lower, "no suitable format"):
-		return apperr.Wrapf(apperr.CodeTrackNotFound, cause, "No usable audio format for candidate: %s", message)
+	// 4. The tool could not get at the formats at all: yt-dlp says so itself
+	// (challenge solving failed, only images left). Every other video meets
+	// the same failure, so it must not be charged to the item.
+	case isExtractionBroken(stderr):
+		return apperr.Wrap(apperr.CodeToolExtractionBroken,
+			"yt-dlp could not get any audio format: "+extractionBrokenReason(stderr)+" ("+message+")",
+			fmt.Errorf("%w: %w", ErrNoUsableFormat, cause))
 
-	// 5. Candidate-specific permanent unavailable errors. DRM protection is a
+	// 5. Candidate-specific no usable format. Without one of the statements
+	// above this reads the same for a single video without audio and for a
+	// tool that cannot solve the player challenges while warnings are
+	// missing; the queue's circuit breaker tells the two apart over several
+	// items (see jobs.extractionBreaker).
+	case isNoUsableFormat(lower):
+		return apperr.Wrapf(apperr.CodeTrackNotFound, fmt.Errorf("%w: %w", ErrNoUsableFormat, cause),
+			"No usable audio format for candidate: %s", message)
+
+	// 6. Candidate-specific permanent unavailable errors. DRM protection is a
 	// property of the single item, not a platform outage: it must not stop the
 	// fallback to the next candidate or put the whole provider family on hold.
 	case strings.Contains(lower, "drm protected"):
@@ -741,7 +760,7 @@ func ClassifyError(stderr string, cause error) error {
 		strings.Contains(lower, "account associated with this video has been terminated"):
 		return apperr.Wrap(apperr.CodeMediaUnavailable, itemUnavailableMessage, fmt.Errorf("%w: %w", ErrItemUnavailable, cause))
 
-	// 6. Unsupported URL
+	// 7. Unsupported URL
 	case strings.Contains(lower, "unsupported url"):
 		return apperr.Wrapf(apperr.CodeInvalidRequest, cause, "The URL is not supported: %s", message)
 
@@ -905,6 +924,90 @@ func errorLines(stderr string) string {
 		}
 	}
 	return strings.Join(out, "\n")
+}
+
+// statementLine is the line of standard error a message quotes: the first
+// ERROR line, otherwise the first line that is not a warning, otherwise the
+// first line. Warnings reach standard error since the client no longer passes
+// --no-warnings; quoting one of them in place of the error would hide what
+// actually failed.
+func statementLine(stderr string) string {
+	var fallback string
+	for _, line := range strings.Split(stderr, "\n") {
+		trimmed := strings.TrimSpace(line)
+		switch {
+		case trimmed == "":
+		case strings.HasPrefix(trimmed, "ERROR:"):
+			return firstLine(trimmed)
+		case fallback == "" && !strings.HasPrefix(trimmed, "WARNING:"):
+			fallback = trimmed
+		}
+	}
+	if fallback != "" {
+		return firstLine(fallback)
+	}
+	return firstLine(stderr)
+}
+
+// ErrNoUsableFormat marks an extraction that ended without any format the
+// download could use: yt-dlp's "Requested format is not available". It is
+// carried by TRACK_NOT_FOUND (one video without audio, or a tool that failed
+// silently) and by TOOL_EXTRACTION_BROKEN (the tool said it failed). Like the
+// other markers it carries no provider output.
+var ErrNoUsableFormat = errors.New("no usable audio format")
+
+// isNoUsableFormat reports yt-dlp's statement that no format matched. lower
+// is standard error in lower case.
+func isNoUsableFormat(lower string) bool {
+	return strings.Contains(lower, "requested format is not available") ||
+		strings.Contains(lower, "no suitable format")
+}
+
+// challengeFailurePhrases are yt-dlp's own statements that it could not solve
+// the JavaScript challenges of YouTube's player ("n challenge solving failed",
+// "Signature solving failed" since the EJS solver, "nsig extraction failed",
+// "Signature extraction failed" before it). Without the solution the stream
+// URLs cannot be built, so formats are missing for every video alike.
+var challengeFailurePhrases = []string{
+	"challenge solving failed",
+	"signature solving failed",
+	"nsig extraction failed",
+	"signature extraction failed",
+}
+
+// imagesOnlyPhrase is yt-dlp's statement that every format left is an image
+// (a storyboard): no audio and no video at all. A real video always has
+// streams; when only images are left, the streams were all dropped - by a
+// failed challenge or a client that is served SABR only.
+const imagesOnlyPhrase = "only images are available"
+
+// isExtractionBroken reports an extraction in which yt-dlp itself says that it
+// could not get at the formats. A challenge failure decides on its own when it
+// is the error; as a warning (yt-dlp words it as one) it decides together with
+// the error that no format was usable, because a warning alone may be followed
+// by a working fallback. The SABR notice ("YouTube is forcing SABR streaming
+// for this client") is deliberately not enough: it is printed routinely while
+// other clients still deliver formats, and when none is left yt-dlp adds the
+// "only images" statement.
+func isExtractionBroken(stderr string) bool {
+	lower := strings.ToLower(stderr)
+	errs := strings.ToLower(errorLines(stderr))
+	if containsAny(errs, challengeFailurePhrases) {
+		return true
+	}
+	if !isNoUsableFormat(errs) {
+		return false
+	}
+	return containsAny(lower, challengeFailurePhrases) || strings.Contains(lower, imagesOnlyPhrase)
+}
+
+// extractionBrokenReason names, without provider output, which statement
+// decided isExtractionBroken.
+func extractionBrokenReason(stderr string) string {
+	if containsAny(strings.ToLower(stderr), challengeFailurePhrases) {
+		return "the player's JavaScript challenge was not solved"
+	}
+	return "only images (storyboards) are available"
 }
 
 func firstLine(s string) string {

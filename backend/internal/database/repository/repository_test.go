@@ -1766,6 +1766,80 @@ func TestResetBlockedFailedItemsAcrossJobs(t *testing.T) {
 	}
 }
 
+// TOOL_EXTRACTION_BROKEN is in the default filter; TRACK_NOT_FOUND without a
+// usable audio format - how the 2026-11-27 tracks were lost - only on request,
+// and a track for which no candidate was found never.
+func TestResetExtractionFailuresAcrossJobs(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	repo := NewJobs(db)
+
+	job := &jobs.Job{
+		Type: jobs.TypeRelease, Status: jobs.StatusCompleted, Label: "lost", TargetID: "lost",
+		Options: jobs.DefaultOptions(), Total: 6, Failed: 6,
+	}
+	if err := repo.Create(ctx, job); err != nil {
+		t.Fatalf("create job: %v", err)
+	}
+	failed := func(pos int, code, message string) jobs.Item {
+		return jobs.Item{
+			ID: music.NewID(), JobID: job.ID, Position: pos, Status: jobs.ItemFailed,
+			Label: fmt.Sprintf("Track %d", pos), Attempts: 1, MaxAttempts: 5, ErrorCode: code, ErrorMessage: message,
+		}
+	}
+	items := []jobs.Item{
+		failed(1, "TOOL_EXTRACTION_BROKEN", "yt-dlp could not get any audio format: the player's JavaScript challenge was not solved (ERROR: …)"),
+		failed(2, "TRACK_NOT_FOUND", "No usable audio format for candidate: ERROR: [youtube] 0aBcDeFgHiJ: Requested format is not available. Use --list-formats for a list of available formats"),
+		failed(3, "TRACK_NOT_FOUND", "Keine der 3 passenden Quellen konnte aufgelöst werden."),
+		failed(4, "TRACK_NOT_FOUND", "Keine der 2 passenden Quellen bot eine nutzbare Tonspur."),
+		failed(5, "TRACK_NOT_FOUND", `No media candidates were found for "x".`),
+		failed(6, "MEDIA_UNAVAILABLE", "The media item is unavailable; it is skipped."),
+	}
+	if err := repo.AddItems(ctx, job.ID, items); err != nil {
+		t.Fatalf("add items: %v", err)
+	}
+	status := func(id string) jobs.ItemStatus {
+		it, err := repo.GetItem(ctx, id)
+		if err != nil || it == nil {
+			t.Fatalf("get item: %v", err)
+		}
+		return it.Status
+	}
+
+	counts, err := repo.QueueCounts(ctx)
+	if err != nil || counts.BlockedFailedItems != 1 {
+		t.Fatalf("blocked failed items = %d (%v), want the TOOL_EXTRACTION_BROKEN one", counts.BlockedFailedItems, err)
+	}
+
+	n, touched, err := repo.ResetFailedItems(ctx, jobs.BlockedFailureFilter())
+	if err != nil || n != 1 || touched != 1 {
+		t.Fatalf("default reset: %d items in %d jobs (%v), want 1 in 1", n, touched, err)
+	}
+	if status(items[0].ID) != jobs.ItemPending || status(items[1].ID) != jobs.ItemFailed {
+		t.Fatal("default filter selected the wrong items")
+	}
+	if got, err := repo.Get(ctx, job.ID); err != nil || got.Status != jobs.StatusQueued {
+		t.Fatalf("job status = %v (%v), want queued", got.Status, err)
+	}
+
+	filter := jobs.BlockedFailureFilter()
+	filter.NoAudioFormatFailures = true
+	n, _, err = repo.ResetFailedItems(ctx, filter)
+	if err != nil || n != 3 {
+		t.Fatalf("no-audio reset: %d items (%v), want 3", n, err)
+	}
+	for _, it := range items[1:4] {
+		if status(it.ID) != jobs.ItemPending {
+			t.Fatalf("no-audio failure not requeued: %s", it.ErrorMessage)
+		}
+	}
+	for _, it := range items[4:] {
+		if status(it.ID) != jobs.ItemFailed {
+			t.Fatalf("unrelated failure was requeued: %s", it.ErrorMessage)
+		}
+	}
+}
+
 func TestJobHistoryPagination137(t *testing.T) {
 	ctx := context.Background()
 	db := openTestDB(t)

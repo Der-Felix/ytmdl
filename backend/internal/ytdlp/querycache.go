@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"strings"
 	"sync"
 	"time"
@@ -220,6 +221,13 @@ func (q *queryCache) lead(ctx context.Context, key string, kind queryKind, call 
 func (q *queryCache) ttlFor(kind queryKind, infos []Info, err error) time.Duration {
 	if err != nil {
 		code := apperr.CodeOf(err)
+		// "No usable format" reads the same for one video without audio and
+		// for a tool that silently failed the player challenge. Reusing it
+		// would answer the probe after a pause - and every track that waited
+		// for it - from the time the tool was broken.
+		if errors.Is(err, ErrNoUsableFormat) {
+			return 0
+		}
 		if kind == queryExtract && (code == apperr.CodeTrackNotFound || code == apperr.CodeMediaAgeRestricted || code == apperr.CodeMediaPremiumRequired || code == apperr.CodeMediaUnavailable) {
 			return q.opts.NegativeTTL
 		}

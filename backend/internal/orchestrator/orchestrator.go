@@ -450,6 +450,9 @@ func (o *ProviderOrchestrator) ResolveMedia(ctx context.Context, preferredProvid
 		for sessionAttempt := 0; sessionAttempt < maxSessionAttempts; sessionAttempt++ {
 			res, ok, triedID, err := o.tryDirectID(ctx, pref, track, lease, cookiePath, sessionID, provider.FamilyYouTube)
 			if err != nil {
+				if extractionBroken(err) {
+					return nil, err
+				}
 				if apperr.StopsCandidateFanout(err) {
 					if !isWaitState(err) {
 						outcome, sessionErr = sessionOutcomeFailure, err
@@ -617,6 +620,9 @@ func (o *ProviderOrchestrator) ResolveMedia(ctx context.Context, preferredProvid
 		bp := bindProvider(p, cookiePath, lease)
 		candidates, err := bp.Search(ctx, genericTrack)
 		if err != nil {
+			if extractionBroken(err) {
+				return nil, err
+			}
 			if apperr.StopsCandidateFanout(err) {
 				if isWaitState(err) {
 					return nil, err
@@ -686,6 +692,13 @@ func (o *ProviderOrchestrator) ResolveMedia(ctx context.Context, preferredProvid
 
 				recordFailure(err)
 				tried[key] = struct{}{}
+
+				// The tool cannot get at any format: every further candidate
+				// would meet the same failure. The session is not at fault and
+				// is released neutrally; the queue pauses the family.
+				if extractionBroken(err) {
+					return nil, err
+				}
 
 				// Systemic failure: stop candidate fanout immediately
 				if apperr.StopsCandidateFanout(err) {
@@ -757,6 +770,14 @@ func (o *ProviderOrchestrator) ResolveMedia(ctx context.Context, preferredProvid
 	}
 
 	return nil, apperr.Newf(apperr.CodeTrackNotFound, "No media candidates were found for %q.", track.Label())
+}
+
+// extractionBroken reports that yt-dlp itself said it could not get at any
+// format (see ytdlp.ClassifyError). It is answered before the fan-out rules:
+// it is neither a candidate's failure, which would try the next candidate,
+// nor a session's, which would cool the session down for the tool's defect.
+func extractionBroken(err error) bool {
+	return apperr.CodeOf(err) == apperr.CodeToolExtractionBroken
 }
 
 // sourceRestriction names explicit item/account access restrictions. Bot,
