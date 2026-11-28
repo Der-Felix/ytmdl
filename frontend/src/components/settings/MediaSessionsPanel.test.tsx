@@ -113,6 +113,27 @@ describe('MediaSessionsPanel - List & States', () => {
     expect(screen.getAllByText('Cookies fehlen').length).toBeGreaterThan(0)
   })
 
+  it('shows a probe that got metadata but no audio instead of "Ungeprüft"', async () => {
+    const session = createMockSession({
+      name: 'Angemeldet',
+      health_status: 'unknown',
+      last_probe_failure: 'NO_USABLE_AUDIO_FORMATS',
+      last_probe_at: '2026-11-27T11:50:00Z',
+    })
+    globalThis.fetch = (async () => {
+      return new Response(JSON.stringify({ data: [session] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }) as unknown as typeof fetch
+
+    render(<MediaSessionsPanel />)
+
+    expect((await screen.findAllByText('Keine Tonspuren')).length).toBeGreaterThan(0)
+    expect(screen.queryByText('Ungeprüft')).toBeNull()
+    expect(screen.getAllByText(/yt-dlp die Player-Prüfung von YouTube nicht lösen/).length).toBeGreaterThan(0)
+  })
+
   it('distinguishes disabled configuration from health status', async () => {
     const disabledHealthySession = createMockSession({
       name: 'Deaktivierter Account',

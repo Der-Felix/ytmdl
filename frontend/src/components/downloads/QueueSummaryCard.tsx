@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Panel, PanelHeader } from '@/components/ui/panel'
 import { errorMessage } from '@/lib/api/client'
 import { probeProviderPause, retryBlockedFailures } from '@/lib/api/jobs'
+import { pauseEtaText, pauseMessage } from '@/lib/providerPause'
 import { cn } from '@/lib/utils'
 import { formatNumber, pluralize } from '@/lib/utils/format'
 import type { QueueSummary } from '@/types/api'
@@ -27,11 +28,27 @@ interface QueueSummaryCardProps {
   canManage?: boolean
   /** Called after an action changed the queue, so the summary is reloaded. */
   onChanged?: () => void
+  /** Time zone and clock for the pause notice; the browser's by default (tests pin them). */
+  timeZone?: string
+  now?: Date
 }
 
-export function QueueSummaryCard({ summary, className, canManage = false, onChanged }: QueueSummaryCardProps) {
+export function QueueSummaryCard({
+  summary,
+  className,
+  canManage = false,
+  onChanged,
+  timeZone,
+  now,
+}: QueueSummaryCardProps) {
   const isStorageUnhealthy = !summary.storage_healthy
   const pause = summary.provider_pauses?.[0]
+  // The server words the pause in its own zone (UTC in the container); the
+  // notice and the estimate badge are composed here in the viewer's zone.
+  const clock = now ?? new Date()
+  const pauseText = pause ? pauseMessage(pause, clock, timeZone) : null
+  const etaText =
+    pause && summary.eta_confidence === 'provider_paused' ? pauseEtaText(pause, clock, timeZone) : summary.eta_text
   const blockedFailed = summary.blocked_failed_items ?? 0
   const [busy, setBusy] = useState<'probe' | 'requeue' | null>(null)
   const [feedback, setFeedback] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
@@ -92,7 +109,7 @@ export function QueueSummaryCard({ summary, className, canManage = false, onChan
           <div className="flex items-center gap-2">
             <Badge variant={getEtaBadgeVariant()} className="font-medium text-xs">
               <ClockIcon className="size-3 mr-1" />
-              {summary.eta_text}
+              {etaText}
             </Badge>
           </div>
         }
@@ -118,7 +135,7 @@ export function QueueSummaryCard({ summary, className, canManage = false, onChan
             ) : (
               <ShieldAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
             )}
-            <span className="leading-relaxed">{pause.message}</span>
+            <span className="leading-relaxed">{pauseText}</span>
           </div>
           {canManage && pause.phase === 'paused' && (
             <Button
@@ -140,7 +157,8 @@ export function QueueSummaryCard({ summary, className, canManage = false, onChan
           <span className="leading-relaxed">
             <span className="figures font-semibold text-foreground">{formatNumber(blockedFailed)}</span>{' '}
             {blockedFailed === 1 ? 'Track ist' : 'Tracks sind'} endgültig fehlgeschlagen, weil der Anbieter
-            Anfragen gesperrt hat. Sie lassen sich mit neuen Versuchen wieder einreihen.
+            Anfragen gesperrt hat oder yt-dlp keine Tonspur abrufen konnte. Sie lassen sich mit neuen Versuchen
+            wieder einreihen.
           </span>
           <Button
             variant="outline"

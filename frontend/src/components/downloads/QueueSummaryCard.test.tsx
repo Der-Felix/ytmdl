@@ -95,8 +95,11 @@ describe('QueueSummaryCard', () => {
     blocked_failed_items: 312,
   }
 
+  // The owner reads the card in Germany; the server composes in UTC.
+  const berlin = { timeZone: 'Europe/Berlin', now: new Date('2026-11-27T13:28:00Z') }
+
   it('explains a provider pause instead of an estimate', () => {
-    render(<QueueSummaryCard summary={pausedSummary} />)
+    render(<QueueSummaryCard summary={pausedSummary} {...berlin} />)
 
     expect(screen.getByText('YouTube pausiert bis 14:32')).toBeDefined()
     expect(screen.getByText(/YouTube verlangt eine Bot-Prüfung/)).toBeDefined()
@@ -123,5 +126,75 @@ describe('QueueSummaryCard', () => {
     render(<QueueSummaryCard summary={probing} canManage />)
 
     expect(screen.queryByText('Jetzt erneut prüfen')).toBeNull()
+  })
+
+  // 2026-11-27: the server (UTC) said "bis 11:57" for 12:57 in Germany.
+  const extractionSummary: QueueSummary = {
+    ...pausedSummary,
+    eta_text: 'Keine Tonspuren, pausiert bis 11:57',
+    provider_pauses: [
+      {
+        provider: 'youtube',
+        reason_code: 'EXTRACTION_FAILING',
+        phase: 'paused',
+        message:
+          'YouTube liefert keine Tonspuren (yt-dlp kann die Player-Prüfung nicht lösen). Downloads pausieren bis 11:57, dann wird erneut geprüft. Hilft meist ein Update des Servers.',
+        resumes_at: '2026-11-27T11:57:00Z',
+        since: '2026-11-27T11:52:00Z',
+        level: 1,
+      },
+    ],
+  }
+
+  it('shows the resume time of a pause in the viewer’s time zone', () => {
+    render(
+      <QueueSummaryCard
+        summary={extractionSummary}
+        timeZone="Europe/Berlin"
+        now={new Date('2026-11-27T11:53:00Z')}
+      />,
+    )
+
+    expect(
+      screen.getByText(
+        'YouTube liefert keine Tonspuren (yt-dlp kann die Player-Prüfung nicht lösen). Downloads pausieren bis 12:57, dann wird erneut geprüft. Hilft meist ein Update des Servers.',
+      ),
+    ).toBeDefined()
+    expect(screen.getByText('Keine Tonspuren, pausiert bis 12:57')).toBeDefined()
+    expect(screen.queryByText(/11:57/)).toBeNull()
+  })
+
+  it('names the date when the pause ends on another local day', () => {
+    const late: QueueSummary = {
+      ...extractionSummary,
+      provider_pauses: [{ ...extractionSummary.provider_pauses![0], resumes_at: '2026-11-27T23:10:00Z' }],
+    }
+    render(<QueueSummaryCard summary={late} timeZone="Europe/Berlin" now={new Date('2026-11-27T22:50:00Z')} />)
+
+    expect(screen.getByText('Keine Tonspuren, pausiert bis 28.11. 00:10')).toBeDefined()
+  })
+
+  it('says that a probe checks for audio again', () => {
+    const probing: QueueSummary = {
+      ...extractionSummary,
+      eta_text: 'Tonspuren werden erneut geprüft',
+      provider_pauses: [{ ...extractionSummary.provider_pauses![0], phase: 'probing', resumes_at: undefined }],
+    }
+    render(<QueueSummaryCard summary={probing} />)
+
+    expect(screen.getByText(/Ein einzelner Download prüft gerade, ob wieder Tonspuren kommen/)).toBeDefined()
+    expect(screen.getByText('Tonspuren werden erneut geprüft')).toBeDefined()
+  })
+
+  it('keeps the server’s words for a reason it does not know', () => {
+    const unknown: QueueSummary = {
+      ...pausedSummary,
+      provider_pauses: [
+        { ...pausedSummary.provider_pauses![0], reason_code: 'SOMETHING_NEW', message: 'Neuer Grund vom Server.' },
+      ],
+    }
+    render(<QueueSummaryCard summary={unknown} />)
+
+    expect(screen.getByText('Neuer Grund vom Server.')).toBeDefined()
   })
 })

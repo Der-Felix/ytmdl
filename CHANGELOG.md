@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- **The queue pauses instead of draining when no track gets audio:** when the server's yt-dlp could not solve YouTube's player challenges, every track ended with "Requested format is not available", failed for good as `TRACK_NOT_FOUND`, and each probe after a pause handed over to the next track, one failed track every 20 s. yt-dlp's own statement ("n challenge solving failed", "Signature solving failed", "Only images are available") now reaches the server (`--no-warnings` is no longer passed) and is answered as `TOOL_EXTRACTION_BROKEN`, which pauses the provider at once. Without that statement, three tracks in a row ending without a usable audio format and no download in between pause it too (`EXTRACTION_FAILING`). The tracks that tripped it wait without spending an attempt, a probe that ends the same way pauses again instead of handing over, and a track without audio in a healthy queue still fails after one held attempt. "No usable format" answers are no longer reused from the query cache.
+- The Downloads card says so: *YouTube liefert keine Tonspuren (yt-dlp kann die Player-Prüfung nicht lösen). Downloads pausieren bis …, dann wird erneut geprüft. Hilft meist ein Update des Servers.*
+- **Pause times in local time:** the web app shows the resume time of a provider pause in the browser's time zone; the server words it in its own zone (UTC in the container), which read one hour early in Germany.
+- **The session test reports "Keine Tonspuren":** a session probe that reaches YouTube but gets no audio format now returns the metadata (`--ignore-no-formats-error`) and reports `NO_USABLE_AUDIO_FORMATS`; the session row shows it instead of *Ungeprüft*.
+- **Lost tracks can be requeued:** `POST /api/v1/jobs/retry-blocked` and **Wieder einreihen** also take `TOOL_EXTRACTION_BROKEN` failures. The `TRACK_NOT_FOUND` failures of 2026-11-27 cannot be told apart from tracks without audio, so they are requeued only on request with `{"include_no_audio_formats": true}` (see [Troubleshooting](docs/troubleshooting.md)).
+
 ## 1.11.3 — 2026-11-28
 
 Logged-in media sessions download audio again: the images ship yt-dlp 2026.11.23.

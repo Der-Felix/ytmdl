@@ -70,9 +70,44 @@ function getHealthBadgeInfo(session: MediaSession): {
     case 'cooldown':
       return { label: 'Abkühlphase / Pause', variant: 'warning' }
     case 'unknown':
-    default:
+    default: {
+      // The session's health stays unknown when the probe reached YouTube but
+      // got no audio - the session is not at fault. Say what the probe found.
+      const probe = probeFailureInfo(session.last_probe_failure)
+      if (probe) return { label: probe.label, variant: 'warning' }
       return { label: 'Ungeprüft', variant: 'neutral' }
+    }
   }
+}
+
+/** What the last probe found, for categories that leave the health unknown. */
+function probeFailureInfo(category: string | null | undefined): { label: string; explanation: string } | null {
+  switch (category) {
+    case 'NO_USABLE_AUDIO_FORMATS':
+    case 'TOOL_EXTRACTION_BROKEN':
+    case 'TRACK_NOT_FOUND':
+      return {
+        label: 'Keine Tonspuren',
+        explanation:
+          'Der Test erreichte YouTube, bekam aber keine Tonspur. Meist kann yt-dlp die Player-Prüfung von YouTube nicht lösen; die Session ist nicht schuld. Hilft meist ein Update des Servers.',
+      }
+    case 'EMPTY_METADATA':
+      return {
+        label: 'Keine Metadaten',
+        explanation: 'Der Test bekam von YouTube keine Metadaten zurück. Prüfe die Session später erneut.',
+      }
+    default:
+      return null
+  }
+}
+
+function getSessionExplanation(session: MediaSession): string | null {
+  const health = getHealthExplanation(session.health_status)
+  if (health) return health
+  if (session.health_status === 'unknown' || !session.health_status) {
+    return probeFailureInfo(session.last_probe_failure)?.explanation ?? null
+  }
+  return null
 }
 
 function getHealthExplanation(status: MediaSessionHealthStatus): string | null {
@@ -169,7 +204,7 @@ export function MediaSessionsPanel() {
         }
       } else {
         const badgeInfo = getHealthBadgeInfo(res.session)
-        const reason = getHealthExplanation(res.probe.status) || badgeInfo.label
+        const reason = getHealthExplanation(res.probe.status) || getSessionExplanation(res.session) || badgeInfo.label
         setNotification({
           type: 'info',
           message: `Session-Test für "${session.name}": ${reason}`,
@@ -358,7 +393,7 @@ export function MediaSessionsPanel() {
                     const isProbing = probingIds.has(s.id)
                     const isToggling = togglingIds.has(s.id)
                     const cooldownText = formatCooldown(s.cooldown_until, now)
-                    const explanation = getHealthExplanation(s.health_status)
+                    const explanation = getSessionExplanation(s)
 
                     return (
                       <tr key={s.id} className="transition-colors hover:bg-muted">
@@ -479,7 +514,7 @@ export function MediaSessionsPanel() {
                 const isProbing = probingIds.has(s.id)
                 const isToggling = togglingIds.has(s.id)
                 const cooldownText = formatCooldown(s.cooldown_until, now)
-                const explanation = getHealthExplanation(s.health_status)
+                const explanation = getSessionExplanation(s)
 
                 return (
                   <div
