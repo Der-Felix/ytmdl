@@ -293,21 +293,28 @@ func (s *Service) CreateSession(ctx context.Context, req CreateSessionRequest) (
 // Returns 409 Conflict if the session is currently in active data-plane use.
 // On replacement, validates candidate with probe before promoting; previous credentials remain intact on failure.
 func (s *Service) UploadCookies(ctx context.Context, id string, content []byte) (*SessionView, *ProbeResult, error) {
-	return s.UploadCookiesForAccount(ctx, id, content, "")
+	return s.UploadCookiesForAccount(ctx, id, content, nil)
 }
 
-// UploadCookiesForAccount is UploadCookies with the account label the upload
-// form gave. Without one, the label comes from a "# YTMDL-Account: ..."
-// comment line of the file, if it has one; without either, the session keeps
-// its label. The label is only written once the cookies were accepted.
-func (s *Service) UploadCookiesForAccount(ctx context.Context, id string, content []byte, account string) (*SessionView, *ProbeResult, error) {
+// UploadCookiesForAccount is UploadCookies with the account label of the
+// upload form. A non-nil account is what the administrator chose and wins
+// over the file: a value sets the label, an empty value clears it. A nil
+// account (no form field) takes the label from a "# YTMDL-Account: ..."
+// comment line of the file, if it has one; without one the session keeps its
+// label. The label is only written once the cookies were accepted.
+func (s *Service) UploadCookiesForAccount(ctx context.Context, id string, content []byte, account *string) (*SessionView, *ProbeResult, error) {
 	if id == LegacySessionID {
 		return nil, nil, apperr.New(apperr.CodeInvalidRequest, "Legacy session cookies are managed externally via environment configuration and cannot be modified through the admin API.")
 	}
 
-	label, err := NormalizeAccount(account)
-	if err != nil {
-		return nil, nil, err
+	explicit := account != nil
+	var label string
+	if explicit {
+		normalized, err := NormalizeAccount(*account)
+		if err != nil {
+			return nil, nil, err
+		}
+		label = normalized
 	}
 
 	if s.repo == nil {
@@ -328,7 +335,7 @@ func (s *Service) UploadCookiesForAccount(ctx context.Context, id string, conten
 	if err := ValidateNetscapeCookies(content); err != nil {
 		return nil, nil, err
 	}
-	if label == "" {
+	if !explicit {
 		label = AccountFromCookies(content)
 	}
 
@@ -351,7 +358,7 @@ func (s *Service) UploadCookiesForAccount(ctx context.Context, id string, conten
 			_ = s.storage.Delete(cookieRef)
 			return nil, nil, err
 		}
-		updated = s.applyUploadedAccount(ctx, updated, label)
+		updated = s.applyUploadedAccount(ctx, updated, label, explicit)
 
 		if s.pool != nil {
 			s.pool.UpsertSession(updated)
@@ -415,7 +422,7 @@ func (s *Service) UploadCookiesForAccount(ctx context.Context, id string, conten
 		}
 		updated = refreshed
 	}
-	updated = s.applyUploadedAccount(ctx, updated, label)
+	updated = s.applyUploadedAccount(ctx, updated, label, explicit)
 
 	if s.pool != nil {
 		s.pool.UpsertSession(updated)
@@ -581,11 +588,13 @@ func (s *Service) UpdateSession(ctx context.Context, id string, req UpdateSessio
 	return &view, nil
 }
 
-// applyUploadedAccount stores the account label of an accepted cookie upload.
+// applyUploadedAccount stores the account label of an accepted cookie upload:
+// an explicit label (also an empty one) always, one from the file only when
+// the file named an account.
 // The cookies are already in place, so a failure to store the label is
 // logged and the session returned as it is.
-func (s *Service) applyUploadedAccount(ctx context.Context, sess *Session, account string) *Session {
-	if account == "" || sess == nil || account == sess.Account {
+func (s *Service) applyUploadedAccount(ctx context.Context, sess *Session, account string, explicit bool) *Session {
+	if sess == nil || account == sess.Account || (account == "" && !explicit) {
 		return sess
 	}
 	updated, err := s.repo.UpdateSessionMetadata(ctx, sess.ID, SessionMetadata{Name: sess.Name, Account: account, Enabled: sess.Enabled})

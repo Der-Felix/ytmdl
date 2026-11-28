@@ -12,6 +12,8 @@ import (
 	"ytdm/backend/internal/mediasession"
 )
 
+func ptr(s string) *string { return &s }
+
 func cookiesWithHeader(header string) []byte {
 	return []byte("# Netscape HTTP Cookie File\n" + header +
 		".youtube.com\tTRUE\t/\tTRUE\t2147483647\tSID\tsecret-value\n" +
@@ -104,13 +106,13 @@ func TestServiceAccountLabel(t *testing.T) {
 	}
 
 	// The form value wins over the file's comment line.
-	view, _, err := svc.UploadCookiesForAccount(ctx, created.ID, cookiesWithHeader("# YTMDL-Account: file@example.com\n"), "form@example.com")
+	view, _, err := svc.UploadCookiesForAccount(ctx, created.ID, cookiesWithHeader("# YTMDL-Account: file@example.com\n"), ptr("form@example.com"))
 	if err != nil || view.Account != "form@example.com" {
 		t.Fatalf("upload with form account: %+v, %v", view, err)
 	}
 
 	// Without a form value the comment line is used (replacement path).
-	view, _, err = svc.UploadCookiesForAccount(ctx, created.ID, cookiesWithHeader("# YTMDL-Account: konto2@example.com\n"), "")
+	view, _, err = svc.UploadCookiesForAccount(ctx, created.ID, cookiesWithHeader("# YTMDL-Account: konto2@example.com\n"), nil)
 	if err != nil || view.Account != "konto2@example.com" {
 		t.Fatalf("upload with comment line: %+v, %v", view, err)
 	}
@@ -125,7 +127,7 @@ func TestServiceAccountLabel(t *testing.T) {
 	prober.mu.Lock()
 	prober.res = &mediasession.ProbeResult{Status: mediasession.HealthAuthFailed, TestedAt: time.Now().UTC()}
 	prober.mu.Unlock()
-	if _, _, err := svc.UploadCookiesForAccount(ctx, created.ID, cookiesWithHeader(""), "rejected@example.com"); err == nil {
+	if _, _, err := svc.UploadCookiesForAccount(ctx, created.ID, cookiesWithHeader(""), ptr("rejected@example.com")); err == nil {
 		t.Fatal("failed probe accepted")
 	}
 	if got, _ := svc.GetSession(ctx, created.ID); got.Account != "konto2@example.com" {
@@ -133,8 +135,17 @@ func TestServiceAccountLabel(t *testing.T) {
 	}
 
 	// An invalid form value is refused before anything is stored.
-	if _, _, err := svc.UploadCookiesForAccount(ctx, created.ID, cookiesWithHeader(""), strings.Repeat("x", 255)); apperr.CodeOf(err) != apperr.CodeInvalidRequest {
+	if _, _, err := svc.UploadCookiesForAccount(ctx, created.ID, cookiesWithHeader(""), ptr(strings.Repeat("x", 255))); apperr.CodeOf(err) != apperr.CodeInvalidRequest {
 		t.Fatalf("too long account accepted on upload: %v", err)
+	}
+
+	// A present but empty form value wins over the file and clears the label.
+	prober.mu.Lock()
+	prober.res = &mediasession.ProbeResult{Status: mediasession.HealthHealthy, TestedAt: time.Now().UTC(), MetadataOK: true, UsableAudioFormats: true}
+	prober.mu.Unlock()
+	view, _, err = svc.UploadCookiesForAccount(ctx, created.ID, cookiesWithHeader("# YTMDL-Account: file@example.com\n"), ptr("  "))
+	if err != nil || view.Account != "" {
+		t.Fatalf("explicitly cleared account: %+v, %v", view, err)
 	}
 
 	// Initial upload of a second session takes the comment line too.

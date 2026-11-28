@@ -44,9 +44,11 @@ export function createMediaSession(
 }
 
 /**
- * Installs or replaces cookies for a media session (Admin only). A non-empty
- * `account` labels the session; without it the server takes the label from a
- * `# YTMDL-Account:` comment line of the file, if there is one.
+ * Installs or replaces cookies for a media session (Admin only). A given
+ * `account` is the administrator's choice and wins over the file: a value
+ * labels the session, an empty string clears the label. Without `account` the
+ * server takes the label from a `# YTMDL-Account:` comment line of the file,
+ * if there is one, and otherwise keeps the session's label.
  */
 export function uploadMediaSessionCookies(
   id: string,
@@ -54,8 +56,7 @@ export function uploadMediaSessionCookies(
   { account, ...options }: RequestOptions & { account?: string } = {},
 ): Promise<UploadCookiesResponse> {
   const formData = new FormData()
-  const label = account?.trim()
-  if (label) formData.append('account', label)
+  if (account !== undefined) formData.append('account', account.trim())
   formData.append('cookie_file', file)
   return request<UploadCookiesResponse>(
     `/admin/media-sessions/${encodeURIComponent(id)}/cookies`,

@@ -774,3 +774,89 @@ describe('MediaSessionsPanel - Account label', () => {
     expect(screen.queryByRole('button', { name: /bearbeiten/i })).toBeNull()
   })
 })
+describe('MediaSessionsPanel - Cleared account wins over the file', () => {
+  const fileWithLine = () =>
+    new File(['# Netscape HTTP Cookie File\n# YTMDL-Account: datei@example.com\n.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tv\n'], 'cookies.txt', {
+      type: 'text/plain',
+    })
+  const fileWithoutLine = () =>
+    new File(['# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tv\n'], 'cookies.txt', { type: 'text/plain' })
+
+  function mockUploads(sessions: MediaSession[]) {
+    const forms: FormData[] = []
+    const creates: Record<string, unknown>[] = []
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST' && url.endsWith('/cookies')) {
+        forms.push(init.body as FormData)
+        return new Response(JSON.stringify({ data: { session: sessions[0] ?? createMockSession(), probe: null } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      if (init?.method === 'POST') {
+        creates.push(JSON.parse(init.body as string))
+        return new Response(JSON.stringify({ data: createMockSession({ id: 'new_id', has_credentials: false }) }), {
+          status: 201,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      return new Response(JSON.stringify({ data: sessions }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    }) as unknown as typeof fetch
+    return { forms, creates }
+  }
+
+  it('add dialog: clearing the prefilled field sends an empty account', async () => {
+    const { forms, creates } = mockUploads([])
+    render(<MediaSessionsPanel />)
+    fireEvent.click((await screen.findAllByRole('button', { name: /Session hinzufügen/i }))[0])
+    fireEvent.change(screen.getByLabelText('Name der Session'), { target: { value: 'Acc1' } })
+    const accountInput = screen.getByLabelText(/Konto \(E-Mail\)/) as HTMLInputElement
+    fireEvent.change(screen.getByLabelText(/Cookie-Datei \(Netscape/), { target: { files: [fileWithLine()] } })
+    await waitFor(() => expect(accountInput.value).toBe('datei@example.com'))
+
+    fireEvent.change(accountInput, { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Session speichern' }))
+
+    await waitFor(() => expect(forms.length).toBe(1))
+    expect(forms[0].get('account')).toBe('')
+    expect(creates[0].account).toBeUndefined()
+  })
+
+  it('add dialog: an untouched empty field leaves the label to the file', async () => {
+    const { forms } = mockUploads([])
+    render(<MediaSessionsPanel />)
+    fireEvent.click((await screen.findAllByRole('button', { name: /Session hinzufügen/i }))[0])
+    fireEvent.change(screen.getByLabelText('Name der Session'), { target: { value: 'Acc1' } })
+    fireEvent.change(screen.getByLabelText(/Cookie-Datei \(Netscape/), { target: { files: [fileWithoutLine()] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Session speichern' }))
+
+    await waitFor(() => expect(forms.length).toBe(1))
+    expect(forms[0].get('account')).toBeNull()
+  })
+
+  it('replace dialog: an untouched field keeps the old label, a cleared one sends empty', async () => {
+    const session = createMockSession({ id: 'sess_r', name: 'Acc1', account: 'alt@example.com' })
+    const { forms } = mockUploads([session])
+    render(<MediaSessionsPanel />)
+
+    // Untouched: the current label is sent and stays.
+    fireEvent.click((await screen.findAllByRole('button', { name: /Cookies für "Acc1" ersetzen/i }))[0])
+    let accountInput = screen.getByLabelText(/Konto \(E-Mail\)/) as HTMLInputElement
+    expect(accountInput.value).toBe('alt@example.com')
+    fireEvent.change(screen.getByLabelText(/Neue Cookie-Datei/i), { target: { files: [fileWithoutLine()] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Cookies aktualisieren' }))
+    await waitFor(() => expect(forms.length).toBe(1))
+    expect(forms[0].get('account')).toBe('alt@example.com')
+    await screen.findByText('Cookies wurden erfolgreich aktualisiert.')
+
+    // Cleared: an empty account wins over the file's line.
+    fireEvent.click((await screen.findAllByRole('button', { name: /Cookies für "Acc1" ersetzen/i }))[0])
+    accountInput = screen.getByLabelText(/Konto \(E-Mail\)/) as HTMLInputElement
+    fireEvent.change(screen.getByLabelText(/Neue Cookie-Datei/i), { target: { files: [fileWithLine()] } })
+    await waitFor(() => expect(accountInput.value).toBe('datei@example.com'))
+    fireEvent.change(accountInput, { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Cookies aktualisieren' }))
+    await waitFor(() => expect(forms.length).toBe(2))
+    expect(forms[1].get('account')).toBe('')
+  })
+})

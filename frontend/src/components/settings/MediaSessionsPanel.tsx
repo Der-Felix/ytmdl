@@ -811,6 +811,17 @@ function useUploadAccount(initial: string) {
     account,
     fromFile,
     prefillFrom,
+    /**
+     * What the upload sends: the field's value when it has one or the user
+     * cleared it (an empty value then wins over the file's comment line), and
+     * nothing for a field that is empty and untouched, so the server may take
+     * the label from the file.
+     */
+    uploadValue(): string | undefined {
+      const trimmed = account.trim()
+      if (trimmed || edited.current) return trimmed
+      return undefined
+    },
     onChange(value: string) {
       edited.current = true
       setAccount(value)
@@ -1007,6 +1018,7 @@ function AddSessionDialog({
       return
     }
     const accountLabel = account.account.trim()
+    const accountUpload = account.uploadValue()
 
     setSubmitting(true)
     setError(null)
@@ -1028,7 +1040,7 @@ function AddSessionDialog({
 
     try {
       // Step 2: Upload credentials
-      await uploadMediaSessionCookies(createdSession.id, file, { account: accountLabel })
+      await uploadMediaSessionCookies(createdSession.id, file, { account: accountUpload })
       setName('')
       setFile(null)
       account.reset()
@@ -1194,7 +1206,7 @@ function ReplaceCookiesDialog({
     setError(null)
 
     try {
-      await uploadMediaSessionCookies(session.id, file, { account: account.account })
+      await uploadMediaSessionCookies(session.id, file, { account: account.uploadValue() })
       setFile(null)
       onOpenChange(false)
       onSuccess()

@@ -309,7 +309,7 @@ describe('media session account label', () => {
     expect(validateAccount('a'.repeat(255))).toContain('254')
   })
 
-  it('sends a non-empty account with the cookie upload and nothing otherwise', async () => {
+  it('sends a given account (also an empty one) with the cookie upload and no field otherwise', async () => {
     const originalFetch = globalThis.fetch
     const forms: FormData[] = []
     globalThis.fetch = (async (_url: string, init?: RequestInit) => {
@@ -325,7 +325,8 @@ describe('media session account label', () => {
       await uploadMediaSessionCookies('sess_1', file, { account: '   ' })
       await uploadMediaSessionCookies('sess_1', file)
       expect(forms[0].get('account')).toBe('konto1@example.com')
-      expect(forms[1].get('account')).toBeNull()
+      // Present but empty: the label is cleared instead of taken from the file.
+      expect(forms[1].get('account')).toBe('')
       expect(forms[2].get('account')).toBeNull()
       expect(forms.every((f) => f.get('cookie_file') !== null)).toBe(true)
     } finally {

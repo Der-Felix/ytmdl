@@ -91,9 +91,11 @@ func (h *Handlers) UploadMediaSessionCookies(w http.ResponseWriter, r *http.Requ
 
 	contentType := r.Header.Get("Content-Type")
 	var cookieBytes []byte
-	// Optional account label from the multipart field "account". A raw body
-	// carries none; the label then comes from the file's comment line.
-	var account string
+	// Optional account label from the multipart field "account". A present
+	// field (also an empty one) is the administrator's choice and wins over
+	// the file; without it (and always for a raw body) the label comes from
+	// the file's comment line.
+	var account *string
 
 	if strings.HasPrefix(contentType, "multipart/form-data") {
 		// Limit multipart upload body to 26 MiB (25 MiB file + multipart framing)
@@ -104,7 +106,7 @@ func (h *Handlers) UploadMediaSessionCookies(w http.ResponseWriter, r *http.Requ
 		}
 		if r.MultipartForm != nil {
 			if values := r.MultipartForm.Value["account"]; len(values) > 0 {
-				account = values[0]
+				account = &values[0]
 			}
 		}
 

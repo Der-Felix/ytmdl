@@ -5,7 +5,7 @@
 ### Changes
 
 - **Which account a media session belongs to:** a session can carry an account label, usually the e-mail address of its Google account (`account` in the media session API). It is shown under the session name in *Servereinstellungen → Provider → Medienquellen & Sessions*. The pencil button of a session row now changes its name and label. The cookies do not contain the address, and the server never asks Google or YouTube for it: the label is what the administrator enters, it is never verified and never logged.
-- *Session hinzufügen* and *Cookies ersetzen* have an optional field **Konto (E-Mail)**. When the chosen `cookies.txt` has a comment line `# YTMDL-Account: …` in its header, the field is filled from it; the server also reads that line when an upload names no account. yt-dlp skips the line; files with and without it work the same.
+- *Session hinzufügen* and *Cookies ersetzen* have an optional field **Konto (E-Mail)**. When the chosen `cookies.txt` has a comment line `# YTMDL-Account: …` in its header, the field is filled from it; the server also reads that line when an upload sends no `account` field. Clearing the field wins over the line: the upload then sends an empty `account`, which clears the label. yt-dlp skips the line; files with and without it work the same.
 - **Cookie export extension 1.1.0:** an optional field *Konto (E-Mail), optional* writes that comment line into the exported file. No new permission, no network request, nothing stored.
 - The database moves to schema 25: migration 25 adds the column `media_sessions.account` (empty for existing sessions); no existing row is rewritten.
 - `PATCH /media-sessions/{id}` now refuses an empty `name` with `400` instead of ignoring it.

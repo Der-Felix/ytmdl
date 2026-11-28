@@ -249,7 +249,9 @@ find it out; it is only shown to administrators and is never logged.
   A missing field stays unchanged, `"account": ""` clears the label, and an
   empty `name` is refused like on create.
 - `POST /media-sessions/{id}/cookies` (multipart) accepts an optional form
-  field `account`. Without it (and always for a raw `text/plain` body) the
+  field `account`. A present field is the administrator's choice and wins
+  over the file: a value sets the label, an empty value clears it. Without
+  the field (and always for a raw `text/plain` body) the
   label is taken from a comment line `# YTMDL-Account: someone@example.com`
   in the file's leading comment block (key case-insensitive; an invalid value
   there is ignored). Without either the label stays as it was. The label is
