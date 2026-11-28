@@ -342,7 +342,13 @@ func (s *memorySchedulerStore) ResetFailedItems(_ context.Context, filter Failed
 			}
 			zeroScore := filter.ZeroScoreMatchFailures && it.ErrorCode == string(apperr.CodeMatchFailed) &&
 				strings.Contains(it.ErrorMessage, "(best score 0.0, required ")
-			if !codes[it.ErrorCode] && !zeroScore {
+			noAudio := false
+			if filter.NoAudioFormatFailures && it.ErrorCode == string(apperr.CodeTrackNotFound) {
+				for _, pattern := range NoAudioFormatMessages {
+					noAudio = noAudio || sqlLike(pattern, it.ErrorMessage)
+				}
+			}
+			if !codes[it.ErrorCode] && !zeroScore && !noAudio {
 				continue
 			}
 			it.Status, it.Attempts, it.ErrorCode, it.ErrorMessage, it.NextRetryAt = ItemPending, 0, "", "", nil
@@ -356,6 +362,28 @@ func (s *memorySchedulerStore) ResetFailedItems(_ context.Context, filter Failed
 		}
 	}
 	return items, len(touched), nil
+}
+
+// sqlLike matches s against a SQL LIKE pattern in which only % is special,
+// as the repository's patterns use it.
+func sqlLike(pattern, s string) bool {
+	parts := strings.Split(pattern, "%")
+	if !strings.HasPrefix(s, parts[0]) {
+		return false
+	}
+	s = s[len(parts[0]):]
+	last := len(parts) - 1
+	for i := 1; i < last; i++ {
+		idx := strings.Index(s, parts[i])
+		if idx < 0 {
+			return false
+		}
+		s = s[idx+len(parts[i]):]
+	}
+	if last == 0 {
+		return s == ""
+	}
+	return strings.HasSuffix(s, parts[last])
 }
 
 // Unused methods to satisfy Store interface

@@ -86,6 +86,21 @@ const (
 	// never pauses a provider family. It is not retried: the next attempt would
 	// select the same stream and spend the same budget again.
 	CodeTransferBudgetExceeded Code = "TRANSFER_BUDGET_EXCEEDED"
+
+	// CodeToolExtractionBroken marks an extraction in which yt-dlp itself
+	// reported that it could not get at the formats: the player's JavaScript
+	// challenges were not solved, or only images (storyboards) were left. It
+	// is a statement about the local tool against the platform's current
+	// player, not about the item - every other video meets the same failure -
+	// so it is infrastructure scoped, never charged to a session, and pauses
+	// the provider family instead of failing tracks.
+	CodeToolExtractionBroken Code = "TOOL_EXTRACTION_BROKEN"
+
+	// CodeExtractionFailing is the reason of a provider pause that the queue's
+	// circuit breaker started: several tracks in a row, without a successful
+	// download in between, ended with no usable audio format. Items held by
+	// such a pause carry it while they wait; no request ever answers with it.
+	CodeExtractionFailing Code = "EXTRACTION_FAILING"
 )
 
 // Error is an application error with a stable code and a human readable
@@ -201,7 +216,7 @@ func HTTPStatus(code Code) int {
 	case CodeSessionUnavailable:
 		return http.StatusServiceUnavailable
 	case CodeProviderUnavailable, CodeToolUnavailable, CodeStorageUnavailable, CodeStorageGuardMismatch, CodeStorageReadOnly,
-		CodeSessionAuthFailed, CodeSessionBotChallenge:
+		CodeSessionAuthFailed, CodeSessionBotChallenge, CodeToolExtractionBroken, CodeExtractionFailing:
 		return http.StatusBadGateway
 	case CodeStorageLowSpace, CodeStagingLowSpace:
 		return http.StatusInsufficientStorage
@@ -255,6 +270,7 @@ func ScopeOf(err error) Scope {
 		return ScopeProvider
 	case CodeStorageUnavailable, CodeStorageGuardMismatch, CodeStorageReadOnly,
 		CodeStorageLowSpace, CodeStagingLowSpace, CodeToolUnavailable,
+		CodeToolExtractionBroken, CodeExtractionFailing,
 		CodeShuttingDown, CodeInternal:
 		return ScopeInfrastructure
 	default:

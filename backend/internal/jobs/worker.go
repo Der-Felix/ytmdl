@@ -131,6 +131,13 @@ func (w *worker) process(ctx context.Context, job Job, item Item) {
 		m.publishItem(job, item, ItemRetryWait, 0, err)
 		return
 
+	// No usable audio format may be one track's, or every track's because the
+	// tool cannot solve the player challenges. The extraction breaker holds
+	// the item without an attempt until that is clear, and pauses the family
+	// when it is the tool; a track without audio still fails below.
+	case extractionFailure(err) && w.holdForExtractionFailure(ctx, job, item, err, logger):
+		return
+
 	case apperr.Retryable(err):
 		maxAttempts := item.MaxAttempts
 		if maxAttempts <= 0 {
@@ -464,6 +471,7 @@ func (w *worker) attempt(ctx context.Context, job Job, item Item, logger *slog.L
 	// A verified download is the success that ends a provider pause after its
 	// probe and resets the pause escalation.
 	m.providerPauses().Succeeded(result.Candidate.Provider)
+	m.providerPauses().Forget(m.mediaFamilyOf(job), item.ID)
 
 	// 7. Tagging
 	if err := m.updateItem(ctx, item.ID, ItemUpdate{Status: ItemTagging}); err != nil {
@@ -888,7 +896,7 @@ func isSystemicResolutionError(err error) bool {
 		return true
 	}
 	switch apperr.CodeOf(err) {
-	case apperr.CodeProviderRateLimited, apperr.CodeProviderUnavailable, apperr.CodeToolUnavailable, apperr.CodeJobCancelled,
+	case apperr.CodeProviderRateLimited, apperr.CodeProviderUnavailable, apperr.CodeToolUnavailable, apperr.CodeToolExtractionBroken, apperr.CodeJobCancelled,
 		apperr.CodeSessionRateLimited, apperr.CodeSessionBotChallenge, apperr.CodeSessionAuthFailed, apperr.CodeSessionUnavailable:
 		return true
 	default:

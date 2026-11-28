@@ -28,8 +28,22 @@ type SessionView struct {
 	LastSuccessAt     *time.Time      `json:"last_success_at,omitempty"`
 	LastFailureAt     *time.Time      `json:"last_failure_at,omitempty"`
 	LastFailureReason string          `json:"last_failure_reason,omitempty"`
-	CreatedAt         time.Time       `json:"created_at"`
-	UpdatedAt         time.Time       `json:"updated_at"`
+	// LastProbeFailure is the failure category of the last explicit probe
+	// (for example NO_USABLE_AUDIO_FORMATS) when that probe did not prove the
+	// session healthy, and LastProbeAt when it ran. A probe that found
+	// metadata but no audio does not change the session's health - the
+	// session is not at fault - so without these the row would only say
+	// "unknown". Process memory: empty after a restart.
+	LastProbeFailure string     `json:"last_probe_failure,omitempty"`
+	LastProbeAt      *time.Time `json:"last_probe_at,omitempty"`
+	CreatedAt        time.Time  `json:"created_at"`
+	UpdatedAt        time.Time  `json:"updated_at"`
+}
+
+// probeOutcome is what the last explicit probe of a session found.
+type probeOutcome struct {
+	category string
+	at       time.Time
 }
 
 // CreateSessionRequest encapsulates fields accepted when creating a new session.
@@ -77,6 +91,7 @@ type Service struct {
 
 	probeMu         sync.Mutex
 	lastProbe       map[string]time.Time
+	probeOutcomes   map[string]probeOutcome
 	recoveryHandler func(ctx context.Context)
 }
 
@@ -115,7 +130,35 @@ func NewService(opts ServiceOptions) *Service {
 		prober:        opts.Prober,
 		logger:        logger,
 		lastProbe:     make(map[string]time.Time),
+		probeOutcomes: make(map[string]probeOutcome),
 	}
+}
+
+// recordProbeOutcome remembers what an explicit probe found, for the view.
+func (s *Service) recordProbeOutcome(sessionID string, res *ProbeResult) {
+	s.probeMu.Lock()
+	defer s.probeMu.Unlock()
+	if s.probeOutcomes == nil {
+		s.probeOutcomes = make(map[string]probeOutcome)
+	}
+	if res == nil || res.Status == HealthHealthy || res.FailureCategory == "" {
+		delete(s.probeOutcomes, sessionID)
+		return
+	}
+	s.probeOutcomes[sessionID] = probeOutcome{category: res.FailureCategory, at: res.TestedAt}
+}
+
+// withProbeOutcome adds the last probe's failure to a view.
+func (s *Service) withProbeOutcome(view SessionView) SessionView {
+	s.probeMu.Lock()
+	outcome, ok := s.probeOutcomes[view.ID]
+	s.probeMu.Unlock()
+	if ok {
+		at := outcome.at
+		view.LastProbeFailure = outcome.category
+		view.LastProbeAt = &at
+	}
+	return view
 }
 
 // ListSessions returns a deterministically ordered list of all media sessions.
@@ -431,11 +474,13 @@ func (s *Service) ProbeSession(ctx context.Context, id string) (*ProbeResult, *S
 		}
 	}
 
+	s.recordProbeOutcome(sessID, res)
 	s.logger.Info("media session probe executed",
 		"session_id", sessID,
 		"status", res.Status,
 		"metadata_ok", res.MetadataOK,
 		"usable_audio_formats", res.UsableAudioFormats,
+		"failure_category", res.FailureCategory,
 	)
 
 	// Fetch updated session view
@@ -539,7 +584,7 @@ func (s *Service) sessionToView(sess *Session) SessionView {
 		inUse = s.pool.IsInUse(sess.ID)
 	}
 
-	return SessionView{
+	return s.withProbeOutcome(SessionView{
 		ID:                sess.ID,
 		Name:              sess.Name,
 		ProviderFamily:    sess.ProviderFamily,
@@ -554,7 +599,7 @@ func (s *Service) sessionToView(sess *Session) SessionView {
 		LastFailureReason: sanitizeFailureReasonStr(sess.LastFailureReason),
 		CreatedAt:         sess.CreatedAt,
 		UpdatedAt:         sess.UpdatedAt,
-	}
+	})
 }
 
 func (s *Service) legacyToView() SessionView {
@@ -573,7 +618,7 @@ func (s *Service) legacyToView() SessionView {
 	}
 
 	now := time.Now().UTC()
-	return SessionView{
+	return s.withProbeOutcome(SessionView{
 		ID:             LegacySessionID,
 		Name:           "Legacy Cookie File",
 		ProviderFamily: provider.FamilyYouTube,
@@ -583,7 +628,7 @@ func (s *Service) legacyToView() SessionView {
 		InUse:          inUse,
 		CreatedAt:      now,
 		UpdatedAt:      now,
-	}
+	})
 }
 
 func sanitizeFailureReasonStr(reason string) string {

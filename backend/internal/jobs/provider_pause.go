@@ -77,6 +77,10 @@ func providerBlock(err error) (pauses bool, consumesAttempt bool) {
 }
 
 // pauseSteps returns the escalation table for a block code.
+//
+// EXTRACTION_FAILING uses the protection steps: a tool that cannot solve the
+// player's challenges is fixed by an update of the server, not by waiting a
+// minute, so the probes should not come quickly.
 func pauseSteps(code apperr.Code) []time.Duration {
 	switch code {
 	case apperr.CodeSessionRateLimited, apperr.CodeProviderRateLimited:
@@ -129,6 +133,9 @@ type familyPause struct {
 type providerPauses struct {
 	mu       sync.Mutex
 	families map[string]*familyPause
+	// breakers count the "no usable audio" failures per family (see
+	// extraction_breaker.go). Process memory, like the pauses.
+	breakers map[string]*extractionBreaker
 	now      func() time.Time
 	logger   func() *slog.Logger
 	cooldown func() *MediaCooldownManager
@@ -137,6 +144,7 @@ type providerPauses struct {
 func newProviderPauses(now func() time.Time, logger func() *slog.Logger, cooldown func() *MediaCooldownManager) *providerPauses {
 	return &providerPauses{
 		families: make(map[string]*familyPause),
+		breakers: make(map[string]*extractionBreaker),
 		now:      now,
 		logger:   logger,
 		cooldown: cooldown,
@@ -231,6 +239,9 @@ func (p *providerPauses) Succeeded(family string) {
 	now := p.now()
 
 	p.mu.Lock()
+	// Any verified download proves that the tool still gets at formats,
+	// whether or not a pause is running.
+	p.breakerLocked(family).succeeded()
 	fp := p.families[family]
 	if fp == nil || now.Before(fp.until) {
 		p.mu.Unlock()
@@ -459,8 +470,21 @@ func pauseReasonText(name string, code string) string {
 		return name + " verlangt eine Anmeldung."
 	case apperr.CodeSessionRateLimited, apperr.CodeProviderRateLimited:
 		return name + " begrenzt gerade die Anfragen."
+	case apperr.CodeExtractionFailing, apperr.CodeToolExtractionBroken:
+		return name + " liefert keine Tonspuren (yt-dlp kann die Player-Prüfung nicht lösen)."
 	default:
 		return name + " nimmt gerade keine Anfragen an."
+	}
+}
+
+// extractionPause reports a pause the extraction breaker started. It is not
+// a refusal of the provider, so the notice does not speak of a lock.
+func extractionPause(code string) bool {
+	switch apperr.Code(code) {
+	case apperr.CodeExtractionFailing, apperr.CodeToolExtractionBroken:
+		return true
+	default:
+		return false
 	}
 }
 
@@ -474,10 +498,25 @@ func formatResume(t time.Time, loc *time.Location, now time.Time) string {
 	return local.Format("02.01. 15:04")
 }
 
-// providerPauseMessage explains a pause in German.
+// providerPauseMessage explains a pause in German. The time is rendered in
+// loc, the server's display zone; the web UI composes the same sentence from
+// reason_code, phase and resumes_at in the browser's zone and uses this text
+// only for reasons it does not know. Keep both in step
+// (frontend/src/lib/providerPause.ts).
 func providerPauseMessage(p ProviderPause, loc *time.Location, now time.Time) string {
 	name := providerDisplayName(p.Provider)
 	reason := pauseReasonText(name, p.ReasonCode)
+	if extractionPause(p.ReasonCode) {
+		switch {
+		case p.Phase == PausePhaseProbing:
+			return reason + " Ein einzelner Download prüft gerade, ob wieder Tonspuren kommen."
+		case p.Phase == PausePhaseProbeReady || p.ResumesAt == nil:
+			return reason + " Der nächste Download prüft, ob wieder Tonspuren kommen. Hilft meist ein Update des Servers."
+		default:
+			return reason + " Downloads pausieren bis " + formatResume(*p.ResumesAt, loc, now) +
+				", dann wird erneut geprüft. Hilft meist ein Update des Servers."
+		}
+	}
 	switch {
 	case p.Phase == PausePhaseProbing:
 		return reason + " Ein einzelner Download prüft gerade, ob die Sperre aufgehoben ist."
@@ -491,6 +530,12 @@ func providerPauseMessage(p ProviderPause, loc *time.Location, now time.Time) st
 // providerPauseETAText is the short state shown in place of an estimate.
 func providerPauseETAText(p ProviderPause, loc *time.Location, now time.Time) string {
 	name := providerDisplayName(p.Provider)
+	if extractionPause(p.ReasonCode) {
+		if p.Phase == PausePhasePaused && p.ResumesAt != nil {
+			return "Keine Tonspuren, pausiert bis " + formatResume(*p.ResumesAt, loc, now)
+		}
+		return "Tonspuren werden erneut geprüft"
+	}
 	if p.Phase == PausePhasePaused && p.ResumesAt != nil {
 		return name + " pausiert bis " + formatResume(*p.ResumesAt, loc, now)
 	}
@@ -524,14 +569,51 @@ type FailedItemFilter struct {
 	// surfaced, but a genuine artist mismatch reads the same, so they are only
 	// selected on request.
 	ZeroScoreMatchFailures bool
+	// NoAudioFormatFailures also selects TRACK_NOT_FOUND items that failed
+	// because no candidate offered a usable audio format. When yt-dlp could
+	// not solve the player challenges (2026-11-27) that was how every track
+	// failed, but a video without audio reads the same, so they are only
+	// selected on request. The stored message is one of NoAudioFormatMessages.
+	NoAudioFormatFailures bool
+}
+
+// SystemicFailureCodes are, besides the ProviderBlockCodes, the codes with
+// which an item fails for a reason of the server rather than its own:
+// TOOL_EXTRACTION_BROKEN - yt-dlp said it could not get at any format.
+// Normally the extraction breaker holds such items; one fails only when its
+// failure came back after downloads succeeded in between.
+var SystemicFailureCodes = []apperr.Code{
+	apperr.CodeToolExtractionBroken,
+}
+
+// NoAudioFormatMessages are the LIKE patterns of the messages a
+// TRACK_NOT_FOUND without any usable audio format is stored with:
+//
+//   - "No usable audio format for candidate: …" - the only candidate
+//     (ytdlp.ClassifyError);
+//   - "Keine der N passenden Quellen bot eine nutzbare Tonspur." - every
+//     candidate (orchestrator.NoAudioMessage, from this release on);
+//   - "Keine der N passenden Quellen konnte aufgelöst werden." - every
+//     candidate failed, for any candidate reason. Up to v1.11.2 this was the
+//     wording of the no-audio case too, so it is the message most of the
+//     tracks lost on 2026-11-27 carry; it also covers tracks whose candidates
+//     were DRM protected or failed for mixed reasons, which a requeue merely
+//     tries once more.
+var NoAudioFormatMessages = []string{
+	"No usable audio format for candidate:%",
+	"Keine der % passenden Quellen bot eine nutzbare Tonspur.%",
+	"Keine der % passenden Quellen konnte aufgelöst werden.%",
 }
 
 // BlockedFailureFilter selects the items that failed for good with one of
-// the ProviderBlockCodes.
+// the ProviderBlockCodes or SystemicFailureCodes.
 func BlockedFailureFilter() FailedItemFilter {
-	codes := make([]string, len(ProviderBlockCodes))
-	for i, code := range ProviderBlockCodes {
-		codes[i] = string(code)
+	codes := make([]string, 0, len(ProviderBlockCodes)+len(SystemicFailureCodes))
+	for _, code := range ProviderBlockCodes {
+		codes = append(codes, string(code))
+	}
+	for _, code := range SystemicFailureCodes {
+		codes = append(codes, string(code))
 	}
 	return FailedItemFilter{Codes: codes}
 }
@@ -542,21 +624,32 @@ type RetryBlockedResult struct {
 	Jobs  int `json:"jobs"`
 }
 
+// RetryBlockedOptions widen RetryBlockedFailures to failures that cannot be
+// told apart from genuine ones (see FailedItemFilter).
+type RetryBlockedOptions struct {
+	ZeroScoreMatches bool
+	NoAudioFormats   bool
+}
+
 // RetryBlockedFailures puts every item that failed for good because a
-// provider blocked the server back into the queue with a fresh attempt
-// budget, across all jobs. With includeZeroScoreMatches it also requeues
-// MATCH_FAILED items whose best candidate scored 0.0 (see FailedItemFilter).
-// It never runs on its own; the owner starts it.
-func (m *Manager) RetryBlockedFailures(ctx context.Context, includeZeroScoreMatches bool) (RetryBlockedResult, error) {
+// provider blocked the server, or the tool could not extract, back into the
+// queue with a fresh attempt budget, across all jobs. The options add
+// MATCH_FAILED items whose best candidate scored 0.0 and TRACK_NOT_FOUND items
+// without a usable audio format (see FailedItemFilter). It never runs on its
+// own; the owner starts it.
+func (m *Manager) RetryBlockedFailures(ctx context.Context, opts RetryBlockedOptions) (RetryBlockedResult, error) {
 	filter := BlockedFailureFilter()
-	filter.ZeroScoreMatchFailures = includeZeroScoreMatches
+	filter.ZeroScoreMatchFailures = opts.ZeroScoreMatches
+	filter.NoAudioFormatFailures = opts.NoAudioFormats
 	items, jobs, err := m.store.ResetFailedItems(ctx, filter)
 	if err != nil {
 		return RetryBlockedResult{}, err
 	}
 	if items > 0 && m.logger != nil {
 		m.logger.Info("blocked failures requeued",
-			"items", items, "jobs", jobs, "zero_score_matches", includeZeroScoreMatches)
+			"items", items, "jobs", jobs,
+			"zero_score_matches", opts.ZeroScoreMatches,
+			"no_audio_formats", opts.NoAudioFormats)
 	}
 	m.signal()
 	return RetryBlockedResult{Items: items, Jobs: jobs}, nil

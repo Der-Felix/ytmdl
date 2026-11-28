@@ -130,6 +130,58 @@ Each entry follows **Symptom → Cause → Diagnose → Fix → Verify**.
   contacting YouTube.
 - **Fix:** Update to v1.11.3 or newer.
 
+### The queue says "YouTube liefert keine Tonspuren"
+
+- **Symptom:** The *Deine Warteschlange* card shows *YouTube liefert keine
+  Tonspuren (yt-dlp kann die Player-Prüfung nicht lösen). Downloads pausieren bis
+  14:32, dann wird erneut geprüft. Hilft meist ein Update des Servers.*; the
+  estimate reads *Keine Tonspuren, pausiert bis 14:32*. The log has
+  `extraction failing for consecutive tracks, pausing the provider`. A session
+  test on **Settings → Media Sources** shows *Keine Tonspuren*.
+- **Cause:** yt-dlp in the server reaches YouTube but cannot solve the player's
+  JavaScript challenges, so no audio stream is left ("Requested format is not
+  available"). This is a defect of the installed tool, not of the tracks or the
+  session. The queue answers it like a block:
+
+  | yt-dlp answer | Code | Queue | Attempt spent? |
+  | :--- | :--- | :--- | :--- |
+  | "Requested format is not available" with "n challenge solving failed", "Signature solving failed" (or older "nsig/Signature extraction failed") or "Only images are available" | `TOOL_EXTRACTION_BROKEN` | pauses the provider at once (`EXTRACTION_FAILING`) | no |
+  | "Requested format is not available" alone (also with the routine SABR notice) | `TRACK_NOT_FOUND` | held 10 min; the 3rd such track in a row without a download in between pauses the provider | no |
+  | the same track again after downloads succeeded in between | `TRACK_NOT_FOUND` | fails for good: the track has no audio | – |
+  | probe after the pause ends the same way | `EXTRACTION_FAILING` | pauses again (5 → 15 → 30 → 60 min), no hand-over to the next track | no |
+
+- **Fix:** Update the server to a release whose image carries a working yt-dlp (v1.11.3 or newer, see above)
+  and challenge solver, then press **Jetzt erneut prüfen** (or wait for the probe).
+- **Tracks lost before this behaviour existed (2026-11-27):** they failed as
+  `TRACK_NOT_FOUND` and read like tracks without audio, so **Wieder einreihen**
+  does not take them. Requeue them on request — as an admin, with the session
+  cookie and the CSRF token (see [API](api.md)):
+
+  ```bash
+  BASE=http://127.0.0.1:8080/api/v1
+  JAR=$(mktemp)
+  # 1. CSRF cookie for the signed-out client, then sign in (sets the session cookie and a new CSRF cookie).
+  curl -fsS -c "$JAR" -b "$JAR" "$BASE/auth/status" >/dev/null
+  CSRF=$(awk '$6 == "ytmdl_csrf" {print $7}' "$JAR")
+  curl -fsS -c "$JAR" -b "$JAR" -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
+    -d '{"username":"admin","password":"…"}' "$BASE/auth/login" >/dev/null
+  CSRF=$(awk '$6 == "ytmdl_csrf" {print $7}' "$JAR")
+  # 2. Requeue blocked failures plus TRACK_NOT_FOUND without a usable audio format.
+  curl -fsS -b "$JAR" -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
+    -d '{"include_no_audio_formats": true}' "$BASE/jobs/retry-blocked"
+  rm -f "$JAR"
+  ```
+
+  It answers `{"data":{"items":…,"jobs":…}}`. It selects `TRACK_NOT_FOUND` items
+  stored as *No usable audio format for candidate: …*, *Keine der N passenden
+  Quellen bot eine nutzbare Tonspur.* and *Keine der N passenden Quellen konnte
+  aufgelöst werden.* The last wording also covers tracks whose candidates were
+  DRM protected or failed for mixed reasons; those simply get one more try.
+  Tracks for which no candidate was found at all are never selected. Run it only
+  after the fix, or the requeued tracks wait for the pause again.
+- **Verify:** `provider pause ended: the probe succeeded` in the log; the notice
+  disappears and the requeued tracks download.
+
 ### Downloads never start, everything stays "In Warteschlange"
 
 - **Cause:** The queue is globally paused (storage maintenance, or the Storage

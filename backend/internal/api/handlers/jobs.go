@@ -180,11 +180,15 @@ type RetryBlockedRequest struct {
 	// IncludeZeroScoreMatches also requeues MATCH_FAILED items whose best
 	// candidate scored 0.0, which a blocked extraction used to produce.
 	IncludeZeroScoreMatches bool `json:"include_zero_score_matches"`
+	// IncludeNoAudioFormats also requeues TRACK_NOT_FOUND items without a
+	// usable audio format, which a yt-dlp unable to solve the player
+	// challenges produced for every track.
+	IncludeNoAudioFormats bool `json:"include_no_audio_formats"`
 }
 
 // RetryBlockedFailures answers POST /jobs/retry-blocked: every item that
-// failed for good because a provider blocked the server goes back into the
-// queue, across all jobs. The body is optional.
+// failed for good because a provider blocked the server, or yt-dlp could not
+// extract, goes back into the queue, across all jobs. The body is optional.
 func (h *Handlers) RetryBlockedFailures(w http.ResponseWriter, r *http.Request) {
 	var req RetryBlockedRequest
 	if r.ContentLength != 0 {
@@ -193,7 +197,10 @@ func (h *Handlers) RetryBlockedFailures(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 	}
-	result, err := h.deps.Jobs.RetryBlockedFailures(r.Context(), req.IncludeZeroScoreMatches)
+	result, err := h.deps.Jobs.RetryBlockedFailures(r.Context(), jobs.RetryBlockedOptions{
+		ZeroScoreMatches: req.IncludeZeroScoreMatches,
+		NoAudioFormats:   req.IncludeNoAudioFormats,
+	})
 	if err != nil {
 		response.Error(w, r, err)
 		return

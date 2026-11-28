@@ -594,8 +594,16 @@ func (p *MediaProvider) enrichDurations(ctx context.Context, wantedTitle string,
 // (bot challenge, sign-in demand, session throttle, a closed session gate) or
 // a provider rate limit. A timeout or network failure is not among them; the
 // enrichment stays best effort for those.
+//
+// A tool that cannot get at any format (TOOL_EXTRACTION_BROKEN) is reported
+// too: swallowed, it would leave the candidates unscored in the same way,
+// while resolving any of them meets the same failure.
 func refusesExtraction(err error) bool {
-	return apperr.ScopeOf(err) == apperr.ScopeSession || apperr.CodeOf(err) == apperr.CodeProviderRateLimited
+	switch apperr.CodeOf(err) {
+	case apperr.CodeProviderRateLimited, apperr.CodeToolExtractionBroken:
+		return true
+	}
+	return apperr.ScopeOf(err) == apperr.ScopeSession
 }
 
 // enrichOrder returns the candidate indices in the order they are looked up:

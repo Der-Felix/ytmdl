@@ -476,7 +476,7 @@ func TestRetryBlockedFailuresRequeuesOnlyBlockedItems(t *testing.T) {
 	})
 	mgr := NewManagerForTest(store, nil)
 
-	result, err := mgr.RetryBlockedFailures(context.Background(), false)
+	result, err := mgr.RetryBlockedFailures(context.Background(), RetryBlockedOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -500,7 +500,7 @@ func TestRetryBlockedFailuresRequeuesOnlyBlockedItems(t *testing.T) {
 		t.Fatalf("job b status = %s, want untouched", j.Status)
 	}
 
-	result, err = mgr.RetryBlockedFailures(context.Background(), true)
+	result, err = mgr.RetryBlockedFailures(context.Background(), RetryBlockedOptions{ZeroScoreMatches: true})
 	if err != nil || result.Items != 1 {
 		t.Fatalf("zero-score requeue = %+v (%v), want 1 item", result, err)
 	}

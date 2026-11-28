@@ -1215,6 +1215,12 @@ export interface MediaSession {
   last_success_at?: string | null
   last_failure_at?: string | null
   last_failure_reason?: string | null
+  /**
+   * Failure category of the last explicit probe that did not prove the
+   * session healthy (e.g. NO_USABLE_AUDIO_FORMATS); process memory only.
+   */
+  last_probe_failure?: string | null
+  last_probe_at?: string | null
   created_at: string
   updated_at: string
 }

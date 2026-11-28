@@ -169,6 +169,18 @@ func TestAgeRestrictionUsesBoundedPerSessionReuse(t *testing.T) {
 // would otherwise turn a passing outage into a permanent candidate failure -
 // one that is never retried and that queryCache.ttlFor would keep for its
 // whole negative TTL.
+// A warning is not part of the text the classifier reads: it reads standard
+// error as --no-warnings left it, and a timeout yt-dlp retried past is not why
+// the item failed. This case used to sit in the table below and expect
+// PROVIDER_UNAVAILABLE; it was written while --no-warnings was passed, for
+// input production never produced.
+func TestNetworkWarningDoesNotMaskTheAgeGate(t *testing.T) {
+	err := ClassifyError("WARNING: [youtube] x: The read operation timed out\nERROR: [youtube] x: Sorry, this content is age-restricted", errors.New("exit status 1"))
+	if apperr.CodeOf(err) != apperr.CodeMediaAgeRestricted {
+		t.Fatalf("code = %s, want MEDIA_AGE_RESTRICTED from the ERROR line", apperr.CodeOf(err))
+	}
+}
+
 func TestAgeStatementNeverMasksSystemicEvidence(t *testing.T) {
 	cause := errors.New("exit status 1")
 	for _, tc := range []struct {
@@ -183,9 +195,9 @@ func TestAgeStatementNeverMasksSystemicEvidence(t *testing.T) {
 		{"connection reset on a sign-in prompt", "ERROR: [youtube] x: Sign in to confirm your age. connection reset by peer", apperr.CodeSessionAuthFailed},
 		{"network unreachable", "ERROR: [youtube] x: This video is age-restricted: network is unreachable", apperr.CodeProviderUnavailable},
 		{"name resolution", "ERROR: [youtube] x: age-restricted: temporary failure in name resolution", apperr.CodeProviderUnavailable},
-		// The evidence counts wherever yt-dlp put it, as it does for the
-		// network case itself.
-		{"network on a warning line", "WARNING: [youtube] x: The read operation timed out\nERROR: [youtube] x: Sorry, this content is age-restricted", apperr.CodeProviderUnavailable},
+		// The evidence counts wherever yt-dlp put it in the text the
+		// classifier reads, as it does for the network case itself.
+		{"network on another error line", "ERROR: [youtube] x: The read operation timed out\nERROR: [youtube] x: Sorry, this content is age-restricted", apperr.CodeProviderUnavailable},
 		// A captcha names no bot, so the age rule is the only thing that could
 		// answer it.
 		{"captcha", "ERROR: [youtube] x: Sorry, this content is age-restricted. Please solve the captcha to continue", apperr.CodeProviderUnavailable},
