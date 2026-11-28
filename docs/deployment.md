@@ -34,7 +34,9 @@ eigenen Worker-Container und keine zusätzliche Queue-Infrastruktur.
 Das Backend-Image besteht aus einem Go-Builder auf `golang:alpine` und einem
 separaten Alpine-Runtime-Image. Die Runtime enthält nur die statische
 Backend-Binary sowie `yt-dlp`, `ffmpeg`, `ffprobe` und CA-Zertifikate — keinen
-Go-Compiler. Der Backend-Prozess und alle gestarteten Werkzeuge laufen als
+Go-Compiler. `yt-dlp` wird in einer fest gepinnten Version aus PyPI installiert
+(Wheel-Hash geprüft), nicht aus dem Alpine-Paket, und löst YouTubes
+Player-Challenges mit `deno` und `yt-dlp-ejs` aus Alpine. Der Backend-Prozess und alle gestarteten Werkzeuge laufen als
 UID/GID `10001`, nicht als root.
 
 `/app` und die Binary bleiben root-owned und für den Dienstbenutzer nur

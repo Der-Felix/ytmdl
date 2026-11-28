@@ -21,11 +21,38 @@ RUN build_version="${VERSION:-$(cat /src/.release-version)}" && \
 
 FROM docker.io/library/alpine:3.24@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6 AS runtime
 
+# yt-dlp comes from PyPI, pinned to one version and its wheel hash, because the
+# Alpine package lags behind YouTube's player changes (2026.10.21 can no longer
+# solve the player challenges). The Alpine packages below are the ones the
+# Alpine yt-dlp package depends on: Python, its optional libraries, the EJS
+# challenge solver (yt-dlp-ejs) and Deno as its JavaScript runtime. pip is only
+# present for this one install and removed in the same layer. The wheel is pure
+# Python, so the same pin serves linux/amd64 and linux/arm64.
+# Keep YTDLP_VERSION and YTDLP_SHA256 in step with Containerfile.all-in-one.
+ARG YTDLP_VERSION=2026.11.23
+ARG YTDLP_SHA256=e9188e0c559905f7ee05acc1ba0b6fb3f310e7565bf6dea5f62b5300e0775e35
 RUN apk add --no-cache \
       ca-certificates \
       ffmpeg \
       chromaprint \
-      yt-dlp && \
+      attr \
+      python3 \
+      py3-brotli \
+      py3-mutagen \
+      py3-pycryptodomex \
+      py3-secretstorage \
+      py3-websockets \
+      deno \
+      yt-dlp-ejs \
+      yt-dlp-ejs-rt-deno && \
+    apk add --no-cache --virtual .yt-dlp-install py3-pip && \
+    printf 'yt-dlp==%s --hash=sha256:%s\n' "${YTDLP_VERSION}" "${YTDLP_SHA256}" > /tmp/yt-dlp.txt && \
+    pip install --no-cache-dir --disable-pip-version-check --root-user-action=ignore \
+      --break-system-packages --no-deps --only-binary=:all: --require-hashes \
+      -r /tmp/yt-dlp.txt && \
+    rm /tmp/yt-dlp.txt && \
+    apk del --no-cache .yt-dlp-install && \
+    test "$(/usr/bin/yt-dlp --version)" = "${YTDLP_VERSION}" && \
     addgroup -S -g 10001 musicdl && \
     adduser -S -D -H -u 10001 -G musicdl musicdl && \
     install -d -o root -g root -m 0755 /app && \

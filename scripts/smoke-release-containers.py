@@ -38,6 +38,8 @@ SECURITY_HEADERS = {
 }
 SHELL_CACHE = "no-cache, must-revalidate"
 ASSET_CACHE = "public, max-age=31536000, immutable"
+# yt-dlp/yt-dlp#18123: older releases cannot solve YouTube's player challenges.
+MIN_YTDLP = (2026, 11, 23)
 
 
 def smoke(args):
@@ -114,6 +116,29 @@ def smoke(args):
         except OSError:
             return all_in_one
         return status in statuses
+
+    def check_ytdlp():
+        # The first yt-dlp that solves YouTube's current player challenges.
+        # Older builds leave logged-in media sessions without audio formats,
+        # so a stale or half-installed yt-dlp fails here, not in production.
+        version = engine("exec", backend, "yt-dlp", "--version")
+        check(re.fullmatch(r"\d{4}\.\d{2}\.\d{2}(\.\d+)?", version) is not None,
+              "yt-dlp did not report a release version.")
+        check(tuple(int(part) for part in version.split(".")[:3]) >= MIN_YTDLP,
+              "yt-dlp " + version + " is older than " + ".".join(map(str, MIN_YTDLP)) + ".")
+        # Without a URL, yt-dlp prints its verbose header and stops before any
+        # request: no provider is contacted.
+        result = subprocess.run(
+            [args.engine, "exec", backend, "yt-dlp", "--ignore-config", "--verbose"],
+            capture_output=True, text=True, timeout=180,
+        )
+        header = result.stdout + result.stderr
+        runtimes = re.search(r"^\[debug\] JS runtimes: (.*)$", header, re.M)
+        check(runtimes is not None and re.search(r"(?:^|, )deno-\d[\w.]*(?:,|$)", runtimes.group(1)),
+              "yt-dlp reports no supported Deno JavaScript runtime.")
+        libraries = re.search(r"^\[debug\] Optional libraries: (.*)$", header, re.M)
+        check(libraries is not None and re.search(r"(?:^|, )yt_dlp_ejs-\d", libraries.group(1)),
+              "yt-dlp does not load the EJS challenge solver (yt_dlp_ejs).")
 
     def check_security_headers(headers, what):
         for name, value in SECURITY_HEADERS.items():
@@ -235,6 +260,10 @@ def smoke(args):
         engine("exec", backend, "fpcalc", "-version")
         check(engine("exec", backend, "id", "-u") == "10001", "The backend does not run as UID 10001.")
         print("PASS: release images start with Chromaprint and serve the expected version", flush=True)
+
+        check_ytdlp()
+        print("PASS: yt-dlp " + ".".join(map(str, MIN_YTDLP)) + " or newer with Deno and the EJS solver",
+              flush=True)
 
         check_web_contract()
         print("PASS: shell, assets, security headers and API errors match the web contract", flush=True)

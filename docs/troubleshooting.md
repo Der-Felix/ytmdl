@@ -116,6 +116,20 @@ Each entry follows **Symptom → Cause → Diagnose → Fix → Verify**.
 - **Verify:** After a successful probe the log shows `provider pause ended: the
   probe succeeded`, the notice disappears and the estimate returns.
 
+### Every track fails with "Requested format is not available"
+
+- **Cause:** With a logged-in media session, yt-dlp has to solve YouTube's player
+  challenges. A yt-dlp older than 2026.11.23 can no longer do that on the current
+  players; the log shows `n challenge solving failed` and `Only images are available
+  for download`, and every track ends with "Requested format is not available".
+  Images before v1.11.3 ship such a yt-dlp (the Alpine package 2026.10.21).
+- **Diagnose:** `docker exec ytmdl-backend yt-dlp --version` (single image:
+  `ytmdl-app`) must print `2026.11.23` or newer; `yt-dlp --verbose` in the same
+  container lists `deno-…` under `JS runtimes` and `yt_dlp_ejs-…` under
+  `Optional libraries`, and stops with "You must provide at least one URL" without
+  contacting YouTube.
+- **Fix:** Update to v1.11.3 or newer.
+
 ### Downloads never start, everything stays "In Warteschlange"
 
 - **Cause:** The queue is globally paused (storage maintenance, or the Storage
