@@ -639,3 +639,224 @@ describe('MediaSessionsPanel - Probe & Toggle', () => {
     expect(screen.getAllByText('Bereit').length).toBeGreaterThan(0)
   })
 })
+
+describe('MediaSessionsPanel - Account label', () => {
+  function listResponse(sessions: MediaSession[]) {
+    return new Response(JSON.stringify({ data: sessions }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
+
+  it('shows the account under the session name with the full value as title', async () => {
+    const longAccount = 'ein-sehr-langer-kontoname-fuer-schmale-bildschirme@example.com'
+    globalThis.fetch = (async () =>
+      listResponse([
+        createMockSession({ id: 's1', name: 'Acc1', account: longAccount }),
+        createMockSession({ id: 's2', name: 'Acc2', account: '' }),
+        createMockSession({ id: 's3', name: 'Acc3' }),
+      ])) as unknown as typeof fetch
+
+    const { container } = render(<MediaSessionsPanel />)
+
+    const shown = await screen.findAllByTitle(longAccount)
+    expect(shown.length).toBeGreaterThan(0)
+    expect(shown[0].className).toContain('truncate')
+    expect(shown[0].textContent).toContain(longAccount)
+    // Sessions without a label show no extra line.
+    expect(container.querySelectorAll('p[title]').length).toBe(shown.length)
+  })
+
+  it('prefills the account from the comment line of the chosen file and sends it', async () => {
+    let createBody: Record<string, unknown> | null = null
+    let uploadForm: FormData | null = null
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST' && url.endsWith('/cookies')) {
+        uploadForm = init.body as FormData
+        return new Response(
+          JSON.stringify({ data: { session: createMockSession({ id: 'new_id', account: 'konto1@example.com' }), probe: null } }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      if (init?.method === 'POST') {
+        createBody = JSON.parse(init.body as string)
+        return new Response(JSON.stringify({ data: createMockSession({ id: 'new_id', has_credentials: false }) }), {
+          status: 201,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      return listResponse([])
+    }) as unknown as typeof fetch
+
+    render(<MediaSessionsPanel />)
+    fireEvent.click((await screen.findAllByRole('button', { name: /Session hinzufügen/i }))[0])
+
+    fireEvent.change(screen.getByLabelText('Name der Session'), { target: { value: 'Acc1' } })
+    const accountInput = screen.getByLabelText(/Konto \(E-Mail\)/) as HTMLInputElement
+    expect(accountInput.value).toBe('')
+    expect(accountInput.getAttribute('aria-describedby')).toBeTruthy()
+
+    const file = new File(
+      ['# Netscape HTTP Cookie File\n# YTMDL-Account: konto1@example.com\n.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tSECRET_VALUE\n'],
+      'cookies.txt',
+      { type: 'text/plain' },
+    )
+    fireEvent.change(screen.getByLabelText(/Cookie-Datei \(Netscape/), { target: { files: [file] } })
+
+    await waitFor(() => expect(accountInput.value).toBe('konto1@example.com'))
+    expect(screen.getByText(/Aus der Cookie-Datei übernommen/)).toBeDefined()
+    expect(document.body.innerHTML).not.toContain('SECRET_VALUE')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Session speichern' }))
+    await waitFor(() => expect(uploadForm).not.toBeNull())
+    expect(createBody!.account).toBe('konto1@example.com')
+    expect(uploadForm!.get('account')).toBe('konto1@example.com')
+  })
+
+  it('keeps what the user typed when the file names another account', async () => {
+    globalThis.fetch = (async () => listResponse([])) as unknown as typeof fetch
+    render(<MediaSessionsPanel />)
+    fireEvent.click((await screen.findAllByRole('button', { name: /Session hinzufügen/i }))[0])
+
+    const accountInput = screen.getByLabelText(/Konto \(E-Mail\)/) as HTMLInputElement
+    fireEvent.change(accountInput, { target: { value: 'eigenes@example.com' } })
+    const file = new File(['# Netscape HTTP Cookie File\n# YTMDL-Account: datei@example.com\n'], 'cookies.txt')
+    fireEvent.change(screen.getByLabelText(/Cookie-Datei \(Netscape/), { target: { files: [file] } })
+
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(accountInput.value).toBe('eigenes@example.com')
+    expect(screen.queryByText(/Aus der Cookie-Datei übernommen/)).toBeNull()
+  })
+
+  it('edits name and account through the pencil action', async () => {
+    const session = createMockSession({ id: 'sess_edit', name: 'Acc1', account: 'konto1@example.com' })
+    let patchBody: Record<string, unknown> | null = null
+    globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') {
+        patchBody = JSON.parse(init.body as string)
+        return new Response(JSON.stringify({ data: { ...session, ...patchBody } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      return listResponse([session])
+    }) as unknown as typeof fetch
+
+    render(<MediaSessionsPanel />)
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Session "Acc1" bearbeiten' }))[0])
+
+    expect(screen.getByRole('heading', { name: 'Session bearbeiten' })).toBeDefined()
+    const nameInput = screen.getByLabelText('Name der Session') as HTMLInputElement
+    const accountInput = screen.getByLabelText(/Konto \(E-Mail\)/) as HTMLInputElement
+    expect(nameInput.value).toBe('Acc1')
+    expect(accountInput.value).toBe('konto1@example.com')
+
+    // An empty name is refused before anything is sent.
+    fireEvent.change(nameInput, { target: { value: '  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }))
+    expect(await screen.findByText('Bitte gib einen Namen für die Session ein.')).toBeDefined()
+    expect(patchBody).toBeNull()
+
+    fireEvent.change(nameInput, { target: { value: ' Familie ' } })
+    fireEvent.change(accountInput, { target: { value: ' konto2@example.com ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }))
+
+    await waitFor(() => expect(patchBody).toEqual({ name: 'Familie', account: 'konto2@example.com' }))
+    expect(await screen.findByText('Session "Familie" wurde gespeichert.')).toBeDefined()
+    expect((await screen.findAllByTitle('konto2@example.com')).length).toBeGreaterThan(0)
+  })
+
+  it('offers no edit action for the externally configured session', async () => {
+    globalThis.fetch = (async () =>
+      listResponse([createMockSession({ id: 'legacy:default_cookiefile', name: 'Legacy Cookie File' })])) as unknown as typeof fetch
+    render(<MediaSessionsPanel />)
+    expect((await screen.findAllByText('Legacy Cookie File')).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: /bearbeiten/i })).toBeNull()
+  })
+})
+describe('MediaSessionsPanel - Cleared account wins over the file', () => {
+  const fileWithLine = () =>
+    new File(['# Netscape HTTP Cookie File\n# YTMDL-Account: datei@example.com\n.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tv\n'], 'cookies.txt', {
+      type: 'text/plain',
+    })
+  const fileWithoutLine = () =>
+    new File(['# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tv\n'], 'cookies.txt', { type: 'text/plain' })
+
+  function mockUploads(sessions: MediaSession[]) {
+    const forms: FormData[] = []
+    const creates: Record<string, unknown>[] = []
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST' && url.endsWith('/cookies')) {
+        forms.push(init.body as FormData)
+        return new Response(JSON.stringify({ data: { session: sessions[0] ?? createMockSession(), probe: null } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      if (init?.method === 'POST') {
+        creates.push(JSON.parse(init.body as string))
+        return new Response(JSON.stringify({ data: createMockSession({ id: 'new_id', has_credentials: false }) }), {
+          status: 201,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      return new Response(JSON.stringify({ data: sessions }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    }) as unknown as typeof fetch
+    return { forms, creates }
+  }
+
+  it('add dialog: clearing the prefilled field sends an empty account', async () => {
+    const { forms, creates } = mockUploads([])
+    render(<MediaSessionsPanel />)
+    fireEvent.click((await screen.findAllByRole('button', { name: /Session hinzufügen/i }))[0])
+    fireEvent.change(screen.getByLabelText('Name der Session'), { target: { value: 'Acc1' } })
+    const accountInput = screen.getByLabelText(/Konto \(E-Mail\)/) as HTMLInputElement
+    fireEvent.change(screen.getByLabelText(/Cookie-Datei \(Netscape/), { target: { files: [fileWithLine()] } })
+    await waitFor(() => expect(accountInput.value).toBe('datei@example.com'))
+
+    fireEvent.change(accountInput, { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Session speichern' }))
+
+    await waitFor(() => expect(forms.length).toBe(1))
+    expect(forms[0].get('account')).toBe('')
+    expect(creates[0].account).toBeUndefined()
+  })
+
+  it('add dialog: an untouched empty field leaves the label to the file', async () => {
+    const { forms } = mockUploads([])
+    render(<MediaSessionsPanel />)
+    fireEvent.click((await screen.findAllByRole('button', { name: /Session hinzufügen/i }))[0])
+    fireEvent.change(screen.getByLabelText('Name der Session'), { target: { value: 'Acc1' } })
+    fireEvent.change(screen.getByLabelText(/Cookie-Datei \(Netscape/), { target: { files: [fileWithoutLine()] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Session speichern' }))
+
+    await waitFor(() => expect(forms.length).toBe(1))
+    expect(forms[0].get('account')).toBeNull()
+  })
+
+  it('replace dialog: an untouched field keeps the old label, a cleared one sends empty', async () => {
+    const session = createMockSession({ id: 'sess_r', name: 'Acc1', account: 'alt@example.com' })
+    const { forms } = mockUploads([session])
+    render(<MediaSessionsPanel />)
+
+    // Untouched: the current label is sent and stays.
+    fireEvent.click((await screen.findAllByRole('button', { name: /Cookies für "Acc1" ersetzen/i }))[0])
+    let accountInput = screen.getByLabelText(/Konto \(E-Mail\)/) as HTMLInputElement
+    expect(accountInput.value).toBe('alt@example.com')
+    fireEvent.change(screen.getByLabelText(/Neue Cookie-Datei/i), { target: { files: [fileWithoutLine()] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Cookies aktualisieren' }))
+    await waitFor(() => expect(forms.length).toBe(1))
+    expect(forms[0].get('account')).toBe('alt@example.com')
+    await screen.findByText('Cookies wurden erfolgreich aktualisiert.')
+
+    // Cleared: an empty account wins over the file's line.
+    fireEvent.click((await screen.findAllByRole('button', { name: /Cookies für "Acc1" ersetzen/i }))[0])
+    accountInput = screen.getByLabelText(/Konto \(E-Mail\)/) as HTMLInputElement
+    fireEvent.change(screen.getByLabelText(/Neue Cookie-Datei/i), { target: { files: [fileWithLine()] } })
+    await waitFor(() => expect(accountInput.value).toBe('datei@example.com'))
+    fireEvent.change(accountInput, { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Cookies aktualisieren' }))
+    await waitFor(() => expect(forms.length).toBe(2))
+    expect(forms[1].get('account')).toBe('')
+  })
+})

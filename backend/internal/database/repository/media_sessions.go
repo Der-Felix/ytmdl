@@ -25,7 +25,7 @@ func NewMediaSessions(db *database.DB) *MediaSessions {
 	return &MediaSessions{db: db}
 }
 
-const mediaSessionColumns = `id, provider_family, name, cookie_ref, enabled, health_status, consecutive_failures, last_used_at, last_success_at, last_failure_at, last_failure_reason, cooldown_until, created_at, updated_at`
+const mediaSessionColumns = `id, provider_family, name, account, cookie_ref, enabled, health_status, consecutive_failures, last_used_at, last_success_at, last_failure_at, last_failure_reason, cooldown_until, created_at, updated_at`
 
 func scanMediaSession(scan func(dest ...any) error) (mediasession.Session, error) {
 	var s mediasession.Session
@@ -42,6 +42,7 @@ func scanMediaSession(scan func(dest ...any) error) (mediasession.Session, error
 		&s.ID,
 		&family,
 		&s.Name,
+		&s.Account,
 		&s.CookieRef,
 		&s.Enabled,
 		&status,
@@ -96,25 +97,25 @@ func (r *MediaSessions) CreateSession(ctx context.Context, s *mediasession.Sessi
 	var row *sql.Row
 	if strings.TrimSpace(s.ID) != "" {
 		query := `INSERT INTO media_sessions (
-			id, provider_family, name, cookie_ref, enabled, health_status,
+			id, provider_family, name, account, cookie_ref, enabled, health_status,
 			consecutive_failures, last_used_at, last_success_at, last_failure_at,
 			last_failure_reason, cooldown_until, created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 		RETURNING ` + mediaSessionColumns
 		row = r.db.QueryRowContext(ctx, query,
-			s.ID, string(s.ProviderFamily), s.Name, s.CookieRef, s.Enabled, string(s.HealthStatus),
+			s.ID, string(s.ProviderFamily), s.Name, s.Account, s.CookieRef, s.Enabled, string(s.HealthStatus),
 			s.ConsecutiveFailures, nullTime(s.LastUsedAt), nullTime(s.LastSuccessAt), nullTime(s.LastFailureAt),
 			s.LastFailureReason, nullTime(s.CooldownUntil), s.CreatedAt.UTC(), s.UpdatedAt.UTC(),
 		)
 	} else {
 		query := `INSERT INTO media_sessions (
-			provider_family, name, cookie_ref, enabled, health_status,
+			provider_family, name, account, cookie_ref, enabled, health_status,
 			consecutive_failures, last_used_at, last_success_at, last_failure_at,
 			last_failure_reason, cooldown_until, created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 		RETURNING ` + mediaSessionColumns
 		row = r.db.QueryRowContext(ctx, query,
-			string(s.ProviderFamily), s.Name, s.CookieRef, s.Enabled, string(s.HealthStatus),
+			string(s.ProviderFamily), s.Name, s.Account, s.CookieRef, s.Enabled, string(s.HealthStatus),
 			s.ConsecutiveFailures, nullTime(s.LastUsedAt), nullTime(s.LastSuccessAt), nullTime(s.LastFailureAt),
 			s.LastFailureReason, nullTime(s.CooldownUntil), s.CreatedAt.UTC(), s.UpdatedAt.UTC(),
 		)
@@ -192,17 +193,17 @@ func (r *MediaSessions) ListSessions(ctx context.Context, filter mediasession.Fi
 	return sessions, nil
 }
 
-// UpdateSessionMetadata updates user-configurable properties (name, enabled status).
-func (r *MediaSessions) UpdateSessionMetadata(ctx context.Context, id string, name string, enabled bool) (*mediasession.Session, error) {
-	if strings.TrimSpace(name) == "" {
+// UpdateSessionMetadata updates user-configurable properties (name, account label, enabled status).
+func (r *MediaSessions) UpdateSessionMetadata(ctx context.Context, id string, meta mediasession.SessionMetadata) (*mediasession.Session, error) {
+	if strings.TrimSpace(meta.Name) == "" {
 		return nil, apperr.New(apperr.CodeInvalidRequest, "Session name must not be empty.")
 	}
 	now := time.Now().UTC()
 	query := `UPDATE media_sessions
-		SET name = $1, enabled = $2, updated_at = $3
-		WHERE id = $4
+		SET name = $1, account = $2, enabled = $3, updated_at = $4
+		WHERE id = $5
 		RETURNING ` + mediaSessionColumns
-	row := r.db.QueryRowContext(ctx, query, name, enabled, now, id)
+	row := r.db.QueryRowContext(ctx, query, meta.Name, meta.Account, meta.Enabled, now, id)
 	s, err := scanMediaSession(row.Scan)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {

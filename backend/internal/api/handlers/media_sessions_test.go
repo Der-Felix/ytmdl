@@ -508,3 +508,76 @@ func TestMediaSessionsAPI_LegacySessionHandling(t *testing.T) {
 		t.Fatalf("upload to legacy code = %d, want 400; body = %s", recUpload.Code, recUpload.Body.String())
 	}
 }
+
+func TestMediaSessionsAPI_AccountLabel(t *testing.T) {
+	env := setupMediaSessionTestEnv(t)
+
+	recCreate := env.doRequest(http.MethodPost, "/api/v1/admin/media-sessions", []byte(`{"name":"Acc1","account":"  konto1@example.com "}`), env.adminToken, env.csrfToken, "")
+	if recCreate.Code != http.StatusCreated {
+		t.Fatalf("create code = %d; body = %s", recCreate.Code, recCreate.Body.String())
+	}
+	var created struct {
+		Data mediasession.SessionView `json:"data"`
+	}
+	_ = json.Unmarshal(recCreate.Body.Bytes(), &created)
+	if created.Data.Account != "konto1@example.com" {
+		t.Fatalf("account on create = %q", created.Data.Account)
+	}
+	sessID := created.Data.ID
+
+	// Multipart upload: the form field wins over the file's comment line.
+	// account nil: no form field at all.
+	upload := func(account *string, content string) *httptest.ResponseRecorder {
+		bodyBuf := &bytes.Buffer{}
+		mpWriter := multipart.NewWriter(bodyBuf)
+		if account != nil {
+			_ = mpWriter.WriteField("account", *account)
+		}
+		part, _ := mpWriter.CreateFormFile("cookie_file", "cookies.txt")
+		_, _ = part.Write([]byte(content))
+		_ = mpWriter.Close()
+		return env.doRequest(http.MethodPost, fmt.Sprintf("/api/v1/admin/media-sessions/%s/cookies", sessID), bodyBuf.Bytes(), env.adminToken, env.csrfToken, mpWriter.FormDataContentType())
+	}
+	withLine := "# Netscape HTTP Cookie File\n# YTMDL-Account: file@example.com\n.youtube.com\tTRUE\t/\tTRUE\t2147483647\tSID\tACCOUNT_TOKEN\n"
+	field := func(s string) *string { return &s }
+	rec := upload(field("form@example.com"), withLine)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"account":"form@example.com"`) {
+		t.Fatalf("upload with form account: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = upload(nil, withLine)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"account":"file@example.com"`) {
+		t.Fatalf("upload with comment line: %d %s", rec.Code, rec.Body.String())
+	}
+	// A present but empty field wins over the comment line and clears the label.
+	rec = upload(field(""), withLine)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"account":""`) {
+		t.Fatalf("upload with a cleared account field: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = upload(field("a\nb"), withLine)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("control character in the form account: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// PATCH changes name and account, keeps enabled; empty account clears it.
+	rec = env.doRequest(http.MethodPatch, "/api/v1/admin/media-sessions/"+sessID, []byte(`{"name":"Familie","account":"konto2@example.com"}`), env.adminToken, env.csrfToken, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("patch code = %d; body = %s", rec.Code, rec.Body.String())
+	}
+	var patched struct {
+		Data mediasession.SessionView `json:"data"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &patched)
+	if patched.Data.Name != "Familie" || patched.Data.Account != "konto2@example.com" || !patched.Data.Enabled {
+		t.Fatalf("patched = %+v", patched.Data)
+	}
+	rec = env.doRequest(http.MethodPatch, "/api/v1/admin/media-sessions/"+sessID, []byte(`{"account":""}`), env.adminToken, env.csrfToken, "")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"account":""`) || !strings.Contains(rec.Body.String(), `"name":"Familie"`) {
+		t.Fatalf("clear account: %d %s", rec.Code, rec.Body.String())
+	}
+	for _, body := range []string{`{"name":"  "}`, `{"account":"` + strings.Repeat("a", 255) + `"}`} {
+		rec = env.doRequest(http.MethodPatch, "/api/v1/admin/media-sessions/"+sessID, []byte(body), env.adminToken, env.csrfToken, "")
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("patch %s: %d %s", body, rec.Code, rec.Body.String())
+		}
+	}
+}

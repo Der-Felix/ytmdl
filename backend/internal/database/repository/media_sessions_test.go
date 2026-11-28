@@ -42,6 +42,7 @@ func TestMediaSessions_CRUD(t *testing.T) {
 		ID:             explicitID,
 		ProviderFamily: provider.FamilyYouTube,
 		Name:           "Secondary YouTube Cookie",
+		Account:        "konto2@example.com",
 		CookieRef:      "managed://vault/yt-cookie-2",
 		Enabled:        false,
 		HealthStatus:   mediasession.HealthHealthy,
@@ -52,13 +53,16 @@ func TestMediaSessions_CRUD(t *testing.T) {
 	if sess2.ID != explicitID {
 		t.Fatalf("expected ID %s, got %s", explicitID, sess2.ID)
 	}
+	if sess2.Account != "konto2@example.com" {
+		t.Fatalf("expected account to round-trip, got %q", sess2.Account)
+	}
 
 	// 3. GetSession
 	fetched, err := repo.GetSession(ctx, sess1.ID)
 	if err != nil {
 		t.Fatalf("GetSession sess1: %v", err)
 	}
-	if fetched.Name != "Primary YouTube Cookie" || fetched.CookieRef != "managed://vault/yt-cookie-1" {
+	if fetched.Name != "Primary YouTube Cookie" || fetched.CookieRef != "managed://vault/yt-cookie-1" || fetched.Account != "" {
 		t.Fatalf("unexpected fetched content: %+v", fetched)
 	}
 
@@ -102,11 +106,11 @@ func TestMediaSessions_CRUD(t *testing.T) {
 	}
 
 	// 6. UpdateSessionMetadata
-	updated, err := repo.UpdateSessionMetadata(ctx, sess1.ID, "Renamed Primary Cookie", false)
+	updated, err := repo.UpdateSessionMetadata(ctx, sess1.ID, mediasession.SessionMetadata{Name: "Renamed Primary Cookie", Account: "konto1@example.com", Enabled: false})
 	if err != nil {
 		t.Fatalf("UpdateSessionMetadata: %v", err)
 	}
-	if updated.Name != "Renamed Primary Cookie" || updated.Enabled != false {
+	if updated.Name != "Renamed Primary Cookie" || updated.Account != "konto1@example.com" || updated.Enabled != false {
 		t.Fatalf("unexpected metadata update: %+v", updated)
 	}
 

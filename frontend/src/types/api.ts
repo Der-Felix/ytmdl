@@ -1205,6 +1205,12 @@ export type MediaSessionHealthStatus =
 export interface MediaSession {
   id: string
   name: string
+  /**
+   * Label of the account the cookies belong to (usually its e-mail address),
+   * supplied by the administrator and never verified. Empty or missing (servers
+   * before schema 25) when none was given.
+   */
+  account?: string
   provider_family: string
   enabled: boolean
   health_status: MediaSessionHealthStatus
@@ -1236,12 +1242,15 @@ export interface MediaSessionProbeResult {
 
 export interface CreateMediaSessionPayload {
   name: string
+  account?: string
   provider_family?: string
   enabled?: boolean
 }
 
 export interface UpdateMediaSessionPayload {
   name?: string
+  /** An empty string clears the label. */
+  account?: string
   enabled?: boolean
 }
 

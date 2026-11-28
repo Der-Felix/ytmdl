@@ -35,20 +35,24 @@ func (h HealthStatus) Valid() bool {
 // Session represents the persisted metadata and health status of an upstream media session.
 // Sensitive cookie contents and ephemeral lease counts are NEVER stored here.
 type Session struct {
-	ID                  string          `json:"id"`
-	ProviderFamily      provider.Family `json:"provider_family"`
-	Name                string          `json:"name"`
-	CookieRef           string          `json:"cookie_ref"`
-	Enabled             bool            `json:"enabled"`
-	HealthStatus        HealthStatus    `json:"health_status"`
-	ConsecutiveFailures int             `json:"consecutive_failures"`
-	LastUsedAt          *time.Time      `json:"last_used_at,omitempty"`
-	LastSuccessAt       *time.Time      `json:"last_success_at,omitempty"`
-	LastFailureAt       *time.Time      `json:"last_failure_at,omitempty"`
-	LastFailureReason   string          `json:"last_failure_reason,omitempty"`
-	CooldownUntil       *time.Time      `json:"cooldown_until,omitempty"`
-	CreatedAt           time.Time       `json:"created_at"`
-	UpdatedAt           time.Time       `json:"updated_at"`
+	ID             string          `json:"id"`
+	ProviderFamily provider.Family `json:"provider_family"`
+	Name           string          `json:"name"`
+	// Account is a free-text label of the account the cookies belong to
+	// (usually its e-mail address), supplied by the administrator. It is
+	// personal data: never log it.
+	Account             string       `json:"account"`
+	CookieRef           string       `json:"cookie_ref"`
+	Enabled             bool         `json:"enabled"`
+	HealthStatus        HealthStatus `json:"health_status"`
+	ConsecutiveFailures int          `json:"consecutive_failures"`
+	LastUsedAt          *time.Time   `json:"last_used_at,omitempty"`
+	LastSuccessAt       *time.Time   `json:"last_success_at,omitempty"`
+	LastFailureAt       *time.Time   `json:"last_failure_at,omitempty"`
+	LastFailureReason   string       `json:"last_failure_reason,omitempty"`
+	CooldownUntil       *time.Time   `json:"cooldown_until,omitempty"`
+	CreatedAt           time.Time    `json:"created_at"`
+	UpdatedAt           time.Time    `json:"updated_at"`
 }
 
 // Filter defines criteria for querying media sessions.

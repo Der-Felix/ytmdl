@@ -81,15 +81,16 @@ func (m *mockRepo) CreateSession(ctx context.Context, s *mediasession.Session) e
 	return nil
 }
 
-func (m *mockRepo) UpdateSessionMetadata(ctx context.Context, id string, name string, enabled bool) (*mediasession.Session, error) {
+func (m *mockRepo) UpdateSessionMetadata(ctx context.Context, id string, meta mediasession.SessionMetadata) (*mediasession.Session, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	s, ok := m.sessions[id]
 	if !ok {
 		return nil, apperr.Newf(apperr.CodeSessionNotFound, "session %s not found", id)
 	}
-	s.Name = name
-	s.Enabled = enabled
+	s.Name = meta.Name
+	s.Account = meta.Account
+	s.Enabled = meta.Enabled
 	s.UpdatedAt = time.Now().UTC()
 	cpy := *s
 	return &cpy, nil

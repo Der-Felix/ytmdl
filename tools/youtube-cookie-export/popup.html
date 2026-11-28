@@ -13,6 +13,19 @@
       }
       h1 { margin: 0 0 6px; font-size: 15px; }
       p { margin: 0 0 12px; opacity: 0.8; }
+      label { display: block; margin: 0 0 4px; font-weight: 600; }
+      input {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 7px 9px;
+        border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+        border-radius: 8px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+      }
+      input:focus-visible { outline: 2px solid #e0296a; outline-offset: 1px; }
+      .hint { margin: 4px 0 12px; font-size: 12px; }
       button {
         width: 100%;
         padding: 9px 12px;
@@ -37,6 +50,9 @@
       Speichert die Cookies von youtube.com aus diesem Fenster als
       <code>cookies.txt</code>. Es wird nichts übertragen.
     </p>
+    <label for="account">Konto (E-Mail), optional</label>
+    <input id="account" type="text" inputmode="email" autocomplete="off" spellcheck="false" maxlength="254" placeholder="name@example.com" />
+    <p class="hint">Nur eine Beschriftung für YTMDL; steht als Kommentar in der Datei.</p>
     <button id="export" type="button">cookies.txt speichern</button>
     <p id="status" role="status" aria-live="polite"></p>
     <script src="popup.js"></script>

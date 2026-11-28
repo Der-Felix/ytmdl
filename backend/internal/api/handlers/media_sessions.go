@@ -91,6 +91,11 @@ func (h *Handlers) UploadMediaSessionCookies(w http.ResponseWriter, r *http.Requ
 
 	contentType := r.Header.Get("Content-Type")
 	var cookieBytes []byte
+	// Optional account label from the multipart field "account". A present
+	// field (also an empty one) is the administrator's choice and wins over
+	// the file; without it (and always for a raw body) the label comes from
+	// the file's comment line.
+	var account *string
 
 	if strings.HasPrefix(contentType, "multipart/form-data") {
 		// Limit multipart upload body to 26 MiB (25 MiB file + multipart framing)
@@ -98,6 +103,11 @@ func (h *Handlers) UploadMediaSessionCookies(w http.ResponseWriter, r *http.Requ
 		if err := r.ParseMultipartForm(mediasession.MaxCookieUploadBodySize); err != nil {
 			response.Fail(w, r, apperr.CodeInvalidRequest, "Failed to parse multipart cookie upload: request too large or malformed.")
 			return
+		}
+		if r.MultipartForm != nil {
+			if values := r.MultipartForm.Value["account"]; len(values) > 0 {
+				account = &values[0]
+			}
 		}
 
 		var fileFound bool
@@ -168,7 +178,7 @@ func (h *Handlers) UploadMediaSessionCookies(w http.ResponseWriter, r *http.Requ
 		cookieBytes = data
 	}
 
-	view, probeRes, err := h.deps.MediaSessions.UploadCookies(r.Context(), id, cookieBytes)
+	view, probeRes, err := h.deps.MediaSessions.UploadCookiesForAccount(r.Context(), id, cookieBytes, account)
 	if err != nil {
 		response.Error(w, r, err)
 		return
@@ -205,7 +215,7 @@ func (h *Handlers) ProbeMediaSession(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// UpdateMediaSession updates session metadata (name, enabled).
+// UpdateMediaSession updates session metadata (name, account, enabled).
 func (h *Handlers) UpdateMediaSession(w http.ResponseWriter, r *http.Request) {
 	if h.deps.MediaSessions == nil {
 		response.Fail(w, r, apperr.CodeInternal, "Media session service not configured.")
