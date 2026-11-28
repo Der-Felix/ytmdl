@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.12.0 — 2026-11-28
+
+Media sessions show and edit the account they belong to.
 
 ### Changes
 
@@ -9,6 +11,18 @@
 - **Cookie export extension 1.1.0:** an optional field *Konto (E-Mail), optional* writes that comment line into the exported file. No new permission, no network request, nothing stored.
 - The database moves to schema 25: migration 25 adds the column `media_sessions.account` (empty for existing sessions); no existing row is rewritten.
 - `PATCH /media-sessions/{id}` now refuses an empty `name` with `400` instead of ignoring it.
+
+### Upgrade from v1.11.4
+
+Use the checksum-verified v1.12.0 CLI and Compose files from this release. Preserve
+private configuration, proxy settings, mounts, cookies and the database volume.
+Run `ytmdlctl update --channel stable --target 1.12.0 --dry-run` before
+`ytmdlctl update --channel stable --target 1.12.0`. The database moves to schema 25
+(migration 0025): one new column, `media_sessions.account`, empty for existing sessions;
+no existing row is rewritten. The migration runs automatically at start. Keep a
+verified backup; going back below this version needs it. Protect the media
+separately; the database dump does not contain music files. With the single image,
+pull the image and recreate the stack instead.
 
 ## 1.11.4 — 2026-11-28
 
