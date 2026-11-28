@@ -24,17 +24,17 @@ YTMDL operates as a three-tier service stack orchestrated via Docker or Podman:
 ## Install the Official Package
 
 Download the versioned installation archive and checksums from the
-[v1.11.3 release](https://github.com/Der-Felix/ytmdl/releases/tag/v1.11.3).
+[v1.11.4 release](https://github.com/Der-Felix/ytmdl/releases/tag/v1.11.4).
 Use a fresh directory with Python 3 and Docker Compose v2 or newer, or rootless
 Podman with Docker Compose v2 or newer as its provider:
 
 ```sh
-curl -fLO https://github.com/Der-Felix/ytmdl/releases/download/v1.11.3/ytmdl-1.11.3.tar.gz
-curl -fLO https://github.com/Der-Felix/ytmdl/releases/download/v1.11.3/SHA256SUMS
+curl -fLO https://github.com/Der-Felix/ytmdl/releases/download/v1.11.4/ytmdl-1.11.4.tar.gz
+curl -fLO https://github.com/Der-Felix/ytmdl/releases/download/v1.11.4/SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS
 # macOS: shasum -a 256 --ignore-missing -c SHA256SUMS
-tar -xzf ytmdl-1.11.3.tar.gz
-cd ytmdl-1.11.3
+tar -xzf ytmdl-1.11.4.tar.gz
+cd ytmdl-1.11.4
 python3 scripts/install.py --engine docker
 # Or: python3 scripts/install.py --engine podman
 ```

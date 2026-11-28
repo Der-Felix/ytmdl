@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.11.4 — 2026-11-28
+
+The queue pauses instead of draining when YouTube yields no audio for any track.
 
 ### Changes
 
@@ -9,6 +11,16 @@
 - **Pause times in local time:** the web app shows the resume time of a provider pause in the browser's time zone; the server words it in its own zone (UTC in the container), which read one hour early in Germany.
 - **The session test reports "Keine Tonspuren":** a session probe that reaches YouTube but gets no audio format now returns the metadata (`--ignore-no-formats-error`) and reports `NO_USABLE_AUDIO_FORMATS`; the session row shows it instead of *Ungeprüft*.
 - **Lost tracks can be requeued:** `POST /api/v1/jobs/retry-blocked` and **Wieder einreihen** also take `TOOL_EXTRACTION_BROKEN` failures. The `TRACK_NOT_FOUND` failures of 2026-11-27 cannot be told apart from tracks without audio, so they are requeued only on request with `{"include_no_audio_formats": true}` (see [Troubleshooting](docs/troubleshooting.md)).
+
+### Upgrade from v1.11.3
+
+Use the checksum-verified v1.11.4 CLI and Compose files from this release. Preserve
+private configuration, proxy settings, mounts, cookies and the database volume.
+Run `ytmdlctl update --channel stable --target 1.11.4 --dry-run` before
+`ytmdlctl update --channel stable --target 1.11.4`. The database stays at schema 24;
+there is no migration. Keep a verified backup. Protect the media separately; the
+database dump does not contain music files.
+With the single image, pull the image and recreate the stack instead.
 
 ## 1.11.3 — 2026-11-28
 
