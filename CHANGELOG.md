@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- **Logged-in media sessions get audio formats again:** the images now ship yt-dlp 2026.11.23, installed from PyPI with a pinned version and wheel hash, instead of the Alpine package. The Alpine-packaged yt-dlp 2026.10.21 can no longer solve YouTube's player challenges, which left logged-in media sessions with "Requested format is not available" for every track. Deno and the EJS challenge solver (`yt-dlp-ejs` 0.8.0) stay as before, and the release smoke test now fails an image whose yt-dlp is older than 2026.11.23 or lacks either of them.
+
 ## 1.11.2 — 2026-11-27
 
 The server settings page opens again when no media session is configured.

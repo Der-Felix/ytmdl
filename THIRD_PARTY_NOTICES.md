@@ -47,7 +47,13 @@ YTMDL interacts with external multimedia utilities via standard operating system
 - **Purpose**: Media extraction and stream resolution.
 - **License**: The Unlicense (Public Domain)
 - **Project URL**: https://github.com/yt-dlp/yt-dlp
-- **Interaction**: Invoked as a standalone subprocess (`/usr/bin/yt-dlp`).
+- **Interaction**: Invoked as a standalone subprocess (`/usr/bin/yt-dlp`). The container images install a pinned release from PyPI (hash-checked wheel); see `Containerfile`.
+
+### yt-dlp-ejs and Deno
+- **Purpose**: Solving YouTube's player challenges for yt-dlp (the EJS solver scripts and the JavaScript runtime that runs them).
+- **License**: yt-dlp-ejs: The Unlicense; Deno: MIT License
+- **Project URL**: https://github.com/yt-dlp/ejs, https://deno.com
+- **Interaction**: Started by yt-dlp, not by YTMDL; installed from the Alpine packages `yt-dlp-ejs` and `deno` in the container images.
 
 ### FFmpeg / FFprobe
 - **Purpose**: Audio remuxing, stream extraction, and media format probing.
