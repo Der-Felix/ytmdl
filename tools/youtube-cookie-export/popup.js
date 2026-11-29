@@ -6,19 +6,83 @@
 const button = document.getElementById("export");
 const status = document.getElementById("status");
 const accountInput = document.getElementById("account");
+const robotsButton = document.getElementById("open-robots");
+const steps = document.getElementById("steps");
+
+const ROBOTS_URL = "https://www.youtube.com/robots.txt";
+const STEP_ORDER = ["incognito", "signin", "robots", "export", "finish"];
 
 function say(text, kind) {
   status.textContent = text;
   status.dataset.kind = kind || "";
 }
 
+async function activeTab() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  return tab;
+}
+
 // The cookie store of the window the popup belongs to. A private window has
 // its own store; without this the export would silently read the normal one.
-async function storeOfThisWindow() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+async function storeOfThisWindow(tab) {
   const stores = await chrome.cookies.getAllCookieStores();
   const match = tab ? stores.find((s) => s.tabIds.includes(tab.id)) : undefined;
   return match ? match.id : undefined;
+}
+
+async function youtubeCookies(tab) {
+  const storeId = await storeOfThisWindow(tab);
+  return chrome.cookies.getAll({ domain: "youtube.com", ...(storeId ? { storeId } : {}) });
+}
+
+// Without a login cookie the export is an anonymous session and would meet
+// the same bot check on the server.
+function isSignedIn(cookies) {
+  return cookies.some((c) => c.name === "SID" || c.name === "__Secure-3PSID");
+}
+
+function isRobotsTab(tab) {
+  // tab.url is only visible for youtube.com, the one host the extension may read.
+  return !!(tab && typeof tab.url === "string" && /^https:\/\/www\.youtube\.com\/robots\.txt/.test(tab.url));
+}
+
+// The guide checks itself off: every step the extension can observe is marked
+// done, and the first one that is not becomes the current step.
+function showProgress(done) {
+  let currentSet = false;
+  for (const name of STEP_ORDER) {
+    const item = steps.querySelector(`[data-step="${name}"]`);
+    if (!item) continue;
+    if (done[name]) {
+      item.dataset.state = "done";
+      item.removeAttribute("aria-current");
+    } else if (!currentSet) {
+      item.dataset.state = "current";
+      item.setAttribute("aria-current", "step");
+      currentSet = true;
+    } else {
+      item.dataset.state = "todo";
+      item.removeAttribute("aria-current");
+    }
+  }
+}
+
+let exported = false;
+
+async function refresh() {
+  try {
+    const tab = await activeTab();
+    const cookies = await youtubeCookies(tab);
+    showProgress({
+      incognito: !!(tab && tab.incognito),
+      signin: isSignedIn(cookies),
+      robots: isRobotsTab(tab),
+      export: exported,
+      finish: false,
+    });
+  } catch {
+    showProgress({});
+  }
 }
 
 // C0 and C1 control characters (line breaks included) and the Unicode line
@@ -70,29 +134,42 @@ function save(text) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+// Loads robots.txt in the tab the popup belongs to. The popup closes with the
+// navigation; opening it again shows the step checked off.
+robotsButton.addEventListener("click", async () => {
+  try {
+    const tab = await activeTab();
+    if (tab) await chrome.tabs.update(tab.id, { url: ROBOTS_URL });
+    window.close();
+  } catch (err) {
+    say("Tab ließ sich nicht öffnen: " + (err && err.message ? err.message : String(err)), "error");
+  }
+});
+
 button.addEventListener("click", async () => {
   button.disabled = true;
   say("");
   try {
-    const storeId = await storeOfThisWindow();
-    const cookies = await chrome.cookies.getAll({ domain: "youtube.com", ...(storeId ? { storeId } : {}) });
+    const cookies = await youtubeCookies(await activeTab());
     if (cookies.length === 0) {
       say("Keine Cookies von youtube.com in diesem Fenster. Erst dort anmelden.", "error");
       return;
     }
-    // Without a login cookie the export is an anonymous session and would
-    // meet the same bot check on the server.
-    const signedIn = cookies.some((c) => c.name === "SID" || c.name === "__Secure-3PSID");
+    const signedIn = isSignedIn(cookies);
     save(toNetscape(cookies, accountLabel()));
+    exported = signedIn;
     say(
       signedIn
         ? `${cookies.length} Cookies gespeichert.`
         : `${cookies.length} Cookies gespeichert, aber ohne Anmeldung. Erst bei YouTube anmelden.`,
       signedIn ? "ok" : "error",
     );
+    await refresh();
   } catch (err) {
     say("Export fehlgeschlagen: " + (err && err.message ? err.message : String(err)), "error");
   } finally {
     button.disabled = false;
   }
 });
+
+refresh();
