@@ -42,9 +42,9 @@ type SessionView struct {
 	// LastProbeOK is true when the last explicit probe found metadata and
 	// audio formats. It does not make the session healthy - only a verified
 	// download does - but lets the UI say the test passed. Process memory.
-	LastProbeOK bool `json:"last_probe_ok,omitempty"`
-	CreatedAt        time.Time  `json:"created_at"`
-	UpdatedAt        time.Time  `json:"updated_at"`
+	LastProbeOK bool      `json:"last_probe_ok,omitempty"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 // probeOutcome is what the last explicit probe of a session found.
