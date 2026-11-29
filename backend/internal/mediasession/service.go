@@ -39,6 +39,10 @@ type SessionView struct {
 	// "unknown". Process memory: empty after a restart.
 	LastProbeFailure string     `json:"last_probe_failure,omitempty"`
 	LastProbeAt      *time.Time `json:"last_probe_at,omitempty"`
+	// LastProbeOK is true when the last explicit probe found metadata and
+	// audio formats. It does not make the session healthy - only a verified
+	// download does - but lets the UI say the test passed. Process memory.
+	LastProbeOK bool `json:"last_probe_ok,omitempty"`
 	CreatedAt        time.Time  `json:"created_at"`
 	UpdatedAt        time.Time  `json:"updated_at"`
 }
@@ -46,6 +50,7 @@ type SessionView struct {
 // probeOutcome is what the last explicit probe of a session found.
 type probeOutcome struct {
 	category string
+	ok       bool
 	at       time.Time
 }
 
@@ -154,6 +159,10 @@ func (s *Service) recordProbeOutcome(sessionID string, res *ProbeResult) {
 	if s.probeOutcomes == nil {
 		s.probeOutcomes = make(map[string]probeOutcome)
 	}
+	if res != nil && res.Status == HealthHealthy && res.MetadataOK && res.UsableAudioFormats {
+		s.probeOutcomes[sessionID] = probeOutcome{ok: true, at: res.TestedAt}
+		return
+	}
 	if res == nil || res.Status == HealthHealthy || res.FailureCategory == "" {
 		delete(s.probeOutcomes, sessionID)
 		return
@@ -169,6 +178,7 @@ func (s *Service) withProbeOutcome(view SessionView) SessionView {
 	if ok {
 		at := outcome.at
 		view.LastProbeFailure = outcome.category
+		view.LastProbeOK = outcome.ok
 		view.LastProbeAt = &at
 	}
 	return view
@@ -656,6 +666,18 @@ func (s *Service) sessionToView(sess *Session) SessionView {
 		inUse = s.pool.IsInUse(sess.ID)
 	}
 
+	// The pool records every use and success in memory but writes the row only
+	// on a status change or once a minute, so the row can lag behind. Show the
+	// newer of the two.
+	lastUsed, lastSuccess := sess.LastUsedAt, sess.LastSuccessAt
+	if s.pool != nil {
+		if rs := s.pool.GetSession(sess.ID); rs != nil {
+			live := rs.Session()
+			lastUsed = laterTime(lastUsed, live.LastUsedAt)
+			lastSuccess = laterTime(lastSuccess, live.LastSuccessAt)
+		}
+	}
+
 	return s.withProbeOutcome(SessionView{
 		ID:                sess.ID,
 		Name:              sess.Name,
@@ -666,13 +688,26 @@ func (s *Service) sessionToView(sess *Session) SessionView {
 		HasCredentials:    hasCreds,
 		InUse:             inUse,
 		CooldownUntil:     sess.CooldownUntil,
-		LastUsedAt:        sess.LastUsedAt,
-		LastSuccessAt:     sess.LastSuccessAt,
+		LastUsedAt:        lastUsed,
+		LastSuccessAt:     lastSuccess,
 		LastFailureAt:     sess.LastFailureAt,
 		LastFailureReason: sanitizeFailureReasonStr(sess.LastFailureReason),
 		CreatedAt:         sess.CreatedAt,
 		UpdatedAt:         sess.UpdatedAt,
 	})
+}
+
+// laterTime returns the later of two optional timestamps.
+func laterTime(a, b *time.Time) *time.Time {
+	switch {
+	case a == nil:
+		return b
+	case b == nil:
+		return a
+	case b.After(*a):
+		return b
+	}
+	return a
 }
 
 func (s *Service) legacyToView() SessionView {

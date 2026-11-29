@@ -79,6 +79,9 @@ function getHealthBadgeInfo(session: MediaSession): {
       // got no audio - the session is not at fault. Say what the probe found.
       const probe = probeFailureInfo(session.last_probe_failure)
       if (probe) return { label: probe.label, variant: 'warning' }
+      // A passed test is not a verified download, so the session is not "Bereit"
+      // yet - but it is not unchecked either.
+      if (session.last_probe_ok) return { label: 'Test bestanden', variant: 'neutral' }
       return { label: 'Ungeprüft', variant: 'neutral' }
     }
   }
@@ -105,11 +108,16 @@ function probeFailureInfo(category: string | null | undefined): { label: string;
   }
 }
 
+const PROBE_PASSED_EXPLANATION =
+  'Anmeldung und Tonspuren geprüft. Wird nach dem ersten erfolgreichen Download als bereit geführt.'
+
 function getSessionExplanation(session: MediaSession): string | null {
   const health = getHealthExplanation(session.health_status)
   if (health) return health
   if (session.health_status === 'unknown' || !session.health_status) {
-    return probeFailureInfo(session.last_probe_failure)?.explanation ?? null
+    const failure = probeFailureInfo(session.last_probe_failure)
+    if (failure) return failure.explanation
+    if (session.last_probe_ok) return PROBE_PASSED_EXPLANATION
   }
   return null
 }
@@ -200,6 +208,11 @@ export function MediaSessionsPanel() {
           setNotification({
             type: 'success',
             message: `Session-Test für "${session.name}" erfolgreich: Bereit.`,
+          })
+        } else if (res.session.health_status === 'unknown' && res.session.last_probe_ok) {
+          setNotification({
+            type: 'success',
+            message: `Session-Test für "${session.name}" bestanden. Die Session gilt als bereit, sobald ihr erster Download geklappt hat.`,
           })
         } else {
           setNotification({

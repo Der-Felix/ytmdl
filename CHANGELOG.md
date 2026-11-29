@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- **Real last success in the session list:** *Medienquellen & Sessions* showed the time of the last status change as "Zuletzt erfolgreich" (for example "vor 24 Stunden" on a session that finishes a download every half minute), because the database row is only written when the status changes. The list now takes the newer of the stored value and the one the running server holds, and the server refreshes the stored value at most once per minute per session, so a restart does not fall back to an old one. No schema change.
+- **Clearer result of "Session testen":** a test that finds metadata and audio tracks now says `Session-Test für "…" bestanden` and shows the badge *Test bestanden* instead of *Ungeprüft*. The session still only counts as *Bereit* after its first successful download; how health is decided is unchanged. The media session API gets `last_probe_ok` (process memory, like `last_probe_failure`).
+
 ## 1.12.0 — 2026-11-28
 
 Media sessions show and edit the account they belong to.

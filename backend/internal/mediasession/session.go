@@ -87,6 +87,24 @@ type RuntimeSession struct {
 	// process uses this session's writable cookie jar at a time.
 	dataPlaneSem  chan struct{}
 	dataPlaneRefs int
+
+	// lastHealthPersist is when a health snapshot of this session was last
+	// queued for the database; zero until the first one in this process.
+	lastHealthPersist time.Time
+}
+
+// healthPersistDue reports whether a routine success at now should be written:
+// no snapshot was queued yet, or the last one is healthRefreshInterval old.
+func (rs *RuntimeSession) healthPersistDue(now time.Time) bool {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	return rs.lastHealthPersist.IsZero() || now.Sub(rs.lastHealthPersist) >= healthRefreshInterval
+}
+
+func (rs *RuntimeSession) markHealthPersisted(now time.Time) {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	rs.lastHealthPersist = now
 }
 
 // NewRuntimeSession initializes an in-memory runtime wrapper for a session.

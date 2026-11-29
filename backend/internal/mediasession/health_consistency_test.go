@@ -651,9 +651,9 @@ func TestHealthConsistency_NormalHealthySuccess_NoPathologicalPersistenceOrWake(
 
 	// Repeated ordinary successes on an already healthy session with no failure metadata
 	pool.RecordSuccess(context.Background(), sess.ID, current)
-	current = current.Add(time.Minute)
+	current = current.Add(10 * time.Second)
 	pool.RecordSuccess(context.Background(), sess.ID, current)
-	current = current.Add(time.Minute)
+	current = current.Add(10 * time.Second)
 	pool.RecordOutcome(sess.ID, nil)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -662,9 +662,10 @@ func TestHealthConsistency_NormalHealthySuccess_NoPathologicalPersistenceOrWake(
 		t.Fatalf("FlushHealthPersist: %v", err)
 	}
 
-	// Must NOT create write storm
-	if got := len(repo.Writes()); got != 0 {
-		t.Fatalf("expected 0 health writes for ordinary healthy successes, got %d", got)
+	// Must NOT create write storm: the first success writes the row once, the
+	// ones within the next minute are only kept in memory.
+	if got := len(repo.Writes()); got != 1 {
+		t.Fatalf("expected 1 health write for ordinary healthy successes within a minute, got %d", got)
 	}
 
 	// Must NOT create wake storm

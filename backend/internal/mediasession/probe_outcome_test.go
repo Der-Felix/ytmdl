@@ -55,7 +55,7 @@ func TestProbeWithoutAudioIsShownOnTheSession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second ProbeSession: %v", err)
 	}
-	if view.LastProbeFailure != "" || view.LastProbeAt != nil {
+	if view.LastProbeFailure != "" || !view.LastProbeOK {
 		t.Fatalf("a healthy probe left the failure on the row: %+v", view)
 	}
 }
