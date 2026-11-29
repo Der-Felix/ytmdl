@@ -134,6 +134,77 @@ describe('MediaSessionsPanel - List & States', () => {
     expect(screen.getAllByText(/yt-dlp die Player-Prüfung von YouTube nicht lösen/).length).toBeGreaterThan(0)
   })
 
+  it('shows a passed test on a session that has not downloaded yet', async () => {
+    const session = createMockSession({
+      name: 'Neu getestet',
+      health_status: 'unknown',
+      last_probe_ok: true,
+      last_probe_at: '2026-11-27T11:50:00Z',
+    })
+    globalThis.fetch = (async () => {
+      return new Response(JSON.stringify({ data: [session] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }) as unknown as typeof fetch
+
+    render(<MediaSessionsPanel />)
+
+    expect((await screen.findAllByText('Test bestanden')).length).toBeGreaterThan(0)
+    expect(screen.queryByText('Ungeprüft')).toBeNull()
+    expect(
+      screen.getAllByText(
+        'Anmeldung und Tonspuren geprüft. Wird nach dem ersten erfolgreichen Download als bereit geführt.',
+      ).length,
+    ).toBeGreaterThan(0)
+  })
+
+  it('says the test passed after probing a new session', async () => {
+    const session = createMockSession({
+      id: 'sess_new_probe',
+      name: 'Konto 1',
+      health_status: 'unknown',
+    })
+    let probeCalled = false
+    globalThis.fetch = (async (url: string) => {
+      if (url.includes('/probe')) {
+        probeCalled = true
+        return new Response(
+          JSON.stringify({
+            data: {
+              probe: {
+                status: 'healthy',
+                tested_at: new Date().toISOString(),
+                metadata_ok: true,
+                usable_audio_formats: true,
+              },
+              session: { ...session, last_probe_ok: true, last_probe_at: new Date().toISOString() },
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      return new Response(JSON.stringify({ data: [session] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }) as unknown as typeof fetch
+
+    render(<MediaSessionsPanel />)
+
+    const probeBtn = (await screen.findAllByRole('button', { name: /Session "Konto 1" testen/i }))[0]
+    fireEvent.click(probeBtn)
+    await waitFor(() => expect(probeCalled).toBe(true))
+
+    expect(
+      await screen.findByText(
+        'Session-Test für "Konto 1" bestanden. Die Session gilt als bereit, sobald ihr erster Download geklappt hat.',
+      ),
+    ).toBeDefined()
+    expect(screen.getAllByText('Test bestanden').length).toBeGreaterThan(0)
+    expect(screen.queryByText(/Medienstatus unbestätigt/)).toBeNull()
+  })
+
   it('distinguishes disabled configuration from health status', async () => {
     const disabledHealthySession = createMockSession({
       name: 'Deaktivierter Account',

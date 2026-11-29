@@ -1227,6 +1227,8 @@ export interface MediaSession {
    */
   last_probe_failure?: string | null
   last_probe_at?: string | null
+  /** The last explicit probe found metadata and audio; does not imply healthy. */
+  last_probe_ok?: boolean
   created_at: string
   updated_at: string
 }

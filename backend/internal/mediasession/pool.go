@@ -1324,6 +1324,10 @@ func healthUpdateOf(s Session) HealthUpdate {
 	}
 }
 
+// healthRefreshInterval bounds how often a success that changes nothing but
+// the last-used and last-success timestamps is written to the database.
+const healthRefreshInterval = time.Minute
+
 func (p *SessionPool) updateSessionHealthLocked(rs *RuntimeSession, err error, now time.Time, sync bool) func() {
 	s := rs.Session()
 	var healthUpdated bool
@@ -1366,7 +1370,11 @@ func (p *SessionPool) updateSessionHealthLocked(rs *RuntimeSession, err error, n
 		failureCleared := prevFailures != 0 || prevLastFailureAt != nil || prevLastFailureReason != "" || prevCooldownUntil != nil
 		hadPlatformFailure := !p.platformFailure.OccurredAt.IsZero()
 
-		if statusChanged || failureCleared {
+		if statusChanged || failureCleared || rs.healthPersistDue(now) {
+			// A plain success on an already healthy session is written at
+			// most once per healthRefreshInterval: it keeps the stored
+			// last-success close to the truth across a restart without a
+			// database write per download.
 			healthUpdated = true
 			update = healthUpdateOf(s)
 		}
@@ -1447,6 +1455,7 @@ func (p *SessionPool) updateSessionHealthLocked(rs *RuntimeSession, err error, n
 	// that is gone and leave an unresolvable failure behind.
 	var persisted <-chan struct{}
 	if healthUpdated && p.repo != nil && s.ID != LegacySessionID && p.sessionIsLiveLocked(s.ID, rs) {
+		rs.markHealthPersisted(now)
 		persisted = p.enqueueHealthPersistLocked(s.ID, update)
 	}
 
