@@ -5,7 +5,7 @@ browser window as a Netscape `cookies.txt`, the format a YTMDL
 [managed media session](../../docs/features/providers.md) takes.
 
 It exists so that nobody has to install a third-party cookie exporter for
-this. The whole extension is three small files you can read in a minute:
+this. The whole extension is a handful of small files you can read in a minute:
 
 - it asks for the `cookies` permission on `youtube.com` only,
 - it makes no network request and stores nothing,
@@ -29,7 +29,8 @@ makes an exported file stop working. To get cookies that stay valid:
 
 1. Open a **new Incognito window** and sign in to YouTube there.
 2. In the same tab, open `https://www.youtube.com/robots.txt`.
-3. Click the extension icon. Optionally enter the account's e-mail address in
+3. Click the extension icon. The popup shows these steps and ticks off the
+   ones it can see (Incognito window, signed in, robots.txt open). Optionally enter the account's e-mail address in
    **Konto (E-Mail), optional**, then click **cookies.txt speichern**.
 4. **Close the Incognito window** straight away, without signing out.
 

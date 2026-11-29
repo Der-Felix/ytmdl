@@ -3,58 +3,78 @@
   <head>
     <meta charset="utf-8" />
     <title>YTMDL Cookie Export</title>
-    <style>
-      :root { color-scheme: light dark; }
-      body {
-        width: 300px;
-        margin: 0;
-        padding: 16px;
-        font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
-      }
-      h1 { margin: 0 0 6px; font-size: 15px; }
-      p { margin: 0 0 12px; opacity: 0.8; }
-      label { display: block; margin: 0 0 4px; font-weight: 600; }
-      input {
-        box-sizing: border-box;
-        width: 100%;
-        padding: 7px 9px;
-        border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
-        border-radius: 8px;
-        background: transparent;
-        color: inherit;
-        font: inherit;
-      }
-      input:focus-visible { outline: 2px solid #e0296a; outline-offset: 1px; }
-      .hint { margin: 4px 0 12px; font-size: 12px; }
-      button {
-        width: 100%;
-        padding: 9px 12px;
-        border: 0;
-        border-radius: 8px;
-        background: #e0296a;
-        color: #fff;
-        font: inherit;
-        font-weight: 600;
-        cursor: pointer;
-      }
-      button:disabled { opacity: 0.5; cursor: default; }
-      button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-      #status { margin: 12px 0 0; min-height: 1.45em; }
-      #status[data-kind="error"] { color: #d92d20; opacity: 1; }
-      #status[data-kind="ok"] { color: #12915a; opacity: 1; }
-    </style>
+    <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <h1>YTMDL Cookie Export</h1>
-    <p>
-      Speichert die Cookies von youtube.com aus diesem Fenster als
-      <code>cookies.txt</code>. Es wird nichts übertragen.
-    </p>
-    <label for="account">Konto (E-Mail), optional</label>
-    <input id="account" type="text" inputmode="email" autocomplete="off" spellcheck="false" maxlength="254" placeholder="name@example.com" />
-    <p class="hint">Nur eine Beschriftung für YTMDL; steht als Kommentar in der Datei.</p>
-    <button id="export" type="button">cookies.txt speichern</button>
-    <p id="status" role="status" aria-live="polite"></p>
+    <header class="head">
+      <img class="logo" src="icons/logo-mark.png" alt="" width="40" height="40" />
+      <div>
+        <h1>Cookie Export</h1>
+        <p class="sub">für eine YTMDL-Session</p>
+      </div>
+      <span class="local" title="Die Erweiterung sendet nichts und speichert nichts.">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 2.5 3.6v4.1c0 3.2 2.2 5.7 5.5 6.8 3.3-1.1 5.5-3.6 5.5-6.8V3.6z" /></svg>
+        bleibt lokal
+      </span>
+    </header>
+
+    <ol class="steps" id="steps" aria-label="Anleitung">
+      <li data-step="incognito">
+        <span class="mark" aria-hidden="true"></span>
+        <div class="body">
+          <strong>Inkognito-Fenster öffnen</strong>
+          <p>
+            Ein eigenes Fenster pro Konto. Die Erweiterung muss dort erlaubt sein:
+            Erweiterungen → Details → „In Inkognito zulassen“.
+          </p>
+        </div>
+      </li>
+      <li data-step="signin">
+        <span class="mark" aria-hidden="true"></span>
+        <div class="body">
+          <strong>Bei YouTube anmelden</strong>
+          <p>Mit dem Konto, das die Downloads tragen soll. Nicht dein Hauptkonto.</p>
+        </div>
+      </li>
+      <li data-step="robots">
+        <span class="mark" aria-hidden="true"></span>
+        <div class="body">
+          <strong>Im selben Tab robots.txt öffnen</strong>
+          <p>So wechselt YouTube die Cookies nicht mehr, bevor du sie speicherst.</p>
+          <button type="button" class="link" id="open-robots">youtube.com/robots.txt öffnen</button>
+        </div>
+      </li>
+      <li data-step="export">
+        <span class="mark" aria-hidden="true"></span>
+        <div class="body">
+          <strong>Speichern</strong>
+          <label for="account">Konto (E-Mail), optional</label>
+          <input
+            id="account"
+            type="text"
+            inputmode="email"
+            autocomplete="off"
+            spellcheck="false"
+            maxlength="254"
+            placeholder="name@example.com"
+          />
+          <p class="hint">Nur eine Beschriftung. YTMDL zeigt sie unter dem Namen der Session.</p>
+          <button id="export" type="button" class="primary">cookies.txt speichern</button>
+          <p id="status" role="status" aria-live="polite"></p>
+        </div>
+      </li>
+      <li data-step="finish">
+        <span class="mark" aria-hidden="true"></span>
+        <div class="body">
+          <strong>Fenster schließen, in YTMDL hochladen</strong>
+          <p>
+            Inkognito-Fenster schließen, ohne dich abzumelden. Dann in YTMDL:
+            Einstellungen → Provider → „Session hinzufügen“. Die Datei danach löschen.
+          </p>
+        </div>
+      </li>
+    </ol>
+
     <script src="popup.js"></script>
   </body>
 </html>

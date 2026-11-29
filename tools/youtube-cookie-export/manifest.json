@@ -1,12 +1,20 @@
 {
   "manifest_version": 3,
   "name": "YTMDL Cookie Export",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Saves the youtube.com cookies of this browser window as a Netscape cookies.txt for a YTMDL media session. Nothing leaves this computer.",
   "permissions": ["cookies"],
   "host_permissions": ["https://*.youtube.com/*"],
+  "icons": {
+    "32": "icons/icon-32.png",
+    "192": "icons/icon-192.png"
+  },
   "action": {
     "default_title": "YTMDL Cookie Export",
-    "default_popup": "popup.html"
+    "default_popup": "popup.html",
+    "default_icon": {
+      "32": "icons/icon-32.png",
+      "192": "icons/icon-192.png"
+    }
   }
 }
