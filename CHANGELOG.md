@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.12.1 — 2026-12-01
+
+Three security fixes from a code review, and a session list that shows a session's real last success.
 
 ### Security
 
@@ -12,6 +14,23 @@
 
 - **Real last success in the session list:** *Medienquellen & Sessions* showed the time of the last status change as "Zuletzt erfolgreich" (for example "vor 24 Stunden" on a session that finishes a download every half minute), because the database row is only written when the status changes. The list now takes the newer of the stored value and the one the running server holds, and the server refreshes the stored value at most once per minute per session, so a restart does not fall back to an old one. No schema change.
 - **Clearer result of "Session testen":** a test that finds metadata and audio tracks now says `Session-Test für "…" bestanden` and shows the badge *Test bestanden* instead of *Ungeprüft*. The session still only counts as *Bereit* after its first successful download; how health is decided is unchanged. The media session API gets `last_probe_ok` (process memory, like `last_probe_failure`).
+- **Cookie export extension 1.2.0:** the popup has the project logo and the web app's colours and shows the export as five steps. It ticks off the steps it can observe (Incognito window, signed in to YouTube, `robots.txt` open in the tab) and can open `robots.txt` in the current tab. No new permission.
+
+### Upgrade from v1.12.0
+
+Use the checksum-verified v1.12.1 CLI and Compose files from this release. Preserve
+private configuration, proxy settings, mounts, cookies and the database volume.
+Run `ytmdlctl update --channel stable --target 1.12.1 --dry-run` before
+`ytmdlctl update --channel stable --target 1.12.1`. The database stays at schema 25;
+there is no migration. Keep a verified backup. Protect the media separately; the
+database dump does not contain music files.
+With the single image, pull the image and recreate the stack instead.
+
+Behind your own reverse proxy with the two-image layout, set `NGINX_TRUSTED_PROXIES`
+in `.env` to that proxy's address or range after the update and recreate the
+frontend container; the sign-in limit and `Secure` cookies only work per browser
+once it is set. The Compose files of this release pass the variable to the
+frontend; a Compose file you maintain by hand needs the same line.
 
 ## 1.12.0 — 2026-11-28
 

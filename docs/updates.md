@@ -34,6 +34,34 @@ On macOS, `ytmdlctl` runs natively on Darwin (`darwin/arm64` or `darwin/amd64`) 
 
 The check is read-only. It never installs, restarts or downgrades anything; installing is always done with `ytmdlctl` on the host.
 
+## Upgrade to v1.12.1
+
+Use the checksum-verified **v1.12.1** CLI from the
+[v1.12.1 release](https://github.com/Der-Felix/ytmdl/releases/tag/v1.12.1).
+Run `ytmdlctl update --channel stable --target 1.12.1 --dry-run` before
+`ytmdlctl update --channel stable --target 1.12.1`.
+
+The database stays at schema 25; there is no migration. The release fixes three
+security problems: the first-administrator setup no longer hashes passwords once
+an account exists, a crafted Opus file can no longer exhaust the server's memory,
+and the frontend container can be told which reverse proxy to trust. The release
+qualifies v0.28.1, v1.0.0, v1.1.1, v1.2.0, v1.3.0, v1.4.0, v1.4.1, v1.5.0, v1.6.0,
+v1.6.1, v1.7.0, v1.7.1, v1.7.2, v1.8.0, v1.9.0, v1.10.0, v1.10.1, v1.11.0, v1.11.1,
+v1.11.2, v1.11.3, v1.11.4 and v1.12.0 sources with Docker and rootless Podman.
+Preserve private configuration, proxy settings, mounts, cookies and the database
+volume.
+
+Behind your own reverse proxy with the two-image layout, set
+`NGINX_TRUSTED_PROXIES` in `.env` to that proxy's address or range (comma-separated
+addresses or CIDR ranges) and recreate the frontend container. Until it is set,
+all sign-in attempts count against the proxy's address, as before. A Compose file
+you maintain by hand needs `NGINX_TRUSTED_PROXIES: ${NGINX_TRUSTED_PROXIES:-}` in
+the frontend's `environment`. See [Deployment](/deployment).
+
+With the single image `ghcr.io/der-felix/ytmdl`, pull the image and recreate the
+stack after a database backup; `ytmdlctl update` manages only the two-image
+layout. See [Single-image deployment](/single-image).
+
 ## Upgrade to v1.12.0
 
 Use the checksum-verified **v1.12.0** CLI from the
