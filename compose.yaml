@@ -102,6 +102,10 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    environment:
+      # Your own reverse proxy in front of this container, as an address or
+      # CIDR range. Empty trusts nobody. See docs/tips.md.
+      NGINX_TRUSTED_PROXIES: ${NGINX_TRUSTED_PROXIES:-}
     ports:
       - "${YTMDL_HOST_PORT:-8080}:8080"
     networks:

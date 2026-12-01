@@ -50,6 +50,9 @@ type Service struct {
 	sessionDuration  time.Duration
 	inactivityPeriod time.Duration
 	devices          deviceGrants
+
+	// setupGate lets one first-admin setup hash its password at a time.
+	setupGate chan struct{}
 }
 
 // NewService creates a new authentication service.
@@ -67,6 +70,7 @@ func NewService(users UsersRepository, sessions SessionsRepository, limiter *Lim
 		logger:           logger,
 		sessionDuration:  30 * 24 * time.Hour,
 		inactivityPeriod: 7 * 24 * time.Hour,
+		setupGate:        make(chan struct{}, 1),
 	}
 }
 
@@ -165,6 +169,20 @@ func (s *Service) Status(ctx context.Context, rawSessionToken string) (*AuthStat
 	}, nil
 }
 
+// requireSetupOpen fails with CodeSetupCompleted once any account exists.
+// SetupFirstAdmin makes the binding check under its lock; this one only keeps
+// the expensive password hash from running for a setup that cannot succeed.
+func (s *Service) requireSetupOpen(ctx context.Context) error {
+	count, err := s.users.Count(ctx)
+	if err != nil {
+		return err
+	}
+	if count > 0 {
+		return apperr.New(apperr.CodeSetupCompleted, "Das Initial-Setup wurde bereits abgeschlossen.")
+	}
+	return nil
+}
+
 // Setup creates the first administrator user account and an initial session.
 func (s *Service) Setup(ctx context.Context, req SetupRequest, ip, userAgent string) (*AuthResult, error) {
 	normUsername := NormalizeUsername(req.Username)
@@ -172,6 +190,27 @@ func (s *Service) Setup(ctx context.Context, req SetupRequest, ip, userAgent str
 		return nil, err
 	}
 	if err := ValidatePassword(req.Password); err != nil {
+		return nil, err
+	}
+
+	// Hashing a password costs 64 MiB and a noticeable amount of CPU, and this
+	// endpoint needs no sign-in. So nothing is hashed once an account exists,
+	// attempts are counted per address, and one hash runs at a time.
+	if err := s.requireSetupOpen(ctx); err != nil {
+		return nil, err
+	}
+	if allowed, retryAfter, _ := s.limiter.Reserve("setup:" + ip); !allowed {
+		s.logger.Warn("setup rate limited for IP", "ip", ip, "retry_after", retryAfter)
+		return nil, apperr.Newf(apperr.CodeRateLimited, "Zu viele Setup-Versuche von dieser IP. Bitte warte %d Sekunden.", int(retryAfter.Seconds()+1))
+	}
+	select {
+	case s.setupGate <- struct{}{}:
+		defer func() { <-s.setupGate }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	// A request that waited behind the one that created the account stops here.
+	if err := s.requireSetupOpen(ctx); err != nil {
 		return nil, err
 	}
 

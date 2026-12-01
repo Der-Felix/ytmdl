@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Security
+
+- **First-administrator setup no longer hashes passwords for nothing:** `POST /api/v1/auth/setup` needs no sign-in and hashed the submitted password (Argon2id, 64 MiB each) before it checked whether an account already exists, with no limit on attempts. Parallel requests could exhaust the server's memory on any instance, long after setup. The request is now refused with `SETUP_COMPLETED` before anything is hashed; on an instance that still waits for its first account, attempts are limited to five per address in five minutes (`RATE_LIMITED`) and one password is hashed at a time.
+- **A crafted Opus file can no longer end the server:** the number of comments in an Ogg Opus comment header was taken from the file and used to reserve memory before it was compared with the header's size, so a file claiming four billion comments made a library scan or audit request tens of gigabytes. The count is now checked against what the header can hold, and a comment header above 64 MiB is refused as invalid audio.
+- **Sign-in limits and `Secure` cookies behind your own reverse proxy (two-image layout):** the frontend container saw the proxy's address for every browser, so all sign-in attempts counted against one address (five wrong passwords from anywhere locked everyone out for five minutes), and it reported plain HTTP to the backend. The new `NGINX_TRUSTED_PROXIES` in `.env` names that proxy (addresses or CIDR ranges, comma-separated). From these peers only, the frontend takes the browser's address from `X-Forwarded-For` and the scheme from `X-Forwarded-Proto`. Empty, the default, keeps the previous behaviour. `compose.yaml` and `compose.ghcr.yaml` pass the variable to the frontend; the single image is unchanged and keeps using `MUSICDL_TRUSTED_PROXIES`.
+
 ### Changes
 
 - **Real last success in the session list:** *Medienquellen & Sessions* showed the time of the last status change as "Zuletzt erfolgreich" (for example "vor 24 Stunden" on a session that finishes a download every half minute), because the database row is only written when the status changes. The list now takes the newer of the stored value and the one the running server holds, and the server refreshes the stored value at most once per minute per session, so a restart does not fall back to an old one. No schema change.

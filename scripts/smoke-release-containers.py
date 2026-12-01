@@ -47,6 +47,7 @@ def smoke(args):
     prefix = "ytmdl-smoke-" + secrets.token_hex(6)
     network = prefix + "-net"
     ingress = prefix + "-ingress"
+    echo_network = prefix + "-echo"
     volumes = [prefix + suffix for suffix in ("-db", "-data", "-music")]
     containers = [prefix + suffix for suffix in ("-db", "-backend", "-frontend")]
     database, backend, frontend = containers
@@ -197,6 +198,57 @@ def smoke(args):
         )
         return body, "multipart/form-data; boundary=" + boundary
 
+    def check_forwarded_headers():
+        # What the frontend tells the backend about the browser, observed at a
+        # stand-in backend that answers with the headers it received. The test
+        # itself plays the operator's reverse proxy: it sends the forwarded
+        # headers such a proxy would add.
+        echo = prefix + "-echo-backend"
+        engine("network", "create", "--internal", echo_network)
+        containers.append(echo)
+        engine(
+            "run", "-d", "--name", echo, "--network", echo_network, "--network-alias", "backend",
+            "-e", "ECHO_CONF=server { listen 8080; location / { default_type text/plain; "
+                  'return 200 "$http_x_forwarded_for|$http_x_forwarded_proto"; } }',
+            args.frontend, "sh", "-c",
+            'printf "%s" "$ECHO_CONF" > /etc/nginx/conf.d/default.conf && exec nginx -g "daemon off;"',
+        )
+
+        def seen_through(name, trusted):
+            container = prefix + "-" + name
+            containers.append(container)
+            engine(
+                "run", "-d", "--name", container, "--network", ingress,
+                "-e", "NGINX_TRUSTED_PROXIES=" + trusted,
+                "-p", "127.0.0.1::8080", args.frontend,
+            )
+            engine("network", "connect", echo_network, container)
+            port = engine("port", container, "8080/tcp").splitlines()[0].rsplit(":", 1)[1]
+            check(port.isdigit(), "Published port could not be determined.")
+            seen = []
+
+            def probe():
+                req = urllib.request.Request(
+                    "http://127.0.0.1:" + port + "/api/echo",
+                    headers={"X-Forwarded-For": "198.51.100.7", "X-Forwarded-Proto": "https"},
+                )
+                try:
+                    with client.open(req, timeout=15) as response:
+                        seen[:] = [response.read().decode()]
+                        return response.status == 200
+                except (OSError, urllib.error.URLError):
+                    return False
+
+            wait_for(probe, "The frontend did not reach the stand-in backend.")
+            return seen[0].split("|")
+
+        address, scheme = seen_through("frontend-proxied", "0.0.0.0/0")
+        check(address == "198.51.100.7" and scheme == "https",
+              "A trusted proxy's forwarded address and scheme did not reach the backend.")
+        address, scheme = seen_through("frontend-direct", "")
+        check(address != "198.51.100.7" and "," not in address and scheme == "http",
+              "Forwarded headers from an untrusted peer reached the backend.")
+
     try:
         engine("network", "create", "--internal", network)
         # Docker suppresses published ports on internal networks. Only the
@@ -256,6 +308,22 @@ def smoke(args):
             )
             engine("network", "connect", network, frontend)
             base = published_base()
+            # The stack above runs without a trusted proxy. The configuration
+            # must also load with one, and a list that is not made of addresses
+            # must stop the container instead of being dropped silently.
+            engine(
+                "run", "--rm", "-e", "NGINX_TRUSTED_PROXIES=192.0.2.10, 10.0.0.0/8,fd00::/8",
+                args.frontend, "nginx", "-t",
+            )
+            bad = subprocess.run(
+                [args.engine, "run", "--rm", "-e", "NGINX_TRUSTED_PROXIES=192.0.2.10;include /etc/passwd",
+                 args.frontend, "nginx", "-t"],
+                capture_output=True, text=True, timeout=180,
+            )
+            check(bad.returncode != 0, "A malformed NGINX_TRUSTED_PROXIES list was accepted.")
+            print("PASS: the frontend accepts a trusted proxy list and refuses a malformed one", flush=True)
+            check_forwarded_headers()
+            print("PASS: forwarded address and scheme reach the backend from a trusted proxy only", flush=True)
         wait_for(healthy, "Stack did not serve the expected healthy release.")
         engine("exec", backend, "fpcalc", "-version")
         check(engine("exec", backend, "id", "-u") == "10001", "The backend does not run as UID 10001.")
@@ -342,6 +410,7 @@ def smoke(args):
             engine("rm", "-f", container, required=False)
         for volume in volumes:
             engine("volume", "rm", volume, required=False)
+        engine("network", "rm", echo_network, required=False)
         engine("network", "rm", ingress, required=False)
         engine("network", "rm", network, required=False)
 

@@ -31,7 +31,9 @@ COPY --from=builder /app/dist /usr/share/nginx/html
 # which is what lets it export a value the template rendering can see.
 COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY 15-resolver.envsh /docker-entrypoint.d/15-resolver.envsh
-RUN chmod +x /docker-entrypoint.d/15-resolver.envsh
+# Writes the lists of trusted reverse proxies that the configuration includes.
+COPY 18-trusted-proxies.sh /docker-entrypoint.d/18-trusted-proxies.sh
+RUN chmod +x /docker-entrypoint.d/15-resolver.envsh /docker-entrypoint.d/18-trusted-proxies.sh
 
 EXPOSE 8080
 
