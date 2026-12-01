@@ -16,13 +16,18 @@ each item prevents a class of problem.
 - **Put host-specific tweaks in `compose.ghcr.override.yaml`**, not in the
   tracked `compose.ghcr.yaml`. It is git-ignored and survives updates. See
   [Deployment → Local customisations](/deployment#lokale-anpassungen-mit-compose-ghcr-override-yaml).
-- **Serve over HTTPS** behind your own reverse proxy and set
-  `MUSICDL_COOKIE_SECURE=true`. The bundled frontend overwrites `X-Forwarded-For`
-  with the address it sees, so a client cannot forge its own address. Behind your
-  own proxy, logs and per-address rate limits (login, device sign-in) therefore
-  see that proxy's address, not the browser's. The single image has no frontend
-  container: name your proxy in `MUSICDL_TRUSTED_PROXIES` instead, and never the
-  container network.
+- **Serve over HTTPS** behind your own reverse proxy, set
+  `MUSICDL_COOKIE_SECURE=true`, and tell YTMDL which proxy that is. The bundled
+  frontend overwrites `X-Forwarded-For` with the address it sees, so a client
+  cannot forge its own address. Behind your own proxy that address is the
+  proxy's for every browser: all sign-in attempts then count against one
+  address, and a handful of wrong passwords from anywhere locks everyone out
+  for five minutes. Set `NGINX_TRUSTED_PROXIES` in `.env` to the proxy's address
+  or CIDR range; the frontend then takes the browser's address and the scheme
+  from the proxy's `X-Forwarded-For` and `X-Forwarded-Proto` headers, and from
+  nobody else. Name only the proxy, never a whole network that browsers are in.
+  The single image has no frontend container: name your proxy in
+  `MUSICDL_TRUSTED_PROXIES` instead, and never the container network.
 - **Don't publish the database or backend port.** Only the frontend needs a host
   port (with the single image, the application container). The bundled compose
   files already follow this.

@@ -30,6 +30,11 @@ const (
 
 	opusTagsMagic = "OpusTags"
 	opusHeadMagic = "OpusHead"
+
+	// maxOpusCommentPacket bounds the comment header that is held in memory.
+	// It is far above any real one, embedded cover art included, and keeps a
+	// file that never ends its comment packet from being read in whole.
+	maxOpusCommentPacket = 64 << 20
 )
 
 // oggCRCTable is the CRC-32 table for the polynomial Ogg uses (0x04c11db7,
@@ -257,6 +262,9 @@ func writeOpusComments(path string, comments []string) error {
 			return apperr.New(apperr.CodeInvalidAudio, "Multiplexed Ogg streams are not supported.")
 		}
 		tags = append(tags, page.payload...)
+		if len(tags) > maxOpusCommentPacket {
+			return apperr.New(apperr.CodeInvalidAudio, "The Opus comment header is too large.")
+		}
 		if page.endsPacket() {
 			break
 		}
@@ -343,6 +351,9 @@ func ReadOpusCommentsList(path string) ([]string, error) {
 			return nil, wrapOggRead(err)
 		}
 		packet = append(packet, page.payload...)
+		if len(packet) > maxOpusCommentPacket {
+			return nil, apperr.New(apperr.CodeInvalidAudio, "The Opus comment header is too large.")
+		}
 		if page.endsPacket() {
 			break
 		}
@@ -359,6 +370,12 @@ func ReadOpusCommentsList(path string) ([]string, error) {
 	}
 	count := int(binary.LittleEndian.Uint32(packet[offset : offset+4]))
 	offset += 4
+	// Every comment takes at least its four length bytes. The count comes from
+	// the file, so it must not size an allocation before it is checked against
+	// what the packet can hold.
+	if count < 0 || count > (len(packet)-offset)/4 {
+		return nil, apperr.New(apperr.CodeInvalidAudio, "The Opus comment list is truncated.")
+	}
 
 	out := make([]string, 0, count)
 	for range count {

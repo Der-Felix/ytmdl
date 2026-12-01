@@ -26,7 +26,10 @@ the default port. Keep `.env` private and include it in protected backups.
 
 Wait for all three containers to become healthy, then open
 `http://localhost:8080` and create the administrator account. Before exposing
-the service publicly, configure HTTPS at your trusted reverse proxy.
+the service publicly, configure HTTPS at your trusted reverse proxy, then set
+`MUSICDL_COOKIE_SECURE=true` and name that proxy in `NGINX_TRUSTED_PROXIES`
+(single image: `MUSICDL_TRUSTED_PROXIES`) in `.env`; see
+[Tips](docs/tips.md).
 
 Manual Compose commands must select the engine overlay:
 

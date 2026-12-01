@@ -241,6 +241,16 @@ Subnetz von `ytmdl-net` ab, weshalb sie nicht fest in der Konfiguration steht:
 `nameserver` aus `/etc/resolv.conf` des Containers und setzt ihn in die Vorlage
 ein. Ein geändertes Subnetz erfordert deshalb keine Anpassung am Frontend.
 
+Steht ein eigener Reverse-Proxy vor `ytmdl-frontend`, sieht nginx für jeden
+Browser dessen Adresse. `NGINX_TRUSTED_PROXIES` in `.env` nennt diesen Proxy
+(Adresse oder CIDR-Bereich, mehrere durch Komma getrennt).
+`docker-entrypoint.d/18-trusted-proxies.sh` schreibt daraus beim Start zwei
+Listen, die die Konfiguration einbindet: Nur von diesen Gegenstellen übernimmt
+nginx die Browser-Adresse aus `X-Forwarded-For` und das Schema aus
+`X-Forwarded-Proto`. Ohne Eintrag bleibt es beim bisherigen Verhalten, und alle
+Anmeldeversuche zählen gegen die Adresse des Proxys. Ein Eintrag, der keine
+Adresse ist, beendet den Container beim Start.
+
 `index.html` wird mit `Cache-Control: no-cache, must-revalidate` ausgeliefert,
 die Dateien unter `/assets/` mit `immutable`. Nur die Assets tragen einen
 Inhalts-Hash im Namen; eine gecachte `index.html` würde nach einem Update

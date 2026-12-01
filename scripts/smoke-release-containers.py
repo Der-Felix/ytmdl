@@ -256,6 +256,20 @@ def smoke(args):
             )
             engine("network", "connect", network, frontend)
             base = published_base()
+            # The stack above runs without a trusted proxy. The configuration
+            # must also load with one, and a list that is not made of addresses
+            # must stop the container instead of being dropped silently.
+            engine(
+                "run", "--rm", "-e", "NGINX_TRUSTED_PROXIES=192.0.2.10, 10.0.0.0/8,fd00::/8",
+                args.frontend, "nginx", "-t",
+            )
+            bad = subprocess.run(
+                [args.engine, "run", "--rm", "-e", "NGINX_TRUSTED_PROXIES=192.0.2.10;include /etc/passwd",
+                 args.frontend, "nginx", "-t"],
+                capture_output=True, text=True, timeout=180,
+            )
+            check(bad.returncode != 0, "A malformed NGINX_TRUSTED_PROXIES list was accepted.")
+            print("PASS: the frontend accepts a trusted proxy list and refuses a malformed one", flush=True)
         wait_for(healthy, "Stack did not serve the expected healthy release.")
         engine("exec", backend, "fpcalc", "-version")
         check(engine("exec", backend, "id", "-u") == "10001", "The backend does not run as UID 10001.")
