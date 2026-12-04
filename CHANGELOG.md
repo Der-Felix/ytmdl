@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.13.0 — 2026-12-04
+
+Fill the subscriptions with an AI assistant, and a subscriptions page that shows more than 500 subscriptions.
 
 ### Changes
 
@@ -10,6 +12,16 @@
 ### Fixes
 
 - *Abonnements* showed at most 500 subscriptions; it now reads every page.
+
+### Upgrade from v1.12.2
+
+Use the checksum-verified v1.13.0 CLI and Compose files from this release. Preserve
+private configuration, proxy settings, mounts, cookies and the database volume.
+Run `ytmdlctl update --channel stable --target 1.13.0 --dry-run` before
+`ytmdlctl update --channel stable --target 1.13.0`. The database stays at schema 25;
+there is no migration. Keep a verified backup. Protect the media separately; the
+database dump does not contain music files.
+With the single image, pull the image and recreate the stack instead.
 
 ## 1.12.2 — 2026-12-04
 
