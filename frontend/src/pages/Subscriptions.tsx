@@ -37,6 +37,7 @@ import {
 } from '@/components/ui/state-view'
 import { SubscriptionImportDialog } from '@/components/subscriptions/SubscriptionImportDialog'
 import { useAsync } from '@/hooks/useAsync'
+import { useAuth } from '@/hooks/useAuth'
 import { useJobEvents } from '@/hooks/useJobs'
 import { errorMessage, isAbortError } from '@/lib/api/client'
 import { getSettings } from '@/lib/api/settings'
@@ -71,6 +72,9 @@ type SortOption =
   | 'status'
 
 export function Subscriptions() {
+  // Only administrators change subscriptions; the server refuses everyone
+  // else. A user gets the list to read, search and export.
+  const { isAdmin } = useAuth()
   const { state, reload, setData } = useAsync(
     (signal) => listSubscriptions({ limit: 500, signal }),
     [],
@@ -342,20 +346,23 @@ export function Subscriptions() {
                   rawList.length === 1 ? 'wird' : 'werden'
                 } auf neue Veröffentlichungen geprüft.`
               : 'Künstler, die auf neue Veröffentlichungen geprüft werden.'}
+            {!isAdmin && ' Abonnements verwaltet ein Administrator.'}
           </p>
         </header>
 
         {rawList.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setImportDialogOpen(true)}
-              className="gap-1.5"
-            >
-              <UploadIcon className="size-4" />
-              Importieren
-            </Button>
+            {isAdmin && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setImportDialogOpen(true)}
+                className="gap-1.5"
+              >
+                <UploadIcon className="size-4" />
+                Importieren
+              </Button>
+            )}
 
             <Button
               variant="outline"
@@ -396,13 +403,19 @@ export function Subscriptions() {
           <EmptyState
             icon={<BellIcon />}
             title="Noch keine Abonnements"
-            description="Öffne einen Künstler unter Entdecken und abonniere ihn, um seine Diskografie im Blick zu behalten."
+            description={
+              isAdmin
+                ? 'Öffne einen Künstler unter Entdecken und abonniere ihn, um seine Diskografie im Blick zu behalten.'
+                : 'Abonnements legt ein Administrator an. Unter Entdecken findest du Künstler und ihre Diskografie.'
+            }
             action={
               <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" onClick={() => setImportDialogOpen(true)}>
-                  <UploadIcon className="size-4 mr-1.5" />
-                  Importieren
-                </Button>
+                {isAdmin && (
+                  <Button variant="outline" size="sm" onClick={() => setImportDialogOpen(true)}>
+                    <UploadIcon className="size-4 mr-1.5" />
+                    Importieren
+                  </Button>
+                )}
                 <Link
                   href={paths.discover()}
                   className={buttonVariants({ variant: 'default', size: 'sm' })}
@@ -522,7 +535,7 @@ export function Subscriptions() {
           </div>
 
           {/* Bulk Selection Toolbar */}
-          {selectedCount > 0 && (
+          {isAdmin && selectedCount > 0 && (
             <div
               role="toolbar"
               aria-label="Aktionen für die Auswahl"
@@ -620,30 +633,34 @@ export function Subscriptions() {
                 <caption className="sr-only">Abonnierte Künstler</caption>
                 <thead>
                   <tr className="border-b border-border bg-muted font-medium text-muted-foreground">
-                    <th className="w-10 py-3 pl-4 pr-1">
-                      <button
-                        type="button"
-                        onClick={toggleSelectAll}
-                        aria-label="Alle auswählen"
-                        aria-pressed={allFilteredSelected}
-                        className={cn(
-                          'focus-ring flex size-4 items-center justify-center rounded border transition-colors',
-                          allFilteredSelected
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'border-muted-foreground/40 hover:border-primary',
+                    {isAdmin && (
+                      <th className="w-10 py-3 pl-4 pr-1">
+                        <button
+                          type="button"
+                          onClick={toggleSelectAll}
+                          aria-label="Alle auswählen"
+                          aria-pressed={allFilteredSelected}
+                          className={cn(
+                            'focus-ring flex size-4 items-center justify-center rounded border transition-colors',
+                            allFilteredSelected
+                              ? 'border-primary bg-primary text-primary-foreground'
+                              : 'border-muted-foreground/40 hover:border-primary',
                         )}
                       >
                         {allFilteredSelected && <CheckIcon className="size-3 stroke-[3]" />}
                       </button>
                     </th>
-                    <th scope="col" className="py-3 px-3">Künstler</th>
+                    )}
+                    <th scope="col" className={cn('py-3 px-3', !isAdmin && 'pl-4')}>Künstler</th>
                     <th scope="col" className="hidden py-3 px-3 md:table-cell">Provider</th>
                     <th scope="col" className="py-3 px-3">Status</th>
                     <th scope="col" className="py-3 px-3">Downloads</th>
                     <th scope="col" className="hidden py-3 px-3 xl:table-cell">Filter</th>
                     <th scope="col" className="py-3 px-3">Zuletzt geprüft</th>
                     <th scope="col" className="hidden py-3 px-3 lg:table-cell">Nächste Prüfung</th>
-                    <th scope="col" className="py-3 pl-3 pr-4 text-right">Aktionen</th>
+                    {isAdmin && (
+                      <th scope="col" className="py-3 pl-3 pr-4 text-right">Aktionen</th>
+                    )}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
@@ -653,6 +670,7 @@ export function Subscriptions() {
                       <SubscriptionTableRow
                         key={sub.id}
                         subscription={sub}
+                        canManage={isAdmin}
                         selected={isSelected}
                         failure={failures[sub.id]}
                         onToggleSelect={() => toggleSelect(sub.id)}
@@ -689,11 +707,13 @@ export function Subscriptions() {
       )}
 
       {/* Import Modal */}
-      <SubscriptionImportDialog
-        open={importDialogOpen}
-        onOpenChange={setImportDialogOpen}
-        onImportSuccess={reload}
-      />
+      {isAdmin && (
+        <SubscriptionImportDialog
+          open={importDialogOpen}
+          onOpenChange={setImportDialogOpen}
+          onImportSuccess={reload}
+        />
+      )}
 
       {/* Bulk Delete Confirmation Dialog */}
       <Dialog open={bulkDeleting} onOpenChange={setBulkDeleting}>
@@ -793,6 +813,8 @@ function AppearancesChoice({
 
 interface SubscriptionTableRowProps {
   subscription: Subscription
+  /** False for a user: the row shows the state without the controls. */
+  canManage: boolean
   selected: boolean
   failure?: string
   onToggleSelect: () => void
@@ -809,6 +831,7 @@ interface SubscriptionTableRowProps {
 
 function SubscriptionTableRow({
   subscription,
+  canManage,
   selected,
   failure,
   onToggleSelect,
@@ -898,25 +921,27 @@ function SubscriptionTableRow({
           !subscription.enabled && 'opacity-75',
         )}
       >
-        <td className="py-3 pl-4 pr-1">
-          <button
-            type="button"
-            onClick={onToggleSelect}
-            aria-label={`${subscription.artist_name} auswählen`}
-            aria-pressed={selected}
-            className={cn(
-              'focus-ring flex size-4 items-center justify-center rounded border transition-colors',
-              selected
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-muted-foreground/40 hover:border-primary',
+        {canManage && (
+          <td className="py-3 pl-4 pr-1">
+            <button
+              type="button"
+              onClick={onToggleSelect}
+              aria-label={`${subscription.artist_name} auswählen`}
+              aria-pressed={selected}
+              className={cn(
+                'focus-ring flex size-4 items-center justify-center rounded border transition-colors',
+                selected
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-muted-foreground/40 hover:border-primary',
             )}
           >
             {selected && <CheckIcon className="size-3 stroke-[3]" />}
           </button>
         </td>
+        )}
 
         {/* Artist Name & Cover */}
-        <td className="py-3 px-3">
+        <td className={cn('py-3 px-3', !canManage && 'pl-4')}>
           <div className="flex items-center gap-2.5 min-w-[180px] max-w-[320px]">
             <Cover
               src={subscription.artist_image_url}
@@ -986,18 +1011,24 @@ function SubscriptionTableRow({
 
         {/* Auto Download Checkbox */}
         <td className="py-3 px-3 whitespace-nowrap">
-          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
-            <Checkbox
-              aria-label={`Auto-Download für ${subscription.artist_name}`}
-              checked={subscription.auto_download}
-              onCheckedChange={(checked) =>
-                onUpdate({ auto_download: checked === true })
-              }
-            />
-            <span className="text-xs text-muted-foreground hidden sm:inline">
-              {subscription.auto_download ? 'Aktiv' : 'Aus'}
+          {canManage ? (
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+              <Checkbox
+                aria-label={`Auto-Download für ${subscription.artist_name}`}
+                checked={subscription.auto_download}
+                onCheckedChange={(checked) =>
+                  onUpdate({ auto_download: checked === true })
+                }
+              />
+              <span className="text-xs text-muted-foreground hidden sm:inline">
+                {subscription.auto_download ? 'Aktiv' : 'Aus'}
+              </span>
+            </label>
+          ) : (
+            <span className="text-xs text-muted-foreground">
+              {subscription.auto_download ? 'Automatisch' : 'Manuell'}
             </span>
-          </label>
+          )}
         </td>
 
         {/* Release Filter Summary */}
@@ -1016,88 +1047,90 @@ function SubscriptionTableRow({
         </td>
 
         {/* Actions */}
-        <td className="py-3 pl-3 pr-4 text-right whitespace-nowrap">
-          <div className="inline-flex items-center gap-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={subscription.syncing}
-              onClick={onSync}
-              aria-label="Jetzt prüfen"
-              title="Jetzt prüfen"
-              className="h-7 px-2 text-xs"
-            >
-              {subscription.syncing ? (
-                <Loader2Icon className="size-3.5 animate-spin" />
-              ) : (
-                <RefreshCwIcon className="size-3.5" />
-              )}
-              <span className="hidden md:inline ml-1">Jetzt prüfen</span>
-            </Button>
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={openSettings}
-              title="Filter & Priorität"
-              aria-label={`Filter und Priorität für ${subscription.artist_name}`}
-              className="h-7 px-2 text-xs"
-            >
-              <Settings2Icon className="size-3.5" />
-            </Button>
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={onToggleEnabled}
-              title={subscription.enabled ? 'Pausieren' : 'Fortsetzen'}
-              className="h-7 px-2 text-xs"
-            >
-              {subscription.enabled ? 'Pausieren' : 'Fortsetzen'}
-            </Button>
-
-            {confirmingDelete ? (
-              <div className="inline-flex items-center gap-1">
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  onClick={onDelete}
-                  aria-label={`${subscription.artist_name} wirklich entfernen`}
-                  className="h-7 px-2 text-[10px]"
-                >
-                  Wirklich entfernen
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setConfirmingDelete(false)}
-                  aria-label="Entfernen abbrechen"
-                  title="Abbrechen"
-                  className="h-7 px-1.5 text-[10px]"
-                >
-                  <XIcon aria-hidden className="size-3" />
-                </Button>
-              </div>
-            ) : (
+        {canManage && (
+          <td className="py-3 pl-3 pr-4 text-right whitespace-nowrap">
+            <div className="inline-flex items-center gap-1">
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => setConfirmingDelete(true)}
-                aria-label={`${subscription.artist_name} entfernen`}
-                title="Abonnement entfernen"
-                className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                disabled={subscription.syncing}
+                onClick={onSync}
+                aria-label="Jetzt prüfen"
+                title="Jetzt prüfen"
+                className="h-7 px-2 text-xs"
               >
-                <Trash2Icon className="size-3.5" />
+                {subscription.syncing ? (
+                  <Loader2Icon className="size-3.5 animate-spin" />
+                ) : (
+                  <RefreshCwIcon className="size-3.5" />
+                )}
+                <span className="hidden md:inline ml-1">Jetzt prüfen</span>
               </Button>
-            )}
-          </div>
-        </td>
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={openSettings}
+                title="Filter & Priorität"
+                aria-label={`Filter und Priorität für ${subscription.artist_name}`}
+                className="h-7 px-2 text-xs"
+              >
+                <Settings2Icon className="size-3.5" />
+              </Button>
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={onToggleEnabled}
+                title={subscription.enabled ? 'Pausieren' : 'Fortsetzen'}
+                className="h-7 px-2 text-xs"
+              >
+                {subscription.enabled ? 'Pausieren' : 'Fortsetzen'}
+              </Button>
+
+              {confirmingDelete ? (
+                <div className="inline-flex items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    onClick={onDelete}
+                    aria-label={`${subscription.artist_name} wirklich entfernen`}
+                    className="h-7 px-2 text-[10px]"
+                  >
+                    Wirklich entfernen
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setConfirmingDelete(false)}
+                    aria-label="Entfernen abbrechen"
+                    title="Abbrechen"
+                    className="h-7 px-1.5 text-[10px]"
+                  >
+                    <XIcon aria-hidden className="size-3" />
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setConfirmingDelete(true)}
+                  aria-label={`${subscription.artist_name} entfernen`}
+                  title="Abonnement entfernen"
+                  className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                >
+                  <Trash2Icon className="size-3.5" />
+                </Button>
+              )}
+            </div>
+          </td>
+        )}
       </tr>
 
       {/* Settings Dialog */}

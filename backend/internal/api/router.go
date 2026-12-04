@@ -146,8 +146,12 @@ func NewRouter(opts RouterOptions) (http.Handler, error) {
 				subs.Get("/export", h.ExportSubscriptions)
 				subs.Get("/{id}", h.GetSubscription)
 
+				// Subscriptions are shared by every account and decide what the
+				// server downloads, so only administrators change them. Users
+				// can read the list and export it.
 				subs.Group(func(mutating chi.Router) {
 					mutating.Use(middleware.CSRF)
+					mutating.Use(middleware.RequireAdmin)
 					mutating.Post("/", h.Subscribe)
 					mutating.Post("/import/preview", h.PreviewImportSubscriptions)
 					mutating.Post("/import/apply", h.ApplyImportSubscriptions)

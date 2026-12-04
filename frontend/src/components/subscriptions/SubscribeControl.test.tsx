@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 import { SubscribeControl } from './SubscribeControl'
+import { AsRole } from '@/test/auth'
 import type { Artist } from '@/types/api'
 
 const artist: Artist = {
@@ -108,7 +109,7 @@ describe('SubscribeControl', () => {
     // A request that never settles keeps the control in its loading state.
     globalThis.fetch = (() => new Promise(() => {})) as unknown as typeof fetch
 
-    const { container } = render(<SubscribeControl artist={artist} />)
+    const { container } = render(<AsRole role="admin"><SubscribeControl artist={artist} /></AsRole>)
 
     expect(screen.queryByRole('button')).toBeNull()
     expect(container.querySelector('[data-slot="skeleton"], .animate-pulse')).not.toBeNull()
@@ -116,7 +117,7 @@ describe('SubscribeControl', () => {
 
   it('offers to subscribe when the artist is not watched', async () => {
     stubFetch(notSubscribed)
-    render(<SubscribeControl artist={artist} />)
+    render(<AsRole role="admin"><SubscribeControl artist={artist} /></AsRole>)
 
     const button = await screen.findByRole('button', { name: 'Abonnieren' })
     expect(button).toBeDefined()
@@ -132,7 +133,7 @@ describe('SubscribeControl', () => {
         body: { data: storedSubscription },
       }),
     })
-    render(<SubscribeControl artist={artist} />)
+    render(<AsRole role="admin"><SubscribeControl artist={artist} /></AsRole>)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Abonnieren' }))
 
@@ -150,7 +151,7 @@ describe('SubscribeControl', () => {
 
   it('shows the subscribed state for a watched artist', async () => {
     stubFetch(alreadySubscribed)
-    render(<SubscribeControl artist={artist} />)
+    render(<AsRole role="admin"><SubscribeControl artist={artist} /></AsRole>)
 
     expect(await screen.findByRole('button', { name: /Abonniert/ })).toBeDefined()
     expect(screen.getByRole('button', { name: /Jetzt prüfen/ })).toBeDefined()
@@ -165,7 +166,7 @@ describe('SubscribeControl', () => {
         body: { data: { ...storedSubscription, syncing: true } },
       }),
     })
-    render(<SubscribeControl artist={artist} />)
+    render(<AsRole role="admin"><SubscribeControl artist={artist} /></AsRole>)
 
     fireEvent.click(await screen.findByRole('button', { name: /Jetzt prüfen/ }))
 
@@ -185,7 +186,7 @@ describe('SubscribeControl', () => {
         body: { data: { ...storedSubscription, auto_download: true } },
       }),
     })
-    render(<SubscribeControl artist={artist} />)
+    render(<AsRole role="admin"><SubscribeControl artist={artist} /></AsRole>)
 
     const toggle = await screen.findByRole('checkbox', { name: 'Neue Tracks automatisch herunterladen' })
     expect(toggle.getAttribute('aria-checked')).toBe('false')
@@ -207,7 +208,7 @@ describe('SubscribeControl', () => {
     // Appearances are a server-wide setting; the rare per-artist exception
     // lives in the subscription dialog, not on every artist page.
     stubFetch(alreadySubscribed)
-    render(<SubscribeControl artist={artist} />)
+    render(<AsRole role="admin"><SubscribeControl artist={artist} /></AsRole>)
 
     await screen.findByRole('checkbox', { name: 'Neue Tracks automatisch herunterladen' })
     expect(screen.queryByText(/Beteiligungen/)).toBeNull()
@@ -220,7 +221,7 @@ describe('SubscribeControl', () => {
         body: { data: { ...storedSubscription, enabled: false } },
       }),
     })
-    render(<SubscribeControl artist={artist} />)
+    render(<AsRole role="admin"><SubscribeControl artist={artist} /></AsRole>)
 
     fireEvent.click(await screen.findByRole('button', { name: /Abonniert/ }))
 
@@ -247,7 +248,7 @@ describe('SubscribeControl', () => {
         },
       }),
     })
-    render(<SubscribeControl artist={artist} />)
+    render(<AsRole role="admin"><SubscribeControl artist={artist} /></AsRole>)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Abonnieren' }))
 
@@ -263,9 +264,34 @@ describe('SubscribeControl', () => {
         body: { error: { code: 'INTERNAL_ERROR', message: 'Datenbankfehler.' } },
       }),
     })
-    render(<SubscribeControl artist={artist} />)
+    render(<AsRole role="admin"><SubscribeControl artist={artist} /></AsRole>)
 
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('Datenbankfehler.')
+  })
+
+  it('shows a user that the artist is watched, without the controls', async () => {
+    stubFetch({
+      'GET /api/v1/subscriptions': () => ({
+        body: { data: [storedSubscription], meta: { count: 1 } },
+      }),
+    })
+    render(<AsRole role="user"><SubscribeControl artist={artist} /></AsRole>)
+
+    expect(await screen.findByText('Abonniert')).toBeDefined()
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+
+  it('shows a user nothing for an artist that is not watched', async () => {
+    stubFetch({
+      'GET /api/v1/subscriptions': () => ({ body: { data: [], meta: { count: 0 } } }),
+    })
+    const { container } = render(
+      <AsRole role="user"><SubscribeControl artist={artist} /></AsRole>,
+    )
+
+    await waitFor(() => expect(container.textContent).toBe(''))
+    expect(screen.queryByRole('button', { name: 'Abonnieren' })).toBeNull()
   })
 })

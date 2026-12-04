@@ -7,9 +7,11 @@ import {
   RefreshCwIcon,
 } from 'lucide-react'
 
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useAuth } from '@/hooks/useAuth'
 import { useJobEvents } from '@/hooks/useJobs'
 import { errorMessage, isAbortError } from '@/lib/api/client'
 import {
@@ -38,8 +40,12 @@ type Phase = 'loading' | 'ready' | 'busy'
  *
  * The artist is watched on the provider it was found on. Nothing here converts
  * an artist onto a different provider.
+ *
+ * Only administrators change subscriptions; the server refuses everyone else.
+ * A user sees whether the artist is watched, without the controls.
  */
 function SubscribeControl({ artist, className }: SubscribeControlProps) {
+  const { isAdmin } = useAuth()
   const [subscription, setSubscription] = useState<Subscription | null>(null)
   const [phase, setPhase] = useState<Phase>('loading')
   const [error, setError] = useState<string | null>(null)
@@ -119,6 +125,20 @@ function SubscribeControl({ artist, className }: SubscribeControlProps) {
 
   if (phase === 'loading') {
     return <Skeleton className={cn('h-10 w-40 rounded-xl', className)} />
+  }
+
+  if (!isAdmin) {
+    if (!subscription) return null
+    return (
+      <Badge
+        variant={subscription.enabled ? 'default' : 'neutral'}
+        className={className}
+        title="Abonnements verwaltet ein Administrator."
+      >
+        <BellRingIcon aria-hidden />
+        {subscription.enabled ? 'Abonniert' : 'Abo pausiert'}
+      </Badge>
+    )
   }
 
   const busy = phase === 'busy'

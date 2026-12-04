@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 import { Subscriptions } from './Subscriptions'
+import { AsRole } from '@/test/auth'
 import type { Subscription } from '@/types/api'
 
 function subscription(overrides: Partial<Subscription> = {}): Subscription {
@@ -92,7 +93,7 @@ describe('Subscriptions page', () => {
   it('announces the loading state', () => {
     globalThis.fetch = (() => new Promise(() => {})) as unknown as typeof fetch
 
-    render(<Subscriptions />)
+    render(<AsRole role="admin"><Subscriptions /></AsRole>)
 
     const region = screen.getByRole('status')
     expect(region.getAttribute('aria-busy')).toBe('true')
@@ -115,7 +116,7 @@ describe('Subscriptions page', () => {
       ]),
     )
 
-    render(<Subscriptions />)
+    render(<AsRole role="admin"><Subscriptions /></AsRole>)
 
     expect(await screen.findByText('Daft Punk')).toBeDefined()
     expect(screen.getByText('Kevin MacLeod')).toBeDefined()
@@ -130,7 +131,7 @@ describe('Subscriptions page', () => {
   it('points at Discover when nothing is watched yet', async () => {
     stubFetch(listing([]))
 
-    render(<Subscriptions />)
+    render(<AsRole role="admin"><Subscriptions /></AsRole>)
 
     expect(await screen.findByText('Noch keine Abonnements')).toBeDefined()
     expect(screen.getByRole('link', { name: 'Künstler entdecken' })).toBeDefined()
@@ -144,7 +145,7 @@ describe('Subscriptions page', () => {
       }),
     })
 
-    render(<Subscriptions />)
+    render(<AsRole role="admin"><Subscriptions /></AsRole>)
 
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('Unerwarteter Fehler')
@@ -160,7 +161,7 @@ describe('Subscriptions page', () => {
       }),
     })
 
-    render(<Subscriptions />)
+    render(<AsRole role="admin"><Subscriptions /></AsRole>)
     fireEvent.click(await screen.findByRole('button', { name: /Jetzt prüfen/ }))
 
     await waitFor(() => {
@@ -179,7 +180,7 @@ describe('Subscriptions page', () => {
       }),
     })
 
-    render(<Subscriptions />)
+    render(<AsRole role="admin"><Subscriptions /></AsRole>)
     fireEvent.click(await screen.findByRole('checkbox'))
 
     await waitFor(() => {
@@ -197,7 +198,7 @@ describe('Subscriptions page', () => {
       ]),
     )
 
-    render(<Subscriptions />)
+    render(<AsRole role="admin"><Subscriptions /></AsRole>)
     fireEvent.click(
       await screen.findByRole('button', { name: 'Filter und Priorität für Daft Punk' }),
     )
@@ -220,7 +221,7 @@ describe('Subscriptions page', () => {
   it('treats a subscription from an older backend as following the setting', async () => {
     stubFetch(listing([subscription()]))
 
-    render(<Subscriptions />)
+    render(<AsRole role="admin"><Subscriptions /></AsRole>)
     await screen.findByText('Daft Punk')
     expect(screen.queryByText(/nur eigene Releases/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Filter und Priorität für Daft Punk' }))
@@ -246,7 +247,7 @@ describe('Subscriptions page', () => {
       ]),
     )
 
-    render(<Subscriptions />)
+    render(<AsRole role="admin"><Subscriptions /></AsRole>)
 
     expect((await screen.findAllByText('Standard, nur eigene Releases')).length).toBe(1)
     expect(screen.getByText('Kevin MacLeod')).toBeDefined()
@@ -260,7 +261,7 @@ describe('Subscriptions page', () => {
       'GET /api/v1/settings': () => ({ body: { data: { subscription_include_appearances: true } } }),
     })
 
-    render(<Subscriptions />)
+    render(<AsRole role="admin"><Subscriptions /></AsRole>)
     fireEvent.click(
       await screen.findByRole('button', { name: 'Filter und Priorität für Daft Punk' }),
     )
@@ -286,7 +287,7 @@ describe('Subscriptions page', () => {
         }),
       })
 
-      render(<Subscriptions />)
+      render(<AsRole role="admin"><Subscriptions /></AsRole>)
       fireEvent.click(
         await screen.findByRole('button', { name: 'Filter und Priorität für Daft Punk' }),
       )
@@ -320,7 +321,7 @@ describe('Subscriptions page', () => {
       }),
     })
 
-    render(<Subscriptions />)
+    render(<AsRole role="admin"><Subscriptions /></AsRole>)
     fireEvent.click(
       await screen.findByRole('button', { name: 'Filter und Priorität für Daft Punk' }),
     )
@@ -349,7 +350,7 @@ describe('Subscriptions page', () => {
       },
     })
 
-    render(<Subscriptions />)
+    render(<AsRole role="admin"><Subscriptions /></AsRole>)
     fireEvent.click(await screen.findByRole('button', { name: 'Pausieren' }))
 
     await waitFor(() => {
@@ -376,7 +377,7 @@ describe('Subscriptions page', () => {
       },
     })
 
-    render(<Subscriptions />)
+    render(<AsRole role="admin"><Subscriptions /></AsRole>)
 
     // The first click only arms the confirmation; nothing is sent yet.
     fireEvent.click(
@@ -413,7 +414,7 @@ describe('Subscriptions page', () => {
       }),
     })
 
-    render(<Subscriptions />)
+    render(<AsRole role="admin"><Subscriptions /></AsRole>)
     fireEvent.click(await screen.findByRole('button', { name: /Jetzt prüfen/ }))
 
     const alert = await screen.findByRole('alert')
@@ -432,7 +433,7 @@ describe('Subscriptions page', () => {
       ]),
     )
 
-    render(<Subscriptions />)
+    render(<AsRole role="admin"><Subscriptions /></AsRole>)
 
     expect(await screen.findByText('Deezer hat nicht geantwortet.')).toBeDefined()
     expect(screen.getByText('Fehlgeschlagen')).toBeDefined()
@@ -443,7 +444,7 @@ describe('Subscriptions header', () => {
   it('uses the German plural of "Künstler", which is "Künstler"', async () => {
     stubFetch(listing([subscription(), subscription({ id: 'sub-2' })]))
 
-    render(<Subscriptions />)
+    render(<AsRole role="admin"><Subscriptions /></AsRole>)
 
     expect(
       await screen.findByText('2 Künstler werden auf neue Veröffentlichungen geprüft.'),
@@ -453,7 +454,7 @@ describe('Subscriptions header', () => {
   it('uses the singular verb for a single subscription', async () => {
     stubFetch(listing([subscription()]))
 
-    render(<Subscriptions />)
+    render(<AsRole role="admin"><Subscriptions /></AsRole>)
 
     expect(
       await screen.findByText('1 Künstler wird auf neue Veröffentlichungen geprüft.'),
@@ -495,7 +496,7 @@ describe('sync completion', () => {
       }),
     })
 
-    render(<Subscriptions />)
+    render(<AsRole role="admin"><Subscriptions /></AsRole>)
     expect(await screen.findByText('Wird geprüft')).toBeDefined()
 
     dispatch?.('subscription.sync.completed', {
@@ -526,7 +527,7 @@ describe('Subscriptions page filters and labels', () => {
   it('explains an empty filter result and resets the filters', async () => {
     stubFetch(listing([subscription()]))
 
-    render(<Subscriptions />)
+    render(<AsRole role="admin"><Subscriptions /></AsRole>)
     fireEvent.change(await screen.findByLabelText('Künstler suchen'), {
       target: { value: 'zzz' },
     })
@@ -541,7 +542,7 @@ describe('Subscriptions page filters and labels', () => {
   it('labels the filter controls, the search reset and the row controls', async () => {
     stubFetch(listing([subscription()]))
 
-    render(<Subscriptions />)
+    render(<AsRole role="admin"><Subscriptions /></AsRole>)
     const search = (await screen.findByLabelText('Künstler suchen')) as HTMLInputElement
 
     for (const name of [
@@ -564,7 +565,7 @@ describe('Subscriptions page filters and labels', () => {
   it('reports the selection state of the row and the select-all control', async () => {
     stubFetch(listing([subscription()]))
 
-    render(<Subscriptions />)
+    render(<AsRole role="admin"><Subscriptions /></AsRole>)
     const row = await screen.findByRole('button', { name: 'Daft Punk auswählen' })
     const all = screen.getByRole('button', { name: 'Alle auswählen' })
     expect(row.getAttribute('aria-pressed')).toBe('false')
@@ -579,10 +580,42 @@ describe('Subscriptions page filters and labels', () => {
   it('gives the table a caption and column headers', async () => {
     stubFetch(listing([subscription()]))
 
-    render(<Subscriptions />)
+    render(<AsRole role="admin"><Subscriptions /></AsRole>)
     await screen.findByText('Daft Punk')
 
     expect(screen.getByRole('table', { name: 'Abonnierte Künstler' })).toBeDefined()
     expect(screen.getAllByRole('columnheader').length).toBe(9)
+  })
+
+  it('gives a user the list to read, without changing anything', async () => {
+    stubFetch(listing([subscription({ auto_download: true })]))
+
+    render(<AsRole role="user"><Subscriptions /></AsRole>)
+
+    expect(await screen.findByText('Daft Punk')).toBeDefined()
+    expect(screen.getByText(/Abonnements verwaltet ein Administrator/)).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Exportieren' })).toBeDefined()
+    for (const name of [
+      'Importieren',
+      'Alle auswählen',
+      'Jetzt prüfen',
+      'Filter und Priorität für Daft Punk',
+      'Pausieren',
+      'Daft Punk entfernen',
+    ]) {
+      expect(screen.queryByRole('button', { name })).toBeNull()
+    }
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.queryByRole('columnheader', { name: 'Aktionen' })).toBeNull()
+    expect(screen.getByText('Automatisch')).toBeDefined()
+  })
+
+  it('tells a user without subscriptions who creates them', async () => {
+    stubFetch(listing([]))
+
+    render(<AsRole role="user"><Subscriptions /></AsRole>)
+
+    expect(await screen.findByText(/Abonnements legt ein Administrator an/)).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'Importieren' })).toBeNull()
   })
 })
