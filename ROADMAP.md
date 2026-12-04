@@ -4,11 +4,18 @@ What is planned for YTMDL, in the order it is meant to happen. This is a stateme
 of intent, not a promise: items move when something more urgent turns up, and
 nothing here has a date. Shipped work is in the [changelog](CHANGELOG.md).
 
-Last updated: 2026-11-17.
+Last updated: 2026-12-04 (v1.12.1).
 
 ## Now
 
 Work that is in progress or blocks a release.
+
+- **What the User role may change.** A security review in December 2026 found
+  that plain users can create, change and delete subscriptions and change the
+  shared download queue, and that nothing limits how much one user enqueues.
+  To decide which of these stay open to every user, which need the
+  Administrator role, and whether enqueueing gets a per-user limit. The other
+  findings of that review with a high priority shipped in 1.12.1.
 
 - **Check the new theme with real content.** The dashboard, the library, the
   release view and the player page were checked with a filled library at desktop
@@ -40,6 +47,20 @@ Agreed work that starts when the items above are done.
   - The pool of pending device sign-ins can be filled from outside.
   - `ytmdlctl recover restore` cannot be reached after a successful update.
   - Database errors are not mapped to specific API errors everywhere.
+- **Security hardening from the December 2026 review.**
+  - Until the first administrator exists, whoever reaches the instance first
+    can create that account. A setup token printed to the server log would
+    close the window.
+  - The pool of pending device sign-ins can be filled from outside (see
+    above), and a link can open the device confirmation with a code already
+    filled in, which helps a phishing attempt.
+  - `main` and the release tags have no protection, releases are not signed,
+    and installations that follow `latest` take whatever is published.
+  - Smaller items: the permissions of the CI token, Dependabot and
+    `govulncheck`, container hardening (read-only root file system, dropped
+    capabilities), allow-lists for ffmpeg protocols, symlinks in the library,
+    limits on Genius lyrics requests, a Content Security Policy and HSTS, and
+    the web app's offline page.
 
 ## Later
 
@@ -47,12 +68,13 @@ Directions that are wanted but not yet planned in detail.
 
 - **Remove the older identity key forms.** Since 1.6.0 stored keys are carried
   over to the current scheme in the background. The code that still reads the
-  older remix-title form can go once a release requires a finished migration;
-  the earliest is the release after next. Tracks held back because their stored
+  older remix-title form can go once a release requires a finished migration,
+  which is possible since 1.7.0. Tracks held back because their stored
   key no longer follows from their title have no way to be accepted yet.
 - **Branch model.** Changes have gone to `main` directly, with `dev` moved up
   afterwards, although the contribution guide names `dev` as the target. Either
-  the guide or the practice should change, and `main` should get required checks.
+  the guide or the practice should change, and `main` should get required checks
+  (this also lets GitHub merge a pull request once its checks pass).
 
 ## How this list is maintained
 
