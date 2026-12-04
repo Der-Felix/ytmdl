@@ -51,6 +51,7 @@ func TestSubscriptionChangesNeedTheAdministratorRole(t *testing.T) {
 		{http.MethodPost, "/api/v1/subscriptions/sub-1/sync", nil},
 		{http.MethodPost, "/api/v1/subscriptions/import/preview", []byte(`{}`)},
 		{http.MethodPost, "/api/v1/subscriptions/import/apply", []byte(`{}`)},
+		{http.MethodPost, "/api/v1/subscriptions/match", []byte(`{"names":["Daft Punk"]}`)},
 	}
 	for _, c := range changes {
 		t.Run(c.method+" "+c.path, func(t *testing.T) {

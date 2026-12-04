@@ -11,6 +11,7 @@ Artist subscriptions automate library growth by periodically polling metadata pr
 3. **Release Detection:** New release IDs are compared against existing library albums and pending download jobs.
 4. **Automatic Queueing:** If `auto_download` is enabled, missing releases are queued automatically with low-priority background scheduling.
 5. **Import & Export:** Subscriptions can be imported or exported in bulk via standard JSON payload structures.
+6. **Filling with an AI assistant:** Administrators can hand the subscribed artists to ChatGPT, Claude or another assistant and subscribe the artists it suggests; see [Filling Subscriptions with an AI Assistant](#filling-subscriptions-with-an-ai-assistant).
 
 ## Release Filter
 
@@ -96,3 +97,43 @@ The export writes `include_appearances` only for a subscription with its own
 choice. On import, a missing field or `null` means "follow the setting" of the
 importing server; this is also how a file written by an earlier version reads.
 The server-wide setting itself is not part of the export.
+
+## Filling Subscriptions with an AI Assistant
+
+*Abonnements* → **Mit KI ergänzen** (administrators only) works in two steps.
+YTMDL itself does not contact any AI service: you copy the text into the
+assistant of your choice and paste its answer back.
+
+1. **Für KI kopieren** copies a prompt with every subscribed artist. It asks
+   for 30 more artists in the same style, one name per line, without the ones
+   already in the list. An optional wish narrows it down, for example "mehr
+   Deutschrap aus den 2000ern". When the browser does not allow copying, the
+   text is shown selected for a manual copy.
+2. Paste the assistant's answer under **Antwort der KI einfügen**. Numbering,
+   bullets, bold text, headings, a short reason after a name ("Name – …",
+   "Name: …", "Name (Genre)") and an opening or closing sentence set apart by a
+   blank line are removed; repeated names count once. At most 200 names are
+   checked per paste.
+
+**Namen prüfen** looks up every name on Deezer and shows the result before
+anything is subscribed:
+
+| Status | Meaning | Preselected |
+| :--- | :--- | :--- |
+| *Gefunden* | An artist carries exactly this name (case, accents, punctuation, a leading article and "&"/"and" do not count). When several do, the one with at least five times as many fans as the next is taken. | Yes |
+| *Auswahl* | No artist carries exactly this name, or several do with a similar number of fans. The candidates are offered for a choice. | No |
+| *Schon abonniert* | The artist is already subscribed. | Not selectable |
+| *Nicht gefunden* | The search found nothing. | — |
+| *Fehlgeschlagen* | Deezer could not be asked; check the names again later. | — |
+
+Every match can be changed with **Anderen wählen**. **Künstler abonnieren**
+subscribes the selected artists one by one with the defaults for new
+subscriptions (*Einstellungen → Abonnements*), so with automatic downloads on
+their missing releases are queued after the first check.
+
+The lookup is `POST /api/v1/subscriptions/match` (administrators only). It
+takes `{"provider": "deezer", "names": [...]}` with up to 50 names, subscribes
+nothing and answers for each name with its `status`, the `candidates` (best
+first, with `fans`, `exact` and, when subscribed, `subscription_id`) and the
+index of the `selected` candidate (`-1` when there is none). Names that
+normalise to the same key are counted in `duplicates` and left out.

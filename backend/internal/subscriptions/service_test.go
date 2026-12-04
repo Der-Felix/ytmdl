@@ -40,6 +40,10 @@ type fakeProvider struct {
 
 	onGetReleaseTracks func(ctx context.Context, id string)
 
+	// search answers SearchArtists by query; searchErr fails it.
+	search    map[string][]music.Artist
+	searchErr error
+
 	mu         sync.Mutex
 	trackCalls int
 }
@@ -51,8 +55,11 @@ func (f *fakeProvider) Name() string {
 	return "fake"
 }
 
-func (f *fakeProvider) SearchArtists(context.Context, string) ([]music.Artist, error) {
-	return nil, nil
+func (f *fakeProvider) SearchArtists(_ context.Context, query string) ([]music.Artist, error) {
+	if f.searchErr != nil {
+		return nil, f.searchErr
+	}
+	return f.search[query], nil
 }
 
 func (f *fakeProvider) GetArtist(_ context.Context, id string) (*music.Artist, error) {
