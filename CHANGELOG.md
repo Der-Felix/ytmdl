@@ -1,10 +1,31 @@
 # Changelog
 
-## Unreleased
+## 1.12.2 — 2026-12-04
+
+Only administrators change subscriptions.
 
 ### Security
 
 - **Only administrators change subscriptions:** subscriptions are shared by every account and decide what the server downloads, but any signed-in user could subscribe, change, pause, remove, check and import them. Creating, changing, removing, checking and importing subscriptions now needs the Administrator role (`POST /subscriptions`, `PATCH` and `DELETE /subscriptions/{id}`, `POST /subscriptions/{id}/sync`, `POST /subscriptions/import/preview` and `/import/apply`); a user gets `403 FORBIDDEN`. Reading and exporting the list stays open to every account. In the web app a user sees *Abonnements* without the selection, the actions and *Importieren*, and on an artist page only whether the artist is watched. Existing subscriptions are unchanged.
+
+### Changes
+
+- The backend and single images are built on the current `alpine:3.24` and `golang:1.26-alpine` digests.
+
+### Upgrade from v1.12.1
+
+Use the checksum-verified v1.12.2 CLI and Compose files from this release. Preserve
+private configuration, proxy settings, mounts, cookies and the database volume.
+Run `ytmdlctl update --channel stable --target 1.12.2 --dry-run` before
+`ytmdlctl update --channel stable --target 1.12.2`. The database stays at schema 25;
+there is no migration. Keep a verified backup. Protect the media separately; the
+database dump does not contain music files.
+With the single image, pull the image and recreate the stack instead.
+
+After the update, accounts with the User role can no longer subscribe, change,
+remove, check or import subscriptions; give an account the Administrator role
+if it needs to. Clients that change subscriptions with a user's session get
+`403 FORBIDDEN`.
 
 ## 1.12.1 — 2026-12-01
 

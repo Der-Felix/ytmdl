@@ -4,7 +4,7 @@ What is planned for YTMDL, in the order it is meant to happen. This is a stateme
 of intent, not a promise: items move when something more urgent turns up, and
 nothing here has a date. Shipped work is in the [changelog](CHANGELOG.md).
 
-Last updated: 2026-12-04 (v1.12.1).
+Last updated: 2026-12-04 (v1.12.2).
 
 ## Now
 
@@ -15,8 +15,8 @@ Work that is in progress or blocks a release.
   (priority, pause, resume, retry, cancel of any job) and that nothing limits
   how much one user enqueues. To decide which of these need the Administrator
   role and whether enqueueing gets a per-user limit. Subscriptions can only be
-  changed by administrators since the next release; the other findings of that
-  review with a high priority shipped in 1.12.1.
+  changed by administrators since 1.12.2; the other findings of that review
+  with a high priority shipped in 1.12.1.
 
 - **Check the new theme with real content.** The dashboard, the library, the
   release view and the player page were checked with a filled library at desktop
