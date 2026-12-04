@@ -11,8 +11,8 @@ YTMDL is designed for multi-user self-hosting environments with strict authentic
 
 ## Role-Based Access Control (RBAC)
 
-- **Administrator:** Full management access, including user creation, global settings, storage mount controls, audit repairs, and update checks.
-- **User:** Personal library browsing, search, track streaming, and individual download requests.
+- **Administrator:** Full management access, including user creation, global settings, storage mount controls, audit repairs, update checks, and artist subscriptions (subscribe, change, remove, check now, import).
+- **User:** Personal library browsing, search, track streaming, and individual download requests. A user can read and export the subscription list but not change it; the server answers such a request with `403 FORBIDDEN`.
 
 ## Security Vulnerability Reporting
 

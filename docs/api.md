@@ -77,14 +77,14 @@ for the one-time exchange, limits and account permissions.
 | Method | Endpoint | Access | Purpose |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/subscriptions` | User | List all artist subscriptions and latest sync status. |
-| `POST` | `/api/v1/subscriptions` | User | Subscribe to an artist. |
+| `POST` | `/api/v1/subscriptions` | Admin | Subscribe to an artist. |
 | `GET` | `/api/v1/subscriptions/{id}` | User | Get subscription details and sync report. |
-| `PATCH` | `/api/v1/subscriptions/{id}` | User | Update subscription filters, auto-download, priority, or `include_appearances` (`true`/`false`, or `null` to follow the server-wide setting). |
-| `DELETE` | `/api/v1/subscriptions/{id}` | User | Remove artist subscription. |
-| `POST` | `/api/v1/subscriptions/{id}/sync` | User | Trigger immediate discography check (returns `202 Accepted`). |
+| `PATCH` | `/api/v1/subscriptions/{id}` | Admin | Update subscription filters, auto-download, priority, or `include_appearances` (`true`/`false`, or `null` to follow the server-wide setting). |
+| `DELETE` | `/api/v1/subscriptions/{id}` | Admin | Remove artist subscription. |
+| `POST` | `/api/v1/subscriptions/{id}/sync` | Admin | Trigger immediate discography check (returns `202 Accepted`). |
 | `GET` | `/api/v1/subscriptions/export` | User | Export subscriptions as JSON. |
-| `POST` | `/api/v1/subscriptions/import/preview` | User | Preview subscription import file. |
-| `POST` | `/api/v1/subscriptions/import/apply` | User | Apply subscription import. |
+| `POST` | `/api/v1/subscriptions/import/preview` | Admin | Preview subscription import file. |
+| `POST` | `/api/v1/subscriptions/import/apply` | Admin | Apply subscription import. |
 
 ---
 

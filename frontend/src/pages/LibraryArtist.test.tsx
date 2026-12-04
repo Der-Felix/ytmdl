@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'bun:test'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { LibraryArtist } from './LibraryArtist'
 import { PlayerProvider } from '@/contexts/PlayerContext'
+import { AsRole } from '@/test/auth'
 
 const originalFetch = globalThis.fetch
 afterEach(() => { globalThis.fetch = originalFetch })
@@ -20,7 +21,7 @@ describe('artist genres editor', () => {
       const data = url.includes('/top-tracks') ? [] : url.includes('/library/artists/') ? { artist: { id: 'art-genre', name: 'Genre Artist', provider: 'ytmusic', source_id: 'fixture', source_url: '', genres: ['Pop'] }, releases: [], tracks: [], release_count: 0, track_count: 0, total_size_bytes: 0 } : []
       return new Response(JSON.stringify({ data }))
     }) as typeof fetch
-    render(<PlayerProvider><LibraryArtist id="art-genre" /></PlayerProvider>)
+    render(<AsRole role="admin"><PlayerProvider><LibraryArtist id="art-genre" /></PlayerProvider></AsRole>)
     fireEvent.click(await screen.findByRole('button', { name: 'Genres bearbeiten' }))
     const input = screen.getByRole('textbox', { name: 'Genres, durch Kommas getrennt' })
     fireEvent.change(input, { target: { value: 'Hip-Hop' } })

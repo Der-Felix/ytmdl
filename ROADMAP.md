@@ -10,12 +10,13 @@ Last updated: 2026-12-04 (v1.12.1).
 
 Work that is in progress or blocks a release.
 
-- **What the User role may change.** A security review in December 2026 found
-  that plain users can create, change and delete subscriptions and change the
-  shared download queue, and that nothing limits how much one user enqueues.
-  To decide which of these stay open to every user, which need the
-  Administrator role, and whether enqueueing gets a per-user limit. The other
-  findings of that review with a high priority shipped in 1.12.1.
+- **What the User role may do with the download queue.** A security review in
+  December 2026 found that plain users can change the shared download queue
+  (priority, pause, resume, retry, cancel of any job) and that nothing limits
+  how much one user enqueues. To decide which of these need the Administrator
+  role and whether enqueueing gets a per-user limit. Subscriptions can only be
+  changed by administrators since the next release; the other findings of that
+  review with a high priority shipped in 1.12.1.
 
 - **Check the new theme with real content.** The dashboard, the library, the
   release view and the player page were checked with a filled library at desktop

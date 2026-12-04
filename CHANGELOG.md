@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- **Only administrators change subscriptions:** subscriptions are shared by every account and decide what the server downloads, but any signed-in user could subscribe, change, pause, remove, check and import them. Creating, changing, removing, checking and importing subscriptions now needs the Administrator role (`POST /subscriptions`, `PATCH` and `DELETE /subscriptions/{id}`, `POST /subscriptions/{id}/sync`, `POST /subscriptions/import/preview` and `/import/apply`); a user gets `403 FORBIDDEN`. Reading and exporting the list stays open to every account. In the web app a user sees *Abonnements* without the selection, the actions and *Importieren*, and on an artist page only whether the artist is watched. Existing subscriptions are unchanged.
+
 ## 1.12.1 — 2026-12-01
 
 Three security fixes from a code review, and a session list that shows a session's real last success.
