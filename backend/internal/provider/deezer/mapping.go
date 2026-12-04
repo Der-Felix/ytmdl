@@ -111,6 +111,7 @@ func toArtist(a *apiArtist) music.Artist {
 		SourceID:  idStr,
 		SourceURL: link,
 		ImageURL:  bestImage(a.PictureXL, a.PictureBig, a.PictureMedium, a.PictureSmall),
+		Fans:      a.NbFan,
 	}
 }
 

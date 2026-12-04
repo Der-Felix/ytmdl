@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- **Fill the subscriptions with an AI assistant:** *Abonnements* → *Mit KI ergänzen* (administrators only) copies a prompt with every subscribed artist for ChatGPT, Claude or another assistant and takes its answer back. Each suggested name is looked up on Deezer and shown before anything is subscribed: found, to choose from, already subscribed or not found. The selected artists are subscribed with the defaults for new subscriptions. YTMDL does not contact an AI service itself. The lookup is the new endpoint `POST /api/v1/subscriptions/match`.
+- Deezer artists in search results carry their fan count (`fans`).
+
+### Fixes
+
+- *Abonnements* showed at most 500 subscriptions; it now reads every page.
+
 ## 1.12.2 — 2026-12-04
 
 Only administrators change subscriptions.

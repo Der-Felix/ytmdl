@@ -4,6 +4,7 @@ import { request, requestList, requestVoid } from '@/lib/api/client'
 import type {
   ImportPreview,
   ImportResult,
+  NameMatchResult,
   SubscribeRequest,
   Subscription,
   SubscriptionDetail,
@@ -18,6 +19,7 @@ export async function listSubscriptions(
     provider?: string
     artistSourceId?: string
     limit?: number
+    offset?: number
     signal?: AbortSignal
   } = {},
 ): Promise<Subscription[]> {
@@ -26,10 +28,31 @@ export async function listSubscriptions(
       provider: options.provider,
       artist_source_id: options.artistSourceId,
       limit: options.limit,
+      offset: options.offset,
     },
     signal: options.signal,
   })
   return result.items
+}
+
+/** The largest page GET /subscriptions hands out. */
+const SUBSCRIPTION_PAGE_SIZE = 500
+
+/**
+ * Every subscription, read page by page. The server hands out at most 500 per
+ * request, and an instance can watch more artists than that.
+ */
+export async function listAllSubscriptions(signal?: AbortSignal): Promise<Subscription[]> {
+  const all: Subscription[] = []
+  for (;;) {
+    const page = await listSubscriptions({
+      limit: SUBSCRIPTION_PAGE_SIZE,
+      offset: all.length,
+      signal,
+    })
+    all.push(...page)
+    if (page.length < SUBSCRIPTION_PAGE_SIZE) return all
+  }
 }
 
 /**
@@ -184,6 +207,24 @@ export function applyImportSubscriptions(
   signal?: AbortSignal,
 ): Promise<ImportResult> {
   return request<ImportResult>('/subscriptions/import/apply', {
+    method: 'POST',
+    body,
+    signal,
+  })
+}
+
+/** The most names one POST /subscriptions/match accepts. */
+export const MAX_MATCH_NAMES = 50
+
+/**
+ * POST /subscriptions/match — which provider artist each name most likely
+ * means, and whether it is already subscribed. Subscribes nothing.
+ */
+export function matchSubscriptionNames(
+  body: { provider?: string; names: string[] },
+  signal?: AbortSignal,
+): Promise<NameMatchResult> {
+  return request<NameMatchResult>('/subscriptions/match', {
     method: 'POST',
     body,
     signal,

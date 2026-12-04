@@ -10,6 +10,7 @@ import {
   RefreshCwIcon,
   SearchIcon,
   Settings2Icon,
+  SparklesIcon,
   Trash2Icon,
   UploadIcon,
   XIcon,
@@ -35,6 +36,7 @@ import {
   ListSkeleton,
   LoadingRegion,
 } from '@/components/ui/state-view'
+import { SubscriptionAiDialog } from '@/components/subscriptions/SubscriptionAiDialog'
 import { SubscriptionImportDialog } from '@/components/subscriptions/SubscriptionImportDialog'
 import { useAsync } from '@/hooks/useAsync'
 import { useAuth } from '@/hooks/useAuth'
@@ -45,7 +47,7 @@ import {
   SYNC_STATUS_LABELS,
   exportSubscriptionsToFile,
   getSubscription,
-  listSubscriptions,
+  listAllSubscriptions,
   syncSubscription,
   syncStatusTone,
   unsubscribe,
@@ -76,12 +78,13 @@ export function Subscriptions() {
   // else. A user gets the list to read, search and export.
   const { isAdmin } = useAuth()
   const { state, reload, setData } = useAsync(
-    (signal) => listSubscriptions({ limit: 500, signal }),
+    (signal) => listAllSubscriptions(signal),
     [],
   )
   const [failures, setFailures] = useState<Record<string, string>>({})
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [importDialogOpen, setImportDialogOpen] = useState(false)
+  const [aiDialogOpen, setAiDialogOpen] = useState(false)
   const [bulkDeleting, setBulkDeleting] = useState(false)
   const [bulkActionLoading, setBulkActionLoading] = useState(false)
 
@@ -167,7 +170,8 @@ export function Subscriptions() {
     [patch, reload],
   )
 
-  const rawList = state.status === 'success' ? state.data : []
+  const rawList = useMemo(() => (state.status === 'success' ? state.data : []), [state])
+  const artistNames = useMemo(() => rawList.map((sub) => sub.artist_name), [rawList])
 
   // Extract distinct providers for filter
   const distinctProviders = useMemo(() => {
@@ -352,6 +356,18 @@ export function Subscriptions() {
 
         {rawList.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
+            {isAdmin && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setAiDialogOpen(true)}
+                className="gap-1.5"
+              >
+                <SparklesIcon className="size-4" />
+                Mit KI ergänzen
+              </Button>
+            )}
+
             {isAdmin && (
               <Button
                 variant="outline"
@@ -704,6 +720,15 @@ export function Subscriptions() {
             </div>
           )}
         </div>
+      )}
+
+      {isAdmin && (
+        <SubscriptionAiDialog
+          open={aiDialogOpen}
+          onOpenChange={setAiDialogOpen}
+          artistNames={artistNames}
+          onSubscribed={reload}
+        />
       )}
 
       {/* Import Modal */}

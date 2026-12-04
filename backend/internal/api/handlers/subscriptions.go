@@ -270,3 +270,32 @@ func (h *Handlers) ApplyImportSubscriptions(w http.ResponseWriter, r *http.Reque
 	}
 	response.Data(w, http.StatusOK, result)
 }
+
+// matchSubscriptionNamesRequest is the body of POST /subscriptions/match.
+type matchSubscriptionNamesRequest struct {
+	Provider string   `json:"provider"`
+	Names    []string `json:"names"`
+}
+
+// MatchSubscriptionNames answers POST /subscriptions/match: it looks up a list
+// of artist names, for example one an AI assistant suggested, and says which
+// artist each most likely means. It subscribes nothing.
+func (h *Handlers) MatchSubscriptionNames(w http.ResponseWriter, r *http.Request) {
+	if h.deps.Subscriptions == nil {
+		response.Fail(w, r, apperr.CodeInternal, "Subscriptions are not available.")
+		return
+	}
+
+	var body matchSubscriptionNamesRequest
+	if err := decodeJSON(r, &body); err != nil {
+		response.Error(w, r, err)
+		return
+	}
+
+	result, err := h.deps.Subscriptions.MatchNames(r.Context(), body.Provider, body.Names)
+	if err != nil {
+		response.Error(w, r, err)
+		return
+	}
+	response.Data(w, http.StatusOK, result)
+}

@@ -155,6 +155,7 @@ func NewRouter(opts RouterOptions) (http.Handler, error) {
 					mutating.Post("/", h.Subscribe)
 					mutating.Post("/import/preview", h.PreviewImportSubscriptions)
 					mutating.Post("/import/apply", h.ApplyImportSubscriptions)
+					mutating.Post("/match", h.MatchSubscriptionNames)
 					mutating.Patch("/{id}", h.UpdateSubscription)
 					mutating.Delete("/{id}", h.DeleteSubscription)
 					mutating.Post("/{id}/sync", h.SyncSubscription)

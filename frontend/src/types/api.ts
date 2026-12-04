@@ -703,6 +703,38 @@ export interface ImportResult {
   errors?: ImportError[]
 }
 
+/* ----------------------------------------------------------- name matching */
+
+/** How POST /subscriptions/match matched one name. */
+export type NameMatchStatus = 'matched' | 'subscribed' | 'ambiguous' | 'not_found' | 'failed'
+
+export interface NameMatchCandidate {
+  source_id: string
+  name: string
+  image_url?: string
+  source_url?: string
+  fans?: number
+  /** The artist's name is the searched name, ignoring case and accents. */
+  exact: boolean
+  /** Set when the artist is already subscribed. */
+  subscription_id?: string
+}
+
+export interface NameMatch {
+  name: string
+  status: NameMatchStatus
+  /** Best first. */
+  candidates: NameMatchCandidate[]
+  /** Index of the candidate to offer first, -1 when there is none. */
+  selected: number
+  error?: string
+}
+
+export interface NameMatchResult {
+  provider: string
+  matches: NameMatch[]
+  duplicates: number
+}
 
 /* ---------------------------------------------------------- download requests */
 

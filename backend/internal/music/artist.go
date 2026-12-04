@@ -48,6 +48,10 @@ type Artist struct {
 	// deliver them leave them empty.
 	Genres     []string `json:"genres,omitempty"`
 	Popularity int      `json:"popularity,omitempty"`
+	// Fans is the provider's follower count (Deezer's nb_fan). It is not a
+	// popularity score: Spotify's popularity runs from 0 to 100, a fan count
+	// has no upper bound.
+	Fans int `json:"fans,omitempty"`
 }
 
 // DisplayName returns the trimmed artist name, falling back to "Unknown

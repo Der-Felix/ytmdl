@@ -596,6 +596,7 @@ describe('Subscriptions page filters and labels', () => {
     expect(screen.getByText(/Abonnements verwaltet ein Administrator/)).toBeDefined()
     expect(screen.getByRole('button', { name: 'Exportieren' })).toBeDefined()
     for (const name of [
+      'Mit KI ergänzen',
       'Importieren',
       'Alle auswählen',
       'Jetzt prüfen',
@@ -608,6 +609,25 @@ describe('Subscriptions page filters and labels', () => {
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(screen.queryByRole('columnheader', { name: 'Aktionen' })).toBeNull()
     expect(screen.getByText('Automatisch')).toBeDefined()
+  })
+
+  it('reads every page of subscriptions', async () => {
+    const firstPage = Array.from({ length: 500 }, (_, i) =>
+      subscription({ id: `sub-${i}`, artist_source_id: String(i), artist_name: `Artist ${i}` }),
+    )
+    const secondPage = [subscription({ id: 'sub-last', artist_source_id: 'last', artist_name: 'Zebra' })]
+    stubFetch({
+      'GET /api/v1/subscriptions': () => {
+        const offset = new URL(calls[calls.length - 1].url, 'http://x').searchParams.get('offset')
+        const items = offset === '500' ? secondPage : firstPage
+        return { body: { data: items, meta: { count: items.length } } }
+      },
+    })
+
+    render(<AsRole role="admin"><Subscriptions /></AsRole>)
+
+    expect(await screen.findByText(/501 Künstler werden/)).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Mit KI ergänzen' })).toBeDefined()
   })
 
   it('tells a user without subscriptions who creates them', async () => {
