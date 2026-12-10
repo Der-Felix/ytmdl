@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"os"
@@ -54,6 +55,33 @@ func alreadyExists(track music.Track) error {
 	return apperr.Newf(apperr.CodeAlreadyExists, "%q is already in the library.", track.Label())
 }
 
+// existingSkip is the skip outcome of an item whose recording the library
+// already holds, together with the library track of that recording. The item
+// stores the track, so a client that asked for the download (a playlist
+// import, for one) can use the track the library already has instead of
+// guessing it from the title.
+type existingSkip struct {
+	err     error
+	trackID string
+}
+
+func (e *existingSkip) Error() string { return e.err.Error() }
+func (e *existingSkip) Unwrap() error { return e.err }
+
+// skippedAsExisting is alreadyExists naming the library track of the recording.
+func skippedAsExisting(track music.Track, existing *existingRecording) error {
+	return &existingSkip{err: alreadyExists(track), trackID: existing.track.ID}
+}
+
+// existingTrackID returns the library track a skip names, if it names one.
+func existingTrackID(err error) string {
+	var skip *existingSkip
+	if errors.As(err, &skip) {
+		return skip.trackID
+	}
+	return ""
+}
+
 // notInLibrary is the skip outcome of a copies-only item whose recording the
 // library does not hold: a backfill copies, it never downloads.
 func notInLibrary(track music.Track) error {
@@ -73,17 +101,17 @@ func (w *worker) handleExisting(ctx context.Context, job Job, item Item, existin
 	track := item.Track
 
 	if !m.completeReleases.Load() && !job.Options.CopiesOnly {
-		return ItemSkipped, alreadyExists(track)
+		return ItemSkipped, skippedAsExisting(track, existing)
 	}
 	needed, err := m.needsCopy(ctx, existing, releaseOf(track))
 	if err != nil {
 		// Without a reliable answer a copy could land next to the home file;
 		// skipping is what the item did before placements existed.
 		logger.Warn("placement lookup failed", logging.KeyError, err.Error())
-		return ItemSkipped, alreadyExists(track)
+		return ItemSkipped, skippedAsExisting(track, existing)
 	}
 	if !needed {
-		return ItemSkipped, alreadyExists(track)
+		return ItemSkipped, skippedAsExisting(track, existing)
 	}
 	return w.placeCopy(ctx, job, item, existing, logger)
 }
@@ -307,7 +335,7 @@ func (w *worker) placeCopy(ctx context.Context, job Job, item Item, existing *ex
 	// release that finished while this one tagged its copy is seen here, and
 	// no second copy is placed beside it.
 	if held, err := m.releaseHolds(ctx, existing, release); err == nil && held {
-		return ItemSkipped, alreadyExists(track)
+		return ItemSkipped, skippedAsExisting(track, existing)
 	}
 
 	releaseDir, err := m.library.EnsureReleaseDir(release)
