@@ -167,6 +167,11 @@ func assertSkipped(t *testing.T, item Item) {
 	if item.Status != ItemSkipped || item.ErrorCode != string(apperr.CodeAlreadyExists) {
 		t.Fatalf("item = %s / %s, want skipped with ALREADY_EXISTS", item.Status, item.ErrorCode)
 	}
+	// The skip names the library track the recording already has, so a
+	// client can use that track instead of looking it up by title.
+	if item.TrackID != "known" {
+		t.Fatalf("item track = %q, want the existing library track %q", item.TrackID, "known")
+	}
 }
 
 func TestExistingRecordingOnItsHomeReleaseIsSkipped(t *testing.T) {

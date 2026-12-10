@@ -1151,6 +1151,7 @@ func (w *worker) finishItem(job Job, item Item, status ItemStatus, err error) {
 
 	updateErr := m.updateItem(ctx, item.ID, ItemUpdate{
 		Status:         status,
+		TrackID:        existingTrackID(err),
 		ErrorCode:      errorCode,
 		ErrorMessage:   errorMessage,
 		ClearNextRetry: true,

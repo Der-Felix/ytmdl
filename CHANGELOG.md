@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- A download skipped because the library already holds the recording now names that library track: the job item's `track_id` points at it, as for a completed download. Before, a skipped item had no `track_id`, and a client building a playlist from the downloads had to guess the track from its title, which could pick a live or remix version.
+
 ## 1.13.0 — 2026-12-04
 
 Fill the subscriptions with an AI assistant, and a subscriptions page that shows more than 500 subscriptions.
