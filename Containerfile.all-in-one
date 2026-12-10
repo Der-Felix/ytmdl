@@ -41,7 +41,7 @@ RUN find dist -type f \( -name '*.html' -o -name '*.js' -o -name '*.mjs' -o -nam
       done
 
 # Stage 2: the backend binary, as in Containerfile.
-FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.26-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab AS builder
+FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.26-alpine@sha256:7092ef53ed1c692a612acc4547cd4f7779deff8936f5e12bd0da12e61fc06b95 AS builder
 
 WORKDIR /src/backend
 
