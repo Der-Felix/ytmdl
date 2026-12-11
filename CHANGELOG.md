@@ -1,10 +1,26 @@
 # Changelog
 
-## Unreleased
+## 1.13.1 — 2026-12-11
+
+A skipped download names the library track that already holds the song.
 
 ### Fixes
 
 - A download skipped because the library already holds the recording now names that library track: the job item's `track_id` points at it, as for a completed download. Before, a skipped item had no `track_id`, and a client building a playlist from the downloads had to guess the track from its title, which could pick a live or remix version.
+
+### Changes
+
+- The backend and single images are built with the current `golang:1.26-alpine` digest.
+
+### Upgrade from v1.13.0
+
+Use the checksum-verified v1.13.1 CLI and Compose files from this release. Preserve
+private configuration, proxy settings, mounts, cookies and the database volume.
+Run `ytmdlctl update --channel stable --target 1.13.1 --dry-run` before
+`ytmdlctl update --channel stable --target 1.13.1`. The database stays at schema 25;
+there is no migration. Keep a verified backup. Protect the media separately; the
+database dump does not contain music files.
+With the single image, pull the image and recreate the stack instead.
 
 ## 1.13.0 — 2026-12-04
 

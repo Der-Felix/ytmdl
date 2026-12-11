@@ -4,7 +4,7 @@ What is planned for YTMDL, in the order it is meant to happen. This is a stateme
 of intent, not a promise: items move when something more urgent turns up, and
 nothing here has a date. Shipped work is in the [changelog](CHANGELOG.md).
 
-Last updated: 2026-12-04 (v1.13.0).
+Last updated: 2026-12-11 (v1.13.1).
 
 ## Now
 
