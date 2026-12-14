@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.14.0 — 2026-12-14
+
+Every YouTube account makes the queue faster: the download workers follow the media sessions.
+
+### Changes
+
+- **Workers per account:** *Einstellungen → Downloads → Parallele Download-Worker* offers *Automatisch (1 je YouTube-Account)*. The queue then runs one worker for every download the usable YouTube sessions can serve at once, at least 2 and at most 16; a session in cooldown or without a valid sign-in drops out of the count until it recovers. Before, the queue never ran more than four workers, however many accounts were stored. The settings report the running count as `effective_workers`; the mode is `auto_workers`.
+- A fixed worker count can be set from 1 to 16 (before 1 to 4).
+- A server that never saved a worker mode starts in the automatic mode, and so does one that had saved four workers, the old maximum. A server where fewer workers were saved keeps that fixed count.
+- The default database pool grows from 10 to 24 connections (`MUSICDL_DB_MAX_CONNS`) for the larger worker count.
+- `MUSICDL_CONCURRENT_DOWNLOADS` is documented as what it is: the worker count a server starts with until one is saved in the settings. Its second use, a download limit, never took effect and is removed.
+- The images are built with the current `golang:1.26-alpine` digest and with `nginx:1.30.9-alpine`.
+
+### Upgrade from v1.13.1
+
+Use the checksum-verified v1.14.0 CLI and Compose files from this release. Preserve
+private configuration, proxy settings, mounts, cookies and the database volume.
+Run `ytmdlctl update --channel stable --target 1.14.0 --dry-run` before
+`ytmdlctl update --channel stable --target 1.14.0`. The database stays at schema 25;
+there is no migration. A server that set `MUSICDL_DB_MAX_CONNS` itself keeps its value;
+with many accounts raise it to the worker count plus eight. Keep a verified backup.
+Protect the media separately; the database dump does not contain music files.
+With the single image, pull the image and recreate the stack instead.
+
 ## 1.13.1 — 2026-12-11
 
 A skipped download names the library track that already holds the song.
