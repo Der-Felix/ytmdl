@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.14.1 — 2026-12-14
+
+Free workers get new work within seconds, also with a queue of thousands of jobs.
+
+### Fixes
+
+- A worker that finished a track waited until the dispatcher had read every unfinished job and, job by job, its items. With many artist subscriptions that is thousands of jobs and as many database queries each time, so of the workers the settings allowed only some were busy. The dispatcher now reads the items of 200 jobs per query and stops as soon as it holds enough ready work for the free workers, in priority order. Once a minute it still reads the whole queue, so finished jobs further down are completed.
+
+### Upgrade from v1.14.0
+
+Use the checksum-verified v1.14.1 CLI and Compose files from this release. Preserve
+private configuration, proxy settings, mounts, cookies and the database volume.
+Run `ytmdlctl update --channel stable --target 1.14.1 --dry-run` before
+`ytmdlctl update --channel stable --target 1.14.1`. The database stays at schema 25;
+there is no migration. Keep a verified backup. Protect the media separately; the
+database dump does not contain music files.
+With the single image, pull the image and recreate the stack instead.
+
 ## 1.14.0 — 2026-12-14
 
 Every YouTube account makes the queue faster: the download workers follow the media sessions.
