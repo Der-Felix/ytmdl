@@ -163,7 +163,11 @@ type Manager struct {
 	ctx       context.Context
 	stop      context.CancelFunc
 	startOnce sync.Once
-	stopOnce  sync.Once
+
+	// lastFullScan is when the dispatcher last read the whole queue
+	// (UnixNano); see fullScanInterval.
+	lastFullScan atomic.Int64
+	stopOnce     sync.Once
 }
 
 // NewManager builds the job manager.

@@ -492,6 +492,33 @@ func (r *Jobs) ListItems(ctx context.Context, jobID string) ([]jobs.Item, error)
 	return collectItems(rows, "list job items")
 }
 
+var _ jobs.ItemBatchLister = (*Jobs)(nil)
+
+// ListItemsForJobs returns the items of every given job, keyed by job id and
+// ordered by position, in one round trip. The dispatcher reads the queue in
+// batches with it instead of asking once per job.
+func (r *Jobs) ListItemsForJobs(ctx context.Context, jobIDs []string) (map[string][]jobs.Item, error) {
+	out := make(map[string][]jobs.Item, len(jobIDs))
+	if len(jobIDs) == 0 {
+		return out, nil
+	}
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT `+itemColumns+` FROM job_items WHERE job_id = ANY($1) ORDER BY job_id, position`, jobIDs)
+	if err != nil {
+		return nil, wrapDB("list items of jobs", err)
+	}
+	defer rows.Close()
+
+	items, err := collectItems(rows, "list items of jobs")
+	if err != nil {
+		return nil, err
+	}
+	for _, item := range items {
+		out[item.JobID] = append(out[item.JobID], item)
+	}
+	return out, nil
+}
+
 // ItemStatuses reports the stored status of the given items. An id without a
 // row is absent from the result; the caller decides what an unknown item
 // means.
