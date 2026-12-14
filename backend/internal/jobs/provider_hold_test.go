@@ -45,7 +45,6 @@ func holdTestManager(store Store, orch MediaOrchestrator, now time.Time) *Manage
 	mgr := &Manager{
 		store:        store,
 		nowFunc:      func() time.Time { return now },
-		semaphore:    make(chan struct{}, 2),
 		orchestrator: orch,
 		throughput:   throughput.New(),
 	}

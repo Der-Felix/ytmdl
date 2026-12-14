@@ -226,7 +226,7 @@ func (m *Manager) dispatch(ctx context.Context) {
 		return
 	}
 
-	maxWorkers := m.MaxWorkers()
+	maxWorkers := m.EffectiveWorkers()
 	if int(m.activeWorkers.Load()) >= maxWorkers {
 		return
 	}
@@ -530,6 +530,8 @@ func (m *Manager) logThroughput(partial bool) {
 		"window_seconds", int64(window.End.Sub(window.Start).Seconds()),
 		"partial", partial,
 		"max_workers", m.MaxWorkers(),
+		"auto_workers", m.AutoWorkers(),
+		"effective_workers", m.EffectiveWorkers(),
 	}
 	for _, name := range window.Names() {
 		attrs = append(attrs, name, window.Counts[name])

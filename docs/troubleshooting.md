@@ -185,7 +185,7 @@ Each entry follows **Symptom → Cause → Diagnose → Fix → Verify**.
 ### Downloads never start, everything stays "In Warteschlange"
 
 - **Cause:** The queue is globally paused (storage maintenance, or the Storage
-  Guard tripped), or `MUSICDL_CONCURRENT_DOWNLOADS` workers are all blocked.
+  Guard tripped), or every download worker is blocked.
 - **Diagnose:** **Settings → Storage** — is *Download-Warteschlange* showing
   *Pausiert*? Check `GET /api/v1/storage/status`.
 - **Fix:** Resolve the storage condition, then *Warteschlange fortsetzen*.

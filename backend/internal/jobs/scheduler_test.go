@@ -152,14 +152,60 @@ func TestManagerWorkerHotReload(t *testing.T) {
 		t.Fatalf("expected 4 workers, got %d", w)
 	}
 
-	// Out of bounds clamped
 	mgr.SetMaxWorkers(10)
-	if w := mgr.MaxWorkers(); w != 4 {
-		t.Fatalf("expected clamped 4 workers, got %d", w)
+	if w := mgr.MaxWorkers(); w != 10 {
+		t.Fatalf("expected 10 workers, got %d", w)
+	}
+
+	// Out of bounds clamped
+	mgr.SetMaxWorkers(40)
+	if w := mgr.MaxWorkers(); w != MaxWorkerLimit {
+		t.Fatalf("expected clamped %d workers, got %d", MaxWorkerLimit, w)
 	}
 	mgr.SetMaxWorkers(0)
 	if w := mgr.MaxWorkers(); w != 2 {
 		t.Fatalf("expected clamped 2 workers, got %d", w)
+	}
+}
+
+func TestEffectiveWorkersFollowSessionCapacity(t *testing.T) {
+	capacity, configured := 5, true
+	mgr := &Manager{workerCapacity: func() (int, bool) { return capacity, configured }}
+	mgr.SetMaxWorkers(3)
+
+	if w := mgr.EffectiveWorkers(); w != 3 {
+		t.Fatalf("fixed mode: expected 3 workers, got %d", w)
+	}
+
+	mgr.SetAutoWorkers(true)
+	if w := mgr.EffectiveWorkers(); w != 5 {
+		t.Fatalf("auto mode with 5 usable leases: expected 5 workers, got %d", w)
+	}
+
+	capacity = 1
+	if w := mgr.EffectiveWorkers(); w != minAutoWorkers {
+		t.Fatalf("auto mode with 1 usable lease: expected %d workers, got %d", minAutoWorkers, w)
+	}
+	capacity = 0
+	if w := mgr.EffectiveWorkers(); w != minAutoWorkers {
+		t.Fatalf("auto mode while every session cools down: expected %d workers, got %d", minAutoWorkers, w)
+	}
+
+	capacity = 40
+	if w := mgr.EffectiveWorkers(); w != MaxWorkerLimit {
+		t.Fatalf("auto mode with 40 usable leases: expected %d workers, got %d", MaxWorkerLimit, w)
+	}
+
+	capacity, configured = 0, false
+	if w := mgr.EffectiveWorkers(); w != 3 {
+		t.Fatalf("auto mode without sessions: expected the fixed 3 workers, got %d", w)
+	}
+
+	noSource := &Manager{}
+	noSource.SetMaxWorkers(4)
+	noSource.SetAutoWorkers(true)
+	if w := noSource.EffectiveWorkers(); w != 4 {
+		t.Fatalf("auto mode without a capacity source: expected the fixed 4 workers, got %d", w)
 	}
 }
 
@@ -545,9 +591,8 @@ func TestSchedulerInterleaving500vs1(t *testing.T) {
 	store.addJob(jobB, itemsB)
 
 	mgr := &Manager{
-		store:     store,
-		nowFunc:   func() time.Time { return now },
-		semaphore: make(chan struct{}, 2),
+		store:   store,
+		nowFunc: func() time.Time { return now },
 	}
 	mgr.maxWorkers.Store(2)
 	defStart := "00:00"
@@ -601,9 +646,8 @@ func TestSchedulerFairness4Workers3Jobs(t *testing.T) {
 	}
 
 	mgr := &Manager{
-		store:     store,
-		nowFunc:   func() time.Time { return now },
-		semaphore: make(chan struct{}, 4),
+		store:   store,
+		nowFunc: func() time.Time { return now },
 	}
 	mgr.maxWorkers.Store(4)
 	defStart := "00:00"
@@ -672,9 +716,8 @@ func TestSchedulerPriorityHighOverLow(t *testing.T) {
 	store.addJob(jobB, itemsB)
 
 	mgr := &Manager{
-		store:     store,
-		nowFunc:   func() time.Time { return now },
-		semaphore: make(chan struct{}, 2),
+		store:   store,
+		nowFunc: func() time.Time { return now },
 	}
 	mgr.maxWorkers.Store(2)
 	defStart := "00:00"
@@ -736,9 +779,8 @@ func TestSchedulerPriorityUrgentOverAll(t *testing.T) {
 	store.addJob(jobUrgent, []Item{{ID: "it_urgent", JobID: "job_urgent", Status: ItemPending, Track: music.Track{ID: "tr_urgent"}}})
 
 	mgr := &Manager{
-		store:     store,
-		nowFunc:   func() time.Time { return now },
-		semaphore: make(chan struct{}, 2),
+		store:   store,
+		nowFunc: func() time.Time { return now },
 	}
 	mgr.maxWorkers.Store(2)
 	defStart := "00:00"
@@ -790,9 +832,8 @@ func TestSchedulerPausedJobBehavior(t *testing.T) {
 	store.addJob(jobPaused, items)
 
 	mgr := &Manager{
-		store:     store,
-		nowFunc:   func() time.Time { return now },
-		semaphore: make(chan struct{}, 2),
+		store:   store,
+		nowFunc: func() time.Time { return now },
 	}
 	mgr.maxWorkers.Store(2)
 	defStart := "00:00"
@@ -877,9 +918,8 @@ func TestRetryWaitDueCandidate(t *testing.T) {
 	store.addJob(job, items)
 
 	mgr := &Manager{
-		store:     store,
-		nowFunc:   func() time.Time { return now },
-		semaphore: make(chan struct{}, 2),
+		store:   store,
+		nowFunc: func() time.Time { return now },
 	}
 	mgr.maxWorkers.Store(2)
 	defStart := "00:00"
@@ -915,9 +955,8 @@ func TestWaitingForStorageRecovery(t *testing.T) {
 	store.addJob(job, items)
 
 	mgr := &Manager{
-		store:     store,
-		nowFunc:   func() time.Time { return now },
-		semaphore: make(chan struct{}, 2),
+		store:   store,
+		nowFunc: func() time.Time { return now },
 	}
 	mgr.maxWorkers.Store(2)
 	// Window closed outside schedule
@@ -988,9 +1027,8 @@ func TestManager_NoPreemptionOnVeryHighPriority(t *testing.T) {
 	store.addJob(jobVeryHigh, []Item{queuedItem2})
 
 	mgr := &Manager{
-		store:     store,
-		nowFunc:   func() time.Time { return now },
-		semaphore: make(chan struct{}, 2),
+		store:   store,
+		nowFunc: func() time.Time { return now },
 	}
 	mgr.maxWorkers.Store(2)
 	defStart := "00:00"

@@ -343,9 +343,13 @@ func TestSettingsValidation(t *testing.T) {
 	if _, err := svc.Apply(ctx, Update{MaxWorkers: &zeroWorkers}); err == nil {
 		t.Fatal("expected error for max_workers=0")
 	}
-	fiveWorkers := 5
-	if _, err := svc.Apply(ctx, Update{MaxWorkers: &fiveWorkers}); err == nil {
-		t.Fatal("expected error for max_workers=5")
+	tooManyWorkers := jobs.MaxWorkerLimit + 1
+	if _, err := svc.Apply(ctx, Update{MaxWorkers: &tooManyWorkers}); err == nil {
+		t.Fatalf("expected error for max_workers=%d", tooManyWorkers)
+	}
+	sixteenWorkers := jobs.MaxWorkerLimit
+	if _, err := svc.Apply(ctx, Update{MaxWorkers: &sixteenWorkers}); err != nil {
+		t.Fatalf("max_workers=%d must be accepted: %v", sixteenWorkers, err)
 	}
 
 	// Invalid schedule times
@@ -527,5 +531,51 @@ func TestCompleteReleasesDefaultsOnAndPersists(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"complete_releases":true}`), &decoded); err != nil ||
 		decoded.CompleteReleases == nil || !*decoded.CompleteReleases {
 		t.Fatalf("the PUT field does not decode: %v %+v", err, decoded)
+	}
+}
+
+func TestAutoWorkersDefaultAndPersistence(t *testing.T) {
+	ctx := context.Background()
+	cases := []struct {
+		name   string
+		stored map[string]string
+		want   bool
+	}{
+		{"fresh server", map[string]string{}, true},
+		{"old maximum of four", map[string]string{KeyMaxWorkers: "4"}, true},
+		{"fewer workers chosen", map[string]string{KeyMaxWorkers: "2"}, false},
+		{"saved auto off", map[string]string{KeyMaxWorkers: "4", KeyAutoWorkers: "false"}, false},
+		{"saved auto on", map[string]string{KeyMaxWorkers: "1", KeyAutoWorkers: "true"}, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, mgr, _, repo := setupTestSettings(t)
+			for k, v := range tc.stored {
+				repo.values[k] = v
+			}
+			if err := svc.Load(ctx); err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if mgr.AutoWorkers() != tc.want || svc.Current().AutoWorkers != tc.want {
+				t.Fatalf("auto workers = %v, want %v", mgr.AutoWorkers(), tc.want)
+			}
+		})
+	}
+
+	svc, mgr, _, repo := setupTestSettings(t)
+	if err := svc.Load(ctx); err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	off := false
+	workers := 7
+	updated, err := svc.Apply(ctx, Update{AutoWorkers: &off, MaxWorkers: &workers})
+	if err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+	if updated.AutoWorkers || mgr.AutoWorkers() || repo.values[KeyAutoWorkers] != "false" {
+		t.Fatalf("auto workers not switched off and saved: %+v, %v", updated, repo.values)
+	}
+	if updated.EffectiveWorkers != 7 {
+		t.Fatalf("effective workers = %d, want the fixed 7", updated.EffectiveWorkers)
 	}
 }

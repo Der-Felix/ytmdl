@@ -80,7 +80,7 @@ frontend and database do not need provider proxy settings.
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `MUSICDL_DB_MAX_CONNS` | `10` | Maximum pooled server connections. Raise only together with worker count. |
+| `MUSICDL_DB_MAX_CONNS` | `24` | Maximum pooled server connections. The default covers 16 download workers plus the API; lower it only together with the worker count. |
 | `MUSICDL_DB_MIN_CONNS` | `2` | Minimum idle connections kept open. |
 | `MUSICDL_DB_MAX_CONN_LIFETIME` | `30m` | Maximum lifetime of a pooled connection. |
 | `MUSICDL_DB_MAX_CONN_IDLE_TIME` | `5m` | Idle timeout before a connection is closed. |
@@ -113,7 +113,7 @@ frontend and database do not need provider proxy settings.
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `MUSICDL_CONCURRENT_DOWNLOADS` | `2` | Maximum simultaneous `yt-dlp` download processes (valid range 1–16). Dynamic. |
+| `MUSICDL_CONCURRENT_DOWNLOADS` | `2` | Download workers the server starts with (1–16), until a worker count is saved in **Settings → Downloads**. See [Download workers](#download-workers). |
 | `MUSICDL_MAX_ATTEMPTS` | `5` | Maximum attempts for a job item across protected and unprotected retries. |
 | `YTDM_MAX_RETRIES` | `2` | Ordinary retry budget for transient errors (range 0–10). |
 | `YTDM_RETRY_BACKOFF` | `15s` | Base backoff between ordinary retries. |
@@ -121,6 +121,26 @@ frontend and database do not need provider proxy settings.
 | `YTDM_MATCH_MIN_SCORE` | `70` | Minimum match confidence (0–100) for a candidate to be accepted. Dynamic. |
 | `YTDM_MATCH_CANDIDATE_LIMIT` | `10` | Maximum candidates evaluated per track (1–50). |
 | `YTDM_MATCH_DURATION_TOLERANCE_MS` | `4000` | Allowed duration difference between metadata and audio candidate. |
+
+### Download workers
+
+A worker takes one track from matching through download, tagging and lyrics to
+the library. **Settings → Downloads → Parallele Download-Worker** offers two
+modes (`PUT /api/v1/settings`):
+
+- **Automatisch** (`auto_workers: true`): one worker for every download the
+  usable YouTube sessions can serve at once — a healthy session adds
+  `MUSICDL_SESSION_MAX_LEASES` (default 1), a session that may only be probed
+  adds one, a session in cooldown or without valid sign-in adds none. At least
+  2 and at most 16 workers run. Every further account therefore makes the
+  queue faster. Without any configured session the fixed count applies.
+- **A fixed count** from 1 to 16 (`auto_workers: false`, `max_workers`).
+  Workers beyond the usable sessions wait for a free one.
+
+`GET /api/v1/settings` reports the running count as `effective_workers`. A
+server that never saved a mode starts in **Automatisch**, unless an
+administrator had saved fewer than four workers before v1.14.0; that choice
+stays a fixed count.
 
 ### Combined-stream audio fallback (v0.27.3+)
 

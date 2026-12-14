@@ -361,6 +361,9 @@ function SettingsForm({
 
   // Automation & Queue hot-reload settings
   const [maxWorkers, setMaxWorkers] = useState<number>(initialSettings.max_workers || 2)
+  // An older backend without the field runs a fixed worker count.
+  const initialAutoWorkers = initialSettings.auto_workers ?? false
+  const [autoWorkers, setAutoWorkers] = useState<boolean>(initialAutoWorkers)
   const [rateLimit, setRateLimit] = useState<string>(initialSettings.rate_limit || '')
   const [scheduleEnabled, setScheduleEnabled] = useState<boolean>(
     initialSettings.schedule_enabled || false,
@@ -413,6 +416,7 @@ function SettingsForm({
     lyricsWriteSidecar !== initialSettings.lyrics_write_sidecar ||
     lyricsGeniusEnabled !== (initialSettings.lyrics_genius_enabled || false) ||
     maxWorkers !== (initialSettings.max_workers || 2) ||
+    autoWorkers !== initialAutoWorkers ||
     rateLimit !== (initialSettings.rate_limit || '') ||
     scheduleEnabled !== (initialSettings.schedule_enabled || false) ||
     scheduleStart !== (initialSettings.schedule_start || '23:00') ||
@@ -457,6 +461,7 @@ function SettingsForm({
           lyrics_genius_enabled: lyricsGeniusEnabled,
         }),
         ...(maxWorkers !== initialSettings.max_workers && { max_workers: maxWorkers }),
+        ...(autoWorkers !== initialAutoWorkers && { auto_workers: autoWorkers }),
         ...(rateLimit !== (initialSettings.rate_limit || '') && { rate_limit: rateLimit }),
         ...(scheduleEnabled !== initialSettings.schedule_enabled && {
           schedule_enabled: scheduleEnabled,
@@ -508,21 +513,52 @@ function SettingsForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label htmlFor="max-workers" className="text-xs font-medium text-foreground">
-              Parallele Download-Worker (1–4)
+              Parallele Download-Worker
             </label>
             <select
               id="max-workers"
-              value={maxWorkers}
-              onChange={(e) => setMaxWorkers(Number(e.target.value))}
+              value={autoWorkers ? 'auto' : String(maxWorkers)}
+              onChange={(e) => {
+                if (e.target.value === 'auto') {
+                  setAutoWorkers(true)
+                } else {
+                  setAutoWorkers(false)
+                  setMaxWorkers(Number(e.target.value))
+                }
+              }}
               className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus-ring"
             >
-              <option value={1}>1 Worker (schonend)</option>
-              <option value={2}>2 Worker (Standard)</option>
-              <option value={3}>3 Worker (schneller)</option>
-              <option value={4}>4 Worker (maximal)</option>
+              {initialSettings.auto_workers !== undefined && (
+                <option value="auto">Automatisch (1 je YouTube-Account)</option>
+              )}
+              {Array.from({ length: 16 }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>
+                  {n} Worker{n === 1 ? ' (schonend)' : n === 2 ? ' (Standard)' : ''}
+                </option>
+              ))}
             </select>
             <p className="text-[0.6875rem] text-muted-foreground">
-              Gilt sofort für neu gestartete Downloads ohne Server-Neustart.
+              {autoWorkers ? (
+                <>
+                  Ein Worker pro nutzbarem Account, mindestens 2, höchstens 16. Jeder weitere Account
+                  macht die Warteschlange schneller.
+                  {initialAutoWorkers && initialSettings.effective_workers !== undefined && (
+                    <>
+                      {' '}
+                      Gerade aktiv:{' '}
+                      <span className="font-medium text-foreground tabular-nums">
+                        {initialSettings.effective_workers}
+                      </span>
+                      .
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  Mehr Worker als Accounts warten auf einen freien Account. Gilt sofort für neu
+                  gestartete Downloads ohne Server-Neustart.
+                </>
+              )}
             </p>
           </div>
 

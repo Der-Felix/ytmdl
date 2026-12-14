@@ -1196,6 +1196,53 @@ func (p *SessionPool) Availability() PoolAvailability {
 	}
 }
 
+// WorkerCapacity reports how many downloads the pool's sessions can serve at
+// the same time right now. A healthy session contributes its lease limit; a
+// session that may only be probed (unknown health while unknown sessions are
+// allowed, or a cooldown that has run out) contributes one; a session that is
+// cooling down, signed out or disabled contributes nothing, and so does every
+// session during a platform cooldown. configured is false when the pool holds
+// no enabled session with credentials, so a caller can tell "no accounts" from
+// "accounts, but none usable at the moment".
+func (p *SessionPool) WorkerCapacity() (capacity int, configured bool) {
+	if p == nil {
+		return 0, false
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	now := p.now()
+	platformCooling := !p.platformFailure.OccurredAt.IsZero() && now.Before(p.platformFailure.CooldownUntil)
+	for _, id := range p.sessionOrder {
+		rs := p.sessions[id]
+		if rs == nil {
+			continue
+		}
+		s := rs.Session()
+		if !s.Enabled || strings.TrimSpace(s.CookieRef) == "" {
+			continue
+		}
+		configured = true
+		if platformCooling {
+			continue
+		}
+		cooldownOver := s.CooldownUntil == nil || !now.Before(*s.CooldownUntil)
+		switch s.HealthStatus {
+		case HealthHealthy:
+			capacity += rs.MaxLeases()
+		case HealthUnknown:
+			if p.cfg.AllowUnknown {
+				capacity++
+			}
+		case HealthCooldown, HealthRateLimited, HealthBotChallenge:
+			if s.CooldownUntil != nil && cooldownOver {
+				capacity++
+			}
+		}
+	}
+	return capacity, configured
+}
+
 // HasEligibleSession reports whether the pool currently has at least one session
 // eligible for work (or active leases in flight), and if not, returns the duration
 // until the earliest session cooldown expires. If no session is cooling and none is
