@@ -4,7 +4,7 @@
 
 Free workers get new work within seconds, also with a queue of thousands of jobs.
 
-### Fixes
+### Changes
 
 - A worker that finished a track waited until the dispatcher had read every unfinished job and, job by job, its items. With many artist subscriptions that is thousands of jobs and as many database queries each time, so of the workers the settings allowed only some were busy. The dispatcher now reads the items of 200 jobs per query and stops as soon as it holds enough ready work for the free workers, in priority order. Once a minute it still reads the whole queue, so finished jobs further down are completed.
 
