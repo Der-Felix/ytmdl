@@ -473,6 +473,7 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 		Logger:              logger,
 		Throughput:          throughputRecorder,
 		Concurrency:         cfg.Downloads.Concurrent,
+		WorkerCapacity:      sessionPool.WorkerCapacity,
 		MaxRetries:          cfg.Downloads.MaxRetries,
 		RetryBackoff:        cfg.Downloads.RetryBackoff,
 		TrackTimeout:        cfg.Downloads.TrackTimeout,
@@ -879,7 +880,9 @@ func (a *application) serve(ctx context.Context) error {
 	go func() {
 		a.logger.Info("server listening",
 			"address", a.cfg.Server.Address,
-			"concurrent_downloads", a.manager.Concurrency())
+			"max_workers", a.manager.MaxWorkers(),
+			"auto_workers", a.manager.AutoWorkers(),
+			"effective_workers", a.manager.EffectiveWorkers())
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errs <- err
 			return

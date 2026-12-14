@@ -300,7 +300,7 @@ func Default() Config {
 		},
 		Database: DatabaseConfig{
 			URL:             "",
-			MaxConns:        10,
+			MaxConns:        24, // up to 16 download workers plus API, sync and finalisation
 			MinConns:        2,
 			MaxConnLifetime: 30 * time.Minute,
 			MaxConnIdleTime: 5 * time.Minute,

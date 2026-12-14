@@ -224,9 +224,8 @@ func TestStep5_5_DispatcherOrdering_ManualHighBeforeEquivalentNormalAndLow(t *te
 	store.addJob(jobManualHigh, itemsHigh)
 
 	mgr := &Manager{
-		store:     store,
-		nowFunc:   func() time.Time { return now.Add(30 * time.Second) },
-		semaphore: make(chan struct{}, 3),
+		store:   store,
+		nowFunc: func() time.Time { return now.Add(30 * time.Second) },
 	}
 	mgr.maxWorkers.Store(3)
 	mgr.activeWorkers.Store(0)

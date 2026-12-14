@@ -149,9 +149,9 @@ getestete Vertrag des Backends und wurde nicht aus kosmetischen Gründen auf
 | `MUSICDL_DATABASE_URL` | Verbindungs-URL des Backends, z. B. `postgres://ytmdl:pw@db:5432/ytmdl?sslmode=disable` |
 | `MUSICDL_LISTEN_ADDR` | HTTP-Listener, Standard `0.0.0.0:8080` |
 | `MUSICDL_LIBRARY` | Bibliothekspfad im Container, Standard `/music` |
-| `MUSICDL_CONCURRENT_DOWNLOADS` | Parallel verarbeitete Tracks |
+| `MUSICDL_CONCURRENT_DOWNLOADS` | Start-Wert der parallel verarbeiteten Tracks (1–16); in den Einstellungen auch automatisch pro YouTube-Account |
 | `MUSICDL_YTDLP`, `MUSICDL_FFMPEG`, `MUSICDL_FFPROBE` | Pfade der Werkzeuge |
-| `MUSICDL_DB_MAX_CONNS`, `MUSICDL_DB_MIN_CONNS` | Grenzen des Connection Pools (Standard 10/2) |
+| `MUSICDL_DB_MAX_CONNS`, `MUSICDL_DB_MIN_CONNS` | Grenzen des Connection Pools (Standard 24/2) |
 | `MUSICDL_DB_MAX_CONN_LIFETIME`, `MUSICDL_DB_MAX_CONN_IDLE_TIME` | Lebensdauer und Leerlauf einer Verbindung (Standard 30m/5m) |
 | `MUSICDL_DB_CONNECT_TIMEOUT` | Timeout eines einzelnen Verbindungsversuchs (Standard 10s) |
 | `MUSICDL_DB_STARTUP_TIMEOUT`, `MUSICDL_DB_STARTUP_BACKOFF` | Gesamtbudget und erster Backoff beim Warten auf PostgreSQL |

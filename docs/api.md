@@ -210,7 +210,7 @@ them, and every repair or delete action require an Administrator.
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/health` | Public | System health check (application, database, ffmpeg, yt-dlp); `features` lists optional capabilities such as `radio.station` or `history.stats` for clients to check. |
 | `GET` | `/api/v1/settings` | User | Get effective server settings and provider statuses. |
-| `PUT` | `/api/v1/settings` | Admin | Update dynamic server settings (workers, lyrics toggles, match score, subscription defaults, `subscription_include_appearances`, `complete_releases`: place copies of recordings the library already holds on further releases of new downloads). |
+| `PUT` | `/api/v1/settings` | Admin | Update dynamic server settings (workers: `max_workers` 1–16 and `auto_workers`, which lets the count follow the usable media sessions — the response's read-only `effective_workers` is the running count; lyrics toggles, match score, subscription defaults, `subscription_include_appearances`, `complete_releases`: place copies of recordings the library already holds on further releases of new downloads). |
 | `GET` | `/api/v1/storage/status` | Admin | Inspect storage volume capacity, mount health, and identity guard. |
 | `POST` | `/api/v1/storage/probe` | Admin | Re-probe storage accessibility and guard token. |
 | `POST` | `/api/v1/storage/queue/pause` | Admin | Manually pause queue processing for storage maintenance. |

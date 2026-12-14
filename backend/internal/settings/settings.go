@@ -20,6 +20,7 @@ import (
 const (
 	KeySkipExisting              = "downloads.skip_existing"
 	KeyMaxWorkers                = "downloads.max_workers"
+	KeyAutoWorkers               = "downloads.auto_workers"
 	KeyRateLimit                 = "downloads.rate_limit"
 	KeyScheduleEnabled           = "downloads.schedule_enabled"
 	KeyScheduleStart             = "downloads.schedule_start"
@@ -61,14 +62,24 @@ type Settings struct {
 	GeniusTokenConfigured bool    `json:"genius_token_configured"`
 	MatchMinScore         float64 `json:"match_min_score"`
 
-	ConcurrentDownloads int    `json:"concurrent_downloads"`
-	MaxWorkers          int    `json:"max_workers"`
-	RateLimit           string `json:"rate_limit"`
-	ScheduleEnabled     bool   `json:"schedule_enabled"`
-	ScheduleStart       string `json:"schedule_start"`
-	ScheduleEnd         string `json:"schedule_end"`
-	ScheduleTimezone    string `json:"schedule_timezone"`
-	ServerTimezone      string `json:"server_timezone"`
+	// ConcurrentDownloads is the worker count the server started with
+	// (MUSICDL_CONCURRENT_DOWNLOADS); max_workers replaces it once saved.
+	ConcurrentDownloads int `json:"concurrent_downloads"`
+	// MaxWorkers is the fixed worker count (1–16). With AutoWorkers it is
+	// only used while no media session is configured.
+	MaxWorkers int `json:"max_workers"`
+	// AutoWorkers lets the worker count follow the media sessions: one
+	// worker per download the usable accounts can serve at once, 2 to 16.
+	AutoWorkers bool `json:"auto_workers"`
+	// EffectiveWorkers is how many workers run right now. Read only.
+	EffectiveWorkers int `json:"effective_workers"`
+
+	RateLimit        string `json:"rate_limit"`
+	ScheduleEnabled  bool   `json:"schedule_enabled"`
+	ScheduleStart    string `json:"schedule_start"`
+	ScheduleEnd      string `json:"schedule_end"`
+	ScheduleTimezone string `json:"schedule_timezone"`
+	ServerTimezone   string `json:"server_timezone"`
 
 	SubscriptionAutoDownload  bool                `json:"subscription_default_auto_download"`
 	SubscriptionPriority      string              `json:"subscription_default_priority"`
@@ -107,6 +118,7 @@ type Update struct {
 	MatchMinScore       *float64 `json:"match_min_score"`
 
 	MaxWorkers       *int    `json:"max_workers"`
+	AutoWorkers      *bool   `json:"auto_workers"`
 	RateLimit        *string `json:"rate_limit"`
 	ScheduleEnabled  *bool   `json:"schedule_enabled"`
 	ScheduleStart    *string `json:"schedule_start"`
@@ -198,10 +210,17 @@ func (s *Service) Load(ctx context.Context) error {
 	if value, ok := parseBool(stored[KeySkipExisting]); ok {
 		s.manager.SetSkipExisting(value)
 	}
+	storedWorkers := 0
 	if raw, ok := stored[KeyMaxWorkers]; ok {
-		if w, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil && w >= 1 && w <= 4 {
+		if w, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil && w >= 1 && w <= jobs.MaxWorkerLimit {
 			s.manager.SetMaxWorkers(w)
+			storedWorkers = w
 		}
+	}
+	if value, ok := parseBool(stored[KeyAutoWorkers]); ok {
+		s.manager.SetAutoWorkers(value)
+	} else {
+		s.manager.SetAutoWorkers(defaultAutoWorkers(storedWorkers))
 	}
 	if raw, ok := stored[KeyRateLimit]; ok {
 		s.manager.SetRateLimit(strings.TrimSpace(raw))
@@ -271,6 +290,14 @@ func (s *Service) Load(ctx context.Context) error {
 	return nil
 }
 
+// defaultAutoWorkers decides the worker mode of a server that has never saved
+// one. A fresh server, and one whose saved worker count was the old maximum of
+// four, follow the media sessions; a server where someone chose fewer workers
+// keeps that fixed count.
+func defaultAutoWorkers(storedWorkers int) bool {
+	return storedWorkers == 0 || storedWorkers >= 4
+}
+
 // GetSubscriptionDefaults returns default configuration for newly watched artists.
 func (s *Service) GetSubscriptionDefaults() (bool, jobs.Priority, music.ReleaseFilter) {
 	autoDownload := s.subAutoDownload.Load()
@@ -317,6 +344,8 @@ func (s *Service) Current() Settings {
 	current := s.static
 	current.SkipExisting = s.manager.SkipExisting()
 	current.MaxWorkers = s.manager.MaxWorkers()
+	current.AutoWorkers = s.manager.AutoWorkers()
+	current.EffectiveWorkers = s.manager.EffectiveWorkers()
 	current.RateLimit = s.manager.RateLimit()
 	current.ScheduleEnabled = s.manager.ScheduleEnabled()
 	current.ScheduleStart = s.manager.ScheduleStart()
@@ -354,11 +383,15 @@ func (s *Service) Apply(ctx context.Context, update Update) (Settings, error) {
 
 	if update.MaxWorkers != nil {
 		w := *update.MaxWorkers
-		if w < 1 || w > 4 {
-			return Settings{}, apperr.Newf(apperr.CodeInvalidRequest, "max_workers must be between 1 and 4, got %d.", w)
+		if w < 1 || w > jobs.MaxWorkerLimit {
+			return Settings{}, apperr.Newf(apperr.CodeInvalidRequest, "max_workers must be between 1 and %d, got %d.", jobs.MaxWorkerLimit, w)
 		}
 		s.manager.SetMaxWorkers(w)
 		values[KeyMaxWorkers] = strconv.Itoa(w)
+	}
+	if update.AutoWorkers != nil {
+		s.manager.SetAutoWorkers(*update.AutoWorkers)
+		values[KeyAutoWorkers] = strconv.FormatBool(*update.AutoWorkers)
 	}
 	if update.RateLimit != nil {
 		rl := strings.TrimSpace(*update.RateLimit)

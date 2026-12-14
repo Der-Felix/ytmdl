@@ -94,6 +94,14 @@ continues to work and coexists with managed sessions in the runtime pool.
 > YTMDL does not bypass provider protection. It only uses credentials you supply,
 > paces its own requests, and backs off when a provider signals a limit.
 
+### More accounts, more parallel downloads
+
+Each session serves one download at a time (`MUSICDL_SESSION_MAX_LEASES`). With
+the worker mode **Automatisch** in **Settings → Downloads**, the queue runs one
+worker per usable session (2 to 16), so every further account speeds up the
+queue. A session in cooldown or without valid sign-in drops out of the count
+until it recovers. See [Download workers](/configuration#download-workers).
+
 ### Health states & cooldowns
 
 On-demand probing and real download outcomes classify a session:

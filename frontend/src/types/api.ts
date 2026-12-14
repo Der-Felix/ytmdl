@@ -482,7 +482,15 @@ export interface Settings {
   genius_token_configured: boolean
   match_min_score: number
 
+  /** Fixed worker count (1–16); with auto_workers only used while no media session is configured. */
   max_workers: number
+  /**
+   * The worker count follows the media sessions: one worker per download the
+   * usable accounts can serve at once, 2 to 16. Absent on older backends.
+   */
+  auto_workers?: boolean
+  /** Workers running right now. Read only; absent on older backends. */
+  effective_workers?: number
   rate_limit: string
   schedule_enabled: boolean
   schedule_start: string
@@ -505,6 +513,7 @@ export interface Settings {
   complete_releases?: boolean
 
   /* Fixed at start-up, reported so a client can explain the behaviour. */
+  /** Worker count the server started with, before max_workers was saved. */
   concurrent_downloads: number
   library_path: string
   allow_transcode: boolean
@@ -524,6 +533,7 @@ export interface SettingsUpdate {
   match_min_score?: number
 
   max_workers?: number
+  auto_workers?: boolean
   rate_limit?: string
   schedule_enabled?: boolean
   schedule_start?: string

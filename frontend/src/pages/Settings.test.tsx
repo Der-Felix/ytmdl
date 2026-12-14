@@ -10,6 +10,7 @@ const variant: {
   noProviders: boolean
   includeAppearances?: boolean
   completeReleases?: boolean
+  workers?: { auto_workers: boolean; max_workers: number; effective_workers: number }
   updates: Record<string, unknown>[]
 } = { settingsFail: false, noProviders: false, updates: [] }
 
@@ -50,6 +51,7 @@ mock.module('@/lib/api/settings', () => ({
     ...(variant.completeReleases !== undefined && {
       complete_releases: variant.completeReleases,
     }),
+    ...variant.workers,
     }
   },
   listProviders: async () => variant.noProviders ? [] : [
@@ -125,6 +127,7 @@ describe('Settings Page Local Tabs', () => {
     variant.noProviders = false
     variant.includeAppearances = undefined
     variant.completeReleases = undefined
+    variant.workers = undefined
     variant.updates = []
   })
 
@@ -150,6 +153,33 @@ describe('Settings Page Local Tabs', () => {
     expect(variant.updates[0].complete_releases).toBe(false)
     // The neighbouring setting stays untouched.
     expect('subscription_include_appearances' in variant.updates[0]).toBe(false)
+  })
+
+  it('shows the automatic worker count and switches to a fixed one', async () => {
+    variant.workers = { auto_workers: true, max_workers: 4, effective_workers: 5 }
+    window.location.hash = '#downloads'
+    render(<Settings />)
+
+    const select = (await screen.findByLabelText('Parallele Download-Worker')) as HTMLSelectElement
+    expect(select.value).toBe('auto')
+    expect(screen.getByText(/Ein Worker pro nutzbarem Account/)).toBeDefined()
+    expect(screen.getByText('5')).toBeDefined()
+
+    fireEvent.change(select, { target: { value: '8' } })
+    fireEvent.click(screen.getByRole('button', { name: /Speichern/ }))
+
+    await waitFor(() => expect(variant.updates.length).toBe(1))
+    expect(variant.updates[0].auto_workers).toBe(false)
+    expect(variant.updates[0].max_workers).toBe(8)
+  })
+
+  it('offers no automatic workers on an older backend', async () => {
+    window.location.hash = '#downloads'
+    render(<Settings />)
+
+    const select = (await screen.findByLabelText('Parallele Download-Worker')) as HTMLSelectElement
+    expect(Array.from(select.options).some((o) => o.value === 'auto')).toBe(false)
+    expect(select.options.length).toBe(16)
   })
 
   it('shows a stored "off" for complete releases and turns it back on', async () => {

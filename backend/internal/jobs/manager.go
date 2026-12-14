@@ -57,7 +57,14 @@ type ManagerOptions struct {
 	Throughput         *throughput.Recorder
 	ThroughputInterval time.Duration
 
-	Concurrency         int
+	// Concurrency is the worker count the manager starts with, until the
+	// persisted settings are loaded (1 to MaxWorkerLimit).
+	Concurrency int
+	// WorkerCapacity, when set, reports how many downloads the media
+	// sessions can serve at once and whether any session is configured. The
+	// automatic worker mode follows it; see EffectiveWorkers.
+	WorkerCapacity func() (capacity int, configured bool)
+
 	MaxRetries          int
 	RetryBackoff        time.Duration
 	TrackTimeout        time.Duration
@@ -130,6 +137,8 @@ type Manager struct {
 	enqueueTargetMu     sync.Mutex
 
 	maxWorkers       atomic.Int32
+	autoWorkers      atomic.Bool
+	workerCapacity   func() (int, bool)
 	activeWorkers    atomic.Int32
 	rateLimit        atomic.Pointer[string]
 	scheduleEnabled  atomic.Bool
@@ -140,7 +149,6 @@ type Manager struct {
 
 	resolveQueue chan string
 	wake         chan struct{}
-	semaphore    chan struct{}
 	finalizerSem chan struct{}
 
 	inFlight sync.Map // item id -> struct{}
@@ -192,8 +200,8 @@ func NewManager(opts ManagerOptions) (*Manager, error) {
 	if concurrency < 1 {
 		concurrency = 2
 	}
-	if concurrency > 4 {
-		concurrency = 4
+	if concurrency > MaxWorkerLimit {
+		concurrency = MaxWorkerLimit
 	}
 	retryBackoff := opts.RetryBackoff
 	if retryBackoff <= 0 {
@@ -243,7 +251,6 @@ func NewManager(opts ManagerOptions) (*Manager, error) {
 		tempDir:      tempDir,
 		resolveQueue: make(chan string, resolveQueueSize),
 		wake:         make(chan struct{}, 1),
-		semaphore:    make(chan struct{}, concurrency),
 		finalizerSem: make(chan struct{}, 1), // single bounded finalization slot for network FS protection
 		workers:      NewWorkerTracker(),
 	}
@@ -262,6 +269,7 @@ func NewManager(opts ManagerOptions) (*Manager, error) {
 		})
 	}
 	m.maxWorkers.Store(int32(concurrency))
+	m.workerCapacity = opts.WorkerCapacity
 	defStart := "22:00"
 	defEnd := "06:00"
 	emptyStr := ""
@@ -294,7 +302,6 @@ func NewManagerForTest(store Store, broker *Broker) *Manager {
 		logger:       slog.Default(),
 		wake:         make(chan struct{}, 1),
 		resolveQueue: make(chan string, 10),
-		semaphore:    make(chan struct{}, 2),
 		finalizerSem: make(chan struct{}, 1),
 		workers:      NewWorkerTracker(),
 	}
@@ -410,7 +417,8 @@ func (m *Manager) SetQueuePaused(value bool) {
 	}
 }
 
-// Concurrency returns how many tracks are downloaded in parallel.
+// Concurrency returns the worker count the manager started with
+// (MUSICDL_CONCURRENT_DOWNLOADS), before the persisted settings were loaded.
 func (m *Manager) Concurrency() int { return m.concurrency }
 
 // Request describes a download order coming from the API.
@@ -708,28 +716,72 @@ func (m *Manager) publishProgress(job Job, item Item, percent float64) {
 	})
 }
 
-// MaxWorkers returns the current worker count.
+// MaxWorkerLimit is the most download workers the manager ever runs at once,
+// in the fixed mode as well as in the automatic one.
+const MaxWorkerLimit = 16
+
+// minAutoWorkers is the fewest workers the automatic mode runs while media
+// sessions are configured. A worker spends part of each track on matching,
+// tagging and lyrics without holding a session, so a second worker keeps a
+// single account busy.
+const minAutoWorkers = 2
+
+// MaxWorkers returns the configured fixed worker count (1 to MaxWorkerLimit).
+// In the automatic mode it is the count used while no media session is
+// configured; EffectiveWorkers says how many workers actually run.
 func (m *Manager) MaxWorkers() int {
 	w := int(m.maxWorkers.Load())
 	if w < 1 {
 		return 2
 	}
-	if w > 4 {
-		return 4
+	if w > MaxWorkerLimit {
+		return MaxWorkerLimit
 	}
 	return w
 }
 
-// SetMaxWorkers updates the maximum concurrent workers.
+// SetMaxWorkers updates the fixed worker count.
 func (m *Manager) SetMaxWorkers(w int) {
 	if w < 1 {
 		w = 2
 	}
-	if w > 4 {
-		w = 4
+	if w > MaxWorkerLimit {
+		w = MaxWorkerLimit
 	}
 	m.maxWorkers.Store(int32(w))
 	m.signal()
+}
+
+// AutoWorkers reports whether the worker count follows the media sessions.
+func (m *Manager) AutoWorkers() bool { return m.autoWorkers.Load() }
+
+// SetAutoWorkers switches between the automatic and the fixed worker count.
+func (m *Manager) SetAutoWorkers(auto bool) {
+	m.autoWorkers.Store(auto)
+	m.signal()
+}
+
+// EffectiveWorkers returns how many workers the dispatcher may run now. In
+// the fixed mode that is MaxWorkers. In the automatic mode it is one worker
+// per download the media sessions can serve at once (WorkerCapacity), at
+// least minAutoWorkers and at most MaxWorkerLimit, so every account that is
+// added makes the queue faster. Without a configured session, or without a
+// capacity source, the automatic mode falls back to MaxWorkers.
+func (m *Manager) EffectiveWorkers() int {
+	if !m.autoWorkers.Load() || m.workerCapacity == nil {
+		return m.MaxWorkers()
+	}
+	capacity, configured := m.workerCapacity()
+	if !configured {
+		return m.MaxWorkers()
+	}
+	if capacity < minAutoWorkers {
+		return minAutoWorkers
+	}
+	if capacity > MaxWorkerLimit {
+		return MaxWorkerLimit
+	}
+	return capacity
 }
 
 // RateLimit returns the rate limit string (e.g. "5M" or "").
