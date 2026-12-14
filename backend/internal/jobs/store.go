@@ -15,6 +15,13 @@ import (
 // keeps the pipeline testable with fakes.
 
 // Store persists jobs and their items.
+// ItemBatchLister is implemented by a store that lists the items of many jobs
+// in one round trip. The dispatcher reads the queue in batches through it when
+// the store offers it, and asks job by job otherwise.
+type ItemBatchLister interface {
+	ListItemsForJobs(ctx context.Context, jobIDs []string) (map[string][]Item, error)
+}
+
 type Store interface {
 	Create(ctx context.Context, job *Job) error
 	Get(ctx context.Context, id string) (*Job, error)

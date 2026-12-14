@@ -18,6 +18,22 @@ import (
 // driven by the wake signal; the ticker only catches a missed signal.
 const dispatchInterval = 5 * time.Second
 
+// fullScanInterval is how often the dispatcher reads the whole queue. In
+// between it stops reading as soon as it has enough ready work for the free
+// workers, so that a queue of thousands of jobs does not keep a finished
+// worker idle while every job is read. The full pass also completes jobs far
+// down the queue whose items have all ended and refreshes the queue gauges.
+const fullScanInterval = time.Minute
+
+// dispatchBatchSize is how many jobs the dispatcher reads items for in one
+// store round trip.
+const dispatchBatchSize = 200
+
+// candidateJobsPerFreeWorker is how many jobs with ready work the dispatcher
+// collects per free worker before it stops reading the queue. The margin
+// covers items the provider pause does not admit.
+const candidateJobsPerFreeWorker = 4
+
 // storageMonitorInterval is how often the storage health is probed in the background.
 const storageMonitorInterval = 30 * time.Second
 
@@ -231,7 +247,7 @@ func (m *Manager) dispatch(ctx context.Context) {
 		return
 	}
 
-	candidates := m.collectCandidates(ctx)
+	candidates := m.collectCandidatesFor(ctx, maxWorkers-int(m.activeWorkers.Load()))
 	if len(candidates) == 0 {
 		// A free worker with nothing runnable marks a supply-limited moment,
 		// as opposed to one limited by providers or worker capacity.
@@ -298,7 +314,32 @@ func (m *Manager) dispatch(ctx context.Context) {
 	}
 }
 
+// collectCandidates reads the whole queue and returns every job with ready
+// work, in priority order.
 func (m *Manager) collectCandidates(ctx context.Context) []jobCandidate {
+	return m.collectJobCandidates(ctx, 0)
+}
+
+// collectCandidatesFor returns jobs with ready work for free workers. Once
+// per fullScanInterval it reads the whole queue; in between it stops when it
+// holds candidateJobsPerFreeWorker jobs per free worker.
+func (m *Manager) collectCandidatesFor(ctx context.Context, free int) []jobCandidate {
+	now := m.now().UnixNano()
+	last := m.lastFullScan.Load()
+	if last == 0 || time.Duration(now-last) >= fullScanInterval {
+		m.lastFullScan.Store(now)
+		return m.collectJobCandidates(ctx, 0)
+	}
+	if free < 1 {
+		free = 1
+	}
+	return m.collectJobCandidates(ctx, free*candidateJobsPerFreeWorker)
+}
+
+// collectJobCandidates walks the unfinished jobs in priority order. With a
+// positive enough it stops once it holds that many jobs with ready work;
+// zero reads the whole queue.
+func (m *Manager) collectJobCandidates(ctx context.Context, enough int) []jobCandidate {
 	jobs, err := m.store.ListUnfinished(ctx)
 	if err != nil {
 		if ctx.Err() == nil {
@@ -335,20 +376,26 @@ func (m *Manager) collectCandidates(ctx context.Context) []jobCandidate {
 		candidates []jobCandidate
 		readyTotal int
 		heldTotal  int
+		stopped    bool
 	)
 	// Provider availability is decided once per preferred provider and origin
 	// for this pass. It is in-memory state only; nothing is contacted.
 	gates := make(map[string]bool)
+	batch := m.batchItemReader()
 
-	for _, job := range jobs {
+	for index, job := range jobs {
 		if ctx.Err() != nil {
 			return nil
+		}
+		if enough > 0 && len(candidates) >= enough {
+			stopped = true
+			break
 		}
 		if job.Total == 0 && job.Status == StatusQueued {
 			continue // still waiting for the resolver
 		}
 
-		items, err := m.store.ListItems(ctx, job.ID)
+		items, err := batch.items(ctx, jobs, index)
 		if err != nil {
 			if ctx.Err() == nil {
 				m.logger.Error("job items could not be listed",
@@ -442,9 +489,55 @@ func (m *Manager) collectCandidates(ctx context.Context) []jobCandidate {
 		}
 	}
 
-	m.throughput.Gauge("items.ready", int64(readyTotal))
-	m.throughput.Gauge("items.held_for_provider", int64(heldTotal))
+	// A pass that stopped early saw only the head of the queue; the gauges
+	// keep the counts of the last complete one.
+	if !stopped {
+		m.throughput.Gauge("items.ready", int64(readyTotal))
+		m.throughput.Gauge("items.held_for_provider", int64(heldTotal))
+	}
 	return candidates
+}
+
+// itemReader hands the dispatcher the items of one job. With a store that
+// lists many jobs at once it reads dispatchBatchSize jobs ahead per round
+// trip; otherwise it asks for each job on its own.
+type itemReader struct {
+	store   Store
+	batcher ItemBatchLister
+	loaded  map[string][]Item
+	until   int // jobs[:until] have been requested from the batcher
+}
+
+func (m *Manager) batchItemReader() *itemReader {
+	r := &itemReader{store: m.store}
+	r.batcher, _ = m.store.(ItemBatchLister)
+	return r
+}
+
+func (r *itemReader) items(ctx context.Context, jobs []Job, index int) ([]Item, error) {
+	if r.batcher == nil {
+		return r.store.ListItems(ctx, jobs[index].ID)
+	}
+	if index >= r.until {
+		end := index + dispatchBatchSize
+		if end > len(jobs) {
+			end = len(jobs)
+		}
+		ids := make([]string, 0, end-index)
+		for _, job := range jobs[index:end] {
+			ids = append(ids, job.ID)
+		}
+		// A failed batch is reported once, for its first job; the other jobs
+		// of the batch are skipped in this pass, as a job is whose items
+		// could not be read.
+		r.loaded, r.until = nil, end
+		loaded, err := r.batcher.ListItemsForJobs(ctx, ids)
+		if err != nil {
+			return nil, err
+		}
+		r.loaded = loaded
+	}
+	return r.loaded[jobs[index].ID], nil
 }
 
 // providerPrechecker is implemented by an orchestrator that can tell, without
