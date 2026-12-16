@@ -56,6 +56,45 @@ capability are in [Deployment → Container hardening](/deployment#container-har
 the single image and the TrueNAS app are covered in
 [Single-image deployment](/single-image#truenas-custom-app).
 
+## Upgrade to v1.15.0-rc.2
+
+A release candidate on the [development channel](#update-channels): the library
+stays fluid with 250,000 tracks. Use the checksum-verified CLI of the
+[v1.15.0-rc.2 release](https://github.com/Der-Felix/ytmdl/releases/tag/v1.15.0-rc.2);
+only the CLI of this release installs it, those of v1.15.0-rc.1, v1.14.1 and older
+refuse. Run `ytmdlctl update --channel development --target 1.15.0-rc.2 --dry-run` before
+`ytmdlctl update --channel development --target 1.15.0-rc.2`.
+
+The database moves to schema 29. Migrations 27 to 29 add tables, triggers, indexes
+and the extension `pg_trgm`, which belongs to PostgreSQL; no existing row is
+rewritten. Keep a verified backup, because going back to v1.15.0-rc.1 (schema 26)
+or v1.14.1 (schema 25) needs it. Check before the update:
+
+- **First start:** migration 28 fills the index tables once and migration 29 rebuilds
+  some indexes, about 15 seconds with 250,000 tracks on the test machine and longer
+  on slow disks. The server answers only when they are done. Do not stop the
+  container meanwhile; an interrupted migration is rolled back and runs again at
+  the next start.
+- **Time limit of `ytmdlctl`:** it waits 60 seconds for the new backend and then stops
+  it. If the migrations need longer than that, `ytmdlctl recover status` shows the
+  state and `ytmdlctl recover restore` brings back the previous version with its
+  database. The single image has no such limit.
+- **Disk space:** small covers are kept under `/data/cache/covers`, about 60 KiB per
+  album (`MUSICDL_COVER_CACHE_DIR`). The directory needs no backup and can be
+  emptied at any time.
+- **Order of lists:** names are sorted without regard to case, accents and “The” at
+  the beginning, artists also without articles such as “Die”, in existing clients too.
+- **From v1.14.1:** the notes of [v1.15.0-rc.1](#upgrade-to-v1-15-0-rc-1) apply as well.
+
+The release qualifies the same stable sources as v1.15.0-rc.1, up to v1.14.1, with
+Docker and rootless Podman. The step from v1.15.0-rc.1 was rehearsed separately with
+rootless Podman. Preserve private configuration, proxy settings, mounts, cookies
+and the database volume.
+
+With the single image `ghcr.io/der-felix/ytmdl`, set the tag `1.15.0-rc.2` after a
+database backup and recreate the stack; `X.Y`, `X` and `latest` stay on the stable
+release. See [Single-image deployment](/single-image).
+
 ## Upgrade to v1.15.0-rc.1
 
 A release candidate on the [development channel](#update-channels), for

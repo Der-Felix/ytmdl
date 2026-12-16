@@ -1768,7 +1768,7 @@ func runReconcileArtists(ctx context.Context, stdout, stderr io.Writer, stdin io
 	}
 	currentVersion := getEffectiveEnv("YTMDL_VERSION", envVars)
 	if currentVersion == "" {
-		currentVersion = "1.15.0-rc.1"
+		currentVersion = "1.15.0-rc.2"
 	}
 
 	backupDir := subBackupDir
@@ -2186,7 +2186,7 @@ func runMergeArtists(ctx context.Context, stdout, stderr io.Writer, stdin io.Rea
 	}
 	currentVersion := getEffectiveEnv("YTMDL_VERSION", envVars)
 	if currentVersion == "" {
-		currentVersion = "1.15.0-rc.1"
+		currentVersion = "1.15.0-rc.2"
 	}
 
 	backupDir := subBackupDir
