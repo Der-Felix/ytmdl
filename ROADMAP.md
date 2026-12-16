@@ -14,8 +14,9 @@ Work that is in progress or blocks a release.
   release view and the player page were checked with a filled library at desktop
   width and at 375 px. Downloads, subscriptions, settings and playlists were
   brought to the same standard in 1.6.0 but have only been tested, not looked at
-  with a filled library. What remains is that look, from 360 to 1920 px and in
-  both themes, and new documentation screenshots, which still show the old look.
+  with a filled library. What remains is that look, from 360 to 1920 px, and new
+  documentation screenshots, which still show the old look. The web app has a
+  dark theme only.
 
 ## Next
 
