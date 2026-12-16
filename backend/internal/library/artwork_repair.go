@@ -231,14 +231,17 @@ func (s *Service) ApplyReleaseArtwork(ctx context.Context, releaseID string, pre
 		}
 	}
 
-	writtenPath, err := s.library.WriteCover(releaseDir, artwork.Extension(), artwork.Data)
+	var writtenPath string
+	err = s.replaceCover(ctx, releaseID, func() (err error) {
+		writtenPath, err = s.library.WriteCover(releaseDir, artwork.Extension(), artwork.Data)
+		return err
+	})
 	if err != nil {
 		res.Status = RepairStatusFailed
 		res.Message = fmt.Sprintf("Failed to write cover sidecar: %v", err)
 		return res, nil
 	}
 	res.CoverWritten = true
-	s.coverChanged(ctx, releaseID)
 	res.CoverPath = s.library.RelPath(writtenPath)
 
 	// 3. Losslessly update embedded cover in every track file without audio re-encoding

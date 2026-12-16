@@ -149,7 +149,7 @@ type ServiceOptions struct {
 
 // CoverCache keeps small versions of covers.
 type CoverCache interface {
-	Changed(ctx context.Context, kind, id string)
+	Replace(ctx context.Context, kind, id string, change func() error) error
 }
 
 // Service coordinates library reconciliation, maintenance actions, and safe file mutations.
@@ -1035,15 +1035,16 @@ func (s *Service) DeleteRelease(ctx context.Context, releaseID string) error {
 		_ = os.Remove(dir)
 	}
 
-	s.coverChanged(ctx, releaseID)
-	_ = s.catalog.DeleteRelease(ctx, releaseID)
+	_ = s.replaceCover(ctx, releaseID, func() error { return s.catalog.DeleteRelease(ctx, releaseID) })
 	return nil
 }
 
-func (s *Service) coverChanged(ctx context.Context, releaseID string) {
-	if s.covers != nil {
-		s.covers.Changed(ctx, "releases", releaseID)
+// replaceCover runs change, after which the release has another cover or none.
+func (s *Service) replaceCover(ctx context.Context, releaseID string, change func() error) error {
+	if s.covers == nil {
+		return change()
 	}
+	return s.covers.Replace(ctx, "releases", releaseID, change)
 }
 
 // DeleteOrphanIssue deletes an unindexed orphan file identified by its Scan Issue ID.

@@ -206,6 +206,9 @@ func (r *Playlists) GetPlaylistForUser(ctx context.Context, userID, playlistID s
 	if err := rows.Err(); err != nil {
 		return PlaylistDetail{}, wrapDB("get playlist tracks rows", err)
 	}
+	if err := fillCoverHashes(ctx, r.db, "releases", tracks, func(t *PlaylistTrack) (string, *string) { return t.ReleaseID, &t.CoverHash }); err != nil {
+		return PlaylistDetail{}, err
+	}
 
 	return PlaylistDetail{
 		Playlist: p,

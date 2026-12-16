@@ -18,19 +18,27 @@ const (
 	batch         = 500
 )
 
-// Changed is called when the cover of an artist or a release was replaced, or
-// right before either is deleted. It drops what is known and the small versions
-// nobody else shows. It never fails: the sweep catches up on what is left.
-func (s *Service) Changed(ctx context.Context, kind, id string) {
-	if s == nil || id == "" {
-		return
+// Replace runs change, which replaces the cover of an artist or a release or
+// deletes either. Around it, it drops what is known about the old cover and the
+// small versions nobody else shows. Only change can make it fail: the sweep
+// catches up on what is left.
+func (s *Service) Replace(ctx context.Context, kind, id string, change func() error) error {
+	if s == nil {
+		return change()
 	}
+	before := s.forget(ctx, kind, id)
+	err := change()
+	// Somebody may have asked for the old cover in the meantime.
+	s.discard(ctx, append(before, s.forget(ctx, kind, id)...))
+	return err
+}
+
+func (s *Service) forget(ctx context.Context, kind, id string) []string {
 	hashes, err := s.store.ForgetCover(ctx, kind, id)
 	if err != nil {
 		s.logger.Warn("a changed cover could not be noted", logging.KeyOperation, "covers", logging.KeyError, err.Error())
-		return
 	}
-	s.discard(ctx, hashes)
+	return hashes
 }
 
 // discard removes the small versions of covers that are no longer used.

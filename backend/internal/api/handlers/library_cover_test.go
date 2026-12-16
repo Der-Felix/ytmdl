@@ -139,9 +139,21 @@ func TestLibraryCoverAddresses(t *testing.T) {
 	if err := jpeg.Encode(&uploaded, image.NewGray(image.Rect(0, 0, 50, 50)), nil); err != nil {
 		t.Fatal(err)
 	}
-	service.Changed(ctx, "releases", release.ID)
-	if err := catalog.SetCustomArtwork(ctx, "releases", release.ID, uploaded.Bytes()); err != nil {
+	before, err := catalog.CoverSource(ctx, "releases", release.ID)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if err := service.Replace(ctx, "releases", release.ID, func() error {
+		return catalog.SetCustomArtwork(ctx, "releases", release.ID, uploaded.Bytes())
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// A request that read the file before the upload reports it afterwards.
+	if err := catalog.RecordCover(ctx, "releases", release.ID, before.Known, before.UploadedAt); err != nil {
+		t.Fatal(err)
+	}
+	if got := listed("/releases"); got != "" {
+		t.Fatalf("the cover file covers up the uploaded picture: %q", got)
 	}
 	if rec := get(address + "?v=" + hash); rec.Header().Get("Cache-Control") != "private, no-cache" {
 		t.Fatalf("the uploaded cover is kept under the old address: %v", rec.Header())

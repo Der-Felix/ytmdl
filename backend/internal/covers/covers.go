@@ -51,6 +51,9 @@ const (
 	// pixels takes about 40 MB while it is decoded, a PNG about 100 MB.
 	maxPixels = 25_000_000
 
+	// maxReads bounds the original files read at a time.
+	maxReads = 16
+
 	jpegQuality = 82
 	hashLength  = 32
 
@@ -108,6 +111,7 @@ type Service struct {
 	root     string
 	cacheDir string
 	convert  *semaphore.Weighted
+	read     *semaphore.Weighted
 	logger   *slog.Logger
 
 	stop context.CancelFunc
@@ -124,7 +128,7 @@ func New(opts Options) *Service {
 		opts.Concurrency = int64(min(4, max(1, runtime.NumCPU()/2)))
 	}
 	s := &Service{store: opts.Store, root: opts.LibraryRoot, cacheDir: opts.CacheDir,
-		convert: semaphore.NewWeighted(opts.Concurrency), logger: opts.Logger}
+		convert: semaphore.NewWeighted(opts.Concurrency), read: semaphore.NewWeighted(maxReads), logger: opts.Logger}
 	if s.cacheDir != "" {
 		if err := os.MkdirAll(s.cacheDir, 0o755); err != nil {
 			s.logger.Warn("the cover cache cannot be used, covers are converted for every request",
@@ -162,22 +166,27 @@ func (s *Service) Get(ctx context.Context, kind, id string, size int, hash strin
 		}
 	}
 
-	// A list scrolled past quickly asks for many covers and gives up on most;
-	// those leave the queue here and cost nothing.
-	if err := s.convert.Acquire(ctx, 1); err != nil {
-		return Image{}, err
-	}
-	defer s.convert.Release(1)
-
 	src, err := s.store.CoverSource(ctx, kind, id)
 	if err != nil {
 		return Image{}, err
+	}
+	if len(src.Uploaded) == 0 {
+		// A share that does not answer must not hold up conversions and
+		// uploaded images, so reading files has places of its own.
+		if err := s.read.Acquire(ctx, 1); err != nil {
+			return Image{}, err
+		}
+		defer s.read.Release(1)
 	}
 	// The cover can be replaced between reading and recording it. Then the
 	// second attempt sees the new one.
 	for attempt := 0; ; attempt++ {
 		original, known, err := s.original(src, size)
 		if err != nil {
+			// The share may be away: what was made from it still serves.
+			if data := s.cached(src.Known.Hash, size); data != nil {
+				return Image{Data: data, Hash: src.Known.Hash, Current: src.Known.Hash == hash}, nil
+			}
 			return Image{}, err
 		}
 		if known != src.Known {
@@ -198,7 +207,14 @@ func (s *Service) Get(ctx context.Context, kind, id string, size int, hash strin
 		if result.Data = s.cached(known.Hash, size); result.Data != nil {
 			return result, nil
 		}
-		if result.Data, err = shrink(original, size); err != nil {
+		// A list scrolled past quickly asks for many covers and gives up on
+		// most; those leave the queue here.
+		if err := s.convert.Acquire(ctx, 1); err != nil {
+			return Image{}, err
+		}
+		result.Data, err = shrink(original, size)
+		s.convert.Release(1)
+		if err != nil {
 			s.logger.Debug("cover could not be converted", logging.KeyOperation, "covers", logging.KeyError, err.Error())
 			return Image{}, errNoCover
 		}

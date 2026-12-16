@@ -82,7 +82,10 @@ type PersonalMix struct {
 	// CoverReleaseIDs feed /library/{tracks|releases}/{id}/artwork.
 	CoverTrackIDs   []string `json:"cover_track_ids"`
 	CoverReleaseIDs []string `json:"cover_release_ids"`
-	trackIDs        []string
+	// CoverHashes belong to CoverReleaseIDs, in the same order; empty for a
+	// cover that is not known yet.
+	CoverHashes []string `json:"cover_hashes"`
+	trackIDs    []string
 }
 
 // PersonalMixDetail is a mix with its tracks.
@@ -146,6 +149,9 @@ func (c *Catalog) PersonalMixesOn(ctx context.Context, userID string, day time.T
 	for _, ms := range results {
 		mixes = append(mixes, ms...)
 	}
+	if err := fillMixCovers(ctx, c.db, mixes); err != nil {
+		return nil, err
+	}
 	return mixes, nil
 }
 
@@ -195,7 +201,11 @@ func (c *Catalog) PersonalMixOn(ctx context.Context, userID, id string, day time
 		return nil, err
 	}
 	found.TrackCount = len(tracks)
-	return &PersonalMixDetail{PersonalMix: *found, Tracks: tracks}, nil
+	one := []PersonalMix{*found}
+	if err := fillMixCovers(ctx, c.db, one); err != nil {
+		return nil, err
+	}
+	return &PersonalMixDetail{PersonalMix: one[0], Tracks: tracks}, nil
 }
 
 func mixNotFound() error {

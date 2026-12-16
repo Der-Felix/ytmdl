@@ -18,7 +18,7 @@ import { pluralize } from '@/lib/utils/format'
 export function MixCover({ mix, showTitle = true, className }: { mix: PersonalMix; showTitle?: boolean; className?: string }) {
   const releases = mix.cover_release_ids ?? []
   const covers = releases.length > 0
-    ? releases.map((id) => libraryCover('releases', id, 384))
+    ? releases.map((id, index) => libraryCover('releases', id, 384, mix.cover_hashes?.[index]))
     : (mix.cover_track_ids ?? []).map((id) => libraryArtwork('tracks', id))
   const tiles = covers.length > 1 ? Array.from({ length: 4 }, (_, i) => covers[i % covers.length]!) : covers
   return (

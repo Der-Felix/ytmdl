@@ -90,6 +90,7 @@ recording, only tracks with a file, and never a track the user excluded (see
 | `track_count` | int | |
 | `cover_track_ids` | string[] | Up to four, different releases first; feed `/library/tracks/{id}/artwork`. |
 | `cover_release_ids` | string[] | Their releases. |
+| `cover_hashes` | string[] | The `cover_hash` of each of these releases, in the same order; empty while a cover is not known yet. See the [API reference](/api#covers). |
 
 | `kind` | `id` | Title | Group | Source |
 | :--- | :--- | :--- | :--- | :--- |

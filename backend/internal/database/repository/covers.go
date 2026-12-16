@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"time"
 
 	"ytdm/backend/internal/apperr"
@@ -70,13 +71,28 @@ func (c *Catalog) RecordCover(ctx context.Context, kind, id string, known covers
 			ON CONFLICT (kind, entity_id) DO UPDATE SET hash = EXCLUDED.hash, source = '', size_bytes = 0, mtime_ns = 0`,
 			kind, id, known.Hash, uploadedAt)
 	} else {
-		// Only for an entity that still exists: the row is removed with it.
-		_, err = c.db.ExecContext(ctx, `
-			INSERT INTO library_covers (kind, entity_id, hash, source, size_bytes, mtime_ns)
-			SELECT $1, id, $3, $4, $5, $6 FROM `+table+` WHERE id = $2 FOR KEY SHARE
-			ON CONFLICT (kind, entity_id) DO UPDATE SET hash = EXCLUDED.hash, source = EXCLUDED.source,
-			    size_bytes = EXCLUDED.size_bytes, mtime_ns = EXCLUDED.mtime_ns`,
-			kind, id, known.Hash, known.Path, known.Size, known.ModTimeNS)
+		// Only for an entity that still exists, as the row is removed with it,
+		// and only while there is no uploaded image. SetCustomArtwork locks the
+		// entity as well, so the second statement sees an upload that was
+		// finished while this waited.
+		err = c.db.WithTx(ctx, func(tx *sql.Tx) error {
+			var found int
+			err := tx.QueryRowContext(ctx, `SELECT 1 FROM `+table+` WHERE id = $1 FOR KEY SHARE`, id).Scan(&found)
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			_, err = tx.ExecContext(ctx, `
+				INSERT INTO library_covers (kind, entity_id, hash, source, size_bytes, mtime_ns)
+				SELECT $1, $2, $3, $4, $5, $6
+				WHERE NOT EXISTS (SELECT 1 FROM library_artwork WHERE kind = $1 AND entity_id = $2)
+				ON CONFLICT (kind, entity_id) DO UPDATE SET hash = EXCLUDED.hash, source = EXCLUDED.source,
+				    size_bytes = EXCLUDED.size_bytes, mtime_ns = EXCLUDED.mtime_ns`,
+				kind, id, known.Hash, known.Path, known.Size, known.ModTimeNS)
+			return err
+		})
 	}
 	if err != nil {
 		return wrapDB("record the cover", err)
@@ -198,6 +214,24 @@ func fillCoverHashes[T any](ctx context.Context, db *database.DB, kind string, i
 
 func fillTrackCovers(ctx context.Context, db *database.DB, tracks []music.LibraryTrack) error {
 	return fillCoverHashes(ctx, db, "releases", tracks, func(t *music.LibraryTrack) (string, *string) { return t.ReleaseID, &t.CoverHash })
+}
+
+func fillMixCovers(ctx context.Context, db *database.DB, mixes []PersonalMix) error {
+	var ids []string
+	for _, m := range mixes {
+		ids = append(ids, m.CoverReleaseIDs...)
+	}
+	hashes, err := coverHashes(ctx, db, "releases", ids)
+	if err != nil {
+		return err
+	}
+	for i := range mixes {
+		mixes[i].CoverHashes = make([]string, len(mixes[i].CoverReleaseIDs))
+		for j, id := range mixes[i].CoverReleaseIDs {
+			mixes[i].CoverHashes[j] = hashes[id]
+		}
+	}
+	return nil
 }
 
 func fillReleaseCovers(ctx context.Context, db *database.DB, releases []music.LibraryRelease) error {

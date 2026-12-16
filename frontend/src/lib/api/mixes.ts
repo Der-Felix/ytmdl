@@ -14,6 +14,8 @@ export interface PersonalMix {
   /** Up to four tracks for a cover collage, different releases first. */
   cover_track_ids: string[]
   cover_release_ids: string[]
+  /** One per release, empty while a cover is not known yet. */
+  cover_hashes?: string[]
 }
 
 export interface PersonalMixDetail extends PersonalMix {

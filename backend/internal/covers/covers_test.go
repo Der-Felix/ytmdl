@@ -125,6 +125,37 @@ func setup(t *testing.T, cover []byte) (*Service, *memoryStore, string) {
 	return New(Options{Store: store, LibraryRoot: root, CacheDir: filepath.Join(t.TempDir(), "covers"), Concurrency: 2}), store, path
 }
 
+func replaced(t *testing.T, s *Service, id string) {
+	t.Helper()
+	if err := s.Replace(context.Background(), "releases", id, func() error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestCoversOutliveTheShare: with the files away, what was made from them is
+// still shown, and nothing waits for the share that does not need it.
+func TestCoversOutliveTheShare(t *testing.T) {
+	s, store, path := setup(t, jpegOf(t, picture(600, 600, 10)))
+	ctx := context.Background()
+	first, err := s.Get(ctx, "releases", "r1", 128, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Get(ctx, "releases", "r1", 128, ""); err != nil || got.Hash != first.Hash || got.Current {
+		t.Fatalf("without the file: %+v %v", got.Hash, err)
+	}
+	if err := s.read.Acquire(ctx, maxReads); err != nil {
+		t.Fatal(err)
+	}
+	store.uploaded = jpegOf(t, picture(200, 200, 90))
+	if _, err := s.Get(ctx, "artists", "a1", 128, ""); err != nil {
+		t.Fatalf("an uploaded image waited for the share: %v", err)
+	}
+}
+
 func cacheFiles(t *testing.T, s *Service) []string {
 	t.Helper()
 	files, err := filepath.Glob(filepath.Join(s.cacheDir, "*", "*"))
@@ -177,7 +208,7 @@ func TestReplacedCoverIsNeverKeptUnderTheOldAddress(t *testing.T) {
 	if err := os.WriteFile(path, jpegOf(t, picture(700, 700, 200)), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s.Changed(ctx, "releases", "r1")
+	replaced(t, s, "r1")
 	if files := cacheFiles(t, s); len(files) != 0 {
 		t.Fatalf("small versions of the replaced cover are left: %v", files)
 	}
@@ -218,11 +249,11 @@ func TestSharedCoverSurvivesTheDeletionOfOneAlbum(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	s.Changed(ctx, "releases", "r1")
+	replaced(t, s, "r1")
 	if files := cacheFiles(t, s); len(files) != 1 {
 		t.Fatalf("%d small versions, want the one the other album shows", len(files))
 	}
-	s.Changed(ctx, "releases", "r2")
+	replaced(t, s, "r2")
 	if files := cacheFiles(t, s); len(files) != 0 {
 		t.Fatalf("unused small versions are left: %v", files)
 	}
@@ -294,7 +325,7 @@ func bigPNG(t *testing.T) []byte {
 }
 
 func TestAnAbandonedRequestLeavesTheQueue(t *testing.T) {
-	s, store, _ := setup(t, jpegOf(t, picture(600, 600, 10)))
+	s, _, _ := setup(t, jpegOf(t, picture(600, 600, 10)))
 	ctx := context.Background()
 	if err := s.convert.Acquire(ctx, 2); err != nil {
 		t.Fatal(err)
@@ -309,7 +340,7 @@ func TestAnAbandonedRequestLeavesTheQueue(t *testing.T) {
 	if err := <-result; !errors.Is(err, context.Canceled) {
 		t.Fatalf("got %v", err)
 	}
-	if store.reads != 0 {
+	if files := cacheFiles(t, s); len(files) != 0 {
 		t.Fatal("the abandoned request was worked on")
 	}
 }
