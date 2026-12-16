@@ -78,7 +78,7 @@ import YTMDLCore
         self.constrained = constrained ?? { NetworkCost.shared.constrained }
         #if !os(tvOS)
         let left = Self.markedCopies(in: root)
-        if !left.isEmpty { afterwards { _ in for url in left { try? FileManager.default.removeItem(at: url) } } }
+        if !left.isEmpty { afterwards { _ in for url in left { Self.delete(url) } } }
         if constrained == nil {
             NetworkCost.shared.onRelief = { [weak self] in
                 guard let self, phase == .waiting else { return }
@@ -102,8 +102,13 @@ import YTMDLCore
         if self.profile != profile || source !== client {
             detach()
             self.profile = profile; source = client
-            writer = LibraryCopyWriter(directory: root.appendingPathComponent(profile, isDirectory: true))
-            afterwards { $0.removeOthers(than: profile) }
+            let directory = root.appendingPathComponent(profile, isDirectory: true)
+            writer = LibraryCopyWriter(directory: directory)
+            afterwards {
+                $0.removeOthers(than: profile)
+                // Signed in again: a mark that is left was for the session before.
+                try? FileManager.default.removeItem(at: directory.appendingPathComponent(Self.mark))
+            }
         }
         sync()
     }
@@ -152,7 +157,13 @@ import YTMDLCore
     private static let mark = "signed-out"
     private static func markedCopies(in root: URL) -> [URL] {
         ((try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? [])
-            .filter { FileManager.default.fileExists(atPath: $0.appendingPathComponent(mark).path) }
+            .filter { $0.lastPathComponent.hasPrefix(mark) || FileManager.default.fileExists(atPath: $0.appendingPathComponent(mark).path) }
+    }
+    /// Under a name that says so first: the next start ends what was cut short.
+    private static func delete(_ directory: URL) {
+        let leaving = directory.deletingLastPathComponent().appendingPathComponent(mark + "-" + UUID().uuidString, isDirectory: true)
+        let moved = (try? FileManager.default.moveItem(at: directory, to: leaving)) != nil
+        try? FileManager.default.removeItem(at: moved ? leaving : directory)
     }
     /// After signing out: nothing of the library stays on the device. A copy that
     /// somebody signs in to meanwhile begins after this.
@@ -162,7 +173,7 @@ import YTMDLCore
         detach()
         afterwards { _ in
             await writer?.removeAll()
-            try? FileManager.default.removeItem(at: directory)
+            Self.delete(directory)
         }
         await ending?.value
     }

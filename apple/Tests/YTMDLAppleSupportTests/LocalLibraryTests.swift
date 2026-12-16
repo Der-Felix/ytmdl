@@ -5,7 +5,7 @@ import Testing
 
 /// A server with `library.changes` and two tracks.
 private final class ChangesProtocol: URLProtocol, @unchecked Sendable {
-    struct Script: Sendable { var status = 200; var logout = 204; var delay = 0.0; var requests: [String] = []
+    struct Script: Sendable { var status = 200; var logout = 204; var failsAfterAPage = false; var delay = 0.0; var requests: [String] = []
         /// Sign-outs the server was asked for, and how long it takes to answer.
         var logouts = 0, logoutDelay = 0.0 }
     // Tests of this suite run one after the other.
@@ -29,12 +29,14 @@ private final class ChangesProtocol: URLProtocol, @unchecked Sendable {
         var status = 200
         let body: String
         if url.path.hasSuffix("/library/changes") {
-            status = script.status
             let first = !url.query()!.contains("cursor=")
+            // One page with a change, then an error.
+            let half = script.failsAfterAPage && url.query()!.contains("cursor=c1")
+            status = script.failsAfterAPage && !half ? 503 : script.status
             let row = { (id: String, title: String) in #"{"id":"\#(id)","title":"\#(title)","duration_ms":1,"title_key":"\#(title.lowercased())","created_at":"2026-01-01T00:00:00Z"}"# }
-            let tracks = first ? row("t1", "Beta") + "," + row("t2", "Anton") : ""
+            let tracks = first ? row("t1", "Beta") + "," + row("t2", "Anton") : half ? row("t3", "Cäsar") : ""
             body = status == 200
-                ? #"{"data":{"artists":[],"releases":[],"tracks":[\#(tracks)],"deleted":{"artists":[],"releases":[],"tracks":[]}},"meta":{"cursor":"c\#(first ? 1 : 2)","has_more":false,"full":\#(first)}}"#
+                ? #"{"data":{"artists":[],"releases":[],"tracks":[\#(tracks)],"deleted":{"artists":[],"releases":[],"tracks":[]}},"meta":{"cursor":"c\#(first ? 1 : 2)","has_more":\#(half),"full":\#(first)}}"#
                 : #"{"error":{"code":"UNAUTHORIZED","message":"Session expired"}}"#
         } else if url.path.hasSuffix("/library/stats") {
             body = #"{"data":{"total_artists":0,"total_releases":0,"total_tracks":2}}"#
@@ -143,6 +145,17 @@ private final class ChangesProtocol: URLProtocol, @unchecked Sendable {
         ChangesProtocol.set { $0.status = 200 }
         await wait(library) { library.phase == .ready }
     }
+    @Test func aChangeBeforeAFailureReachesTheLists() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = LocalLibrary(root: root, constrained: { false })
+        library.update(client: try client(), userID: "u", available: true)
+        await wait(library) { library.phase == .ready }
+        let revision = library.revision
+        ChangesProtocol.set { $0.failsAfterAPage = true }
+        library.sync()
+        await wait(library) { if case .failed = library.phase { true } else { false } }
+        #expect(library.revision == revision + 1 && library.info?.tracks == 3)
+    }
     @Test func aServerWithoutTheFeatureLeavesNoCopyOfAnotherAccount() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let library = LocalLibrary(root: root, constrained: { false })
@@ -219,6 +232,22 @@ private final class ChangesProtocol: URLProtocol, @unchecked Sendable {
         #expect(stored.count == 1)
         let next = LocalLibrary(root: root, constrained: { false })
         await wait(next) { stored.isEmpty }
+        // Somebody who signs in again keeps the copy at the next start.
+        next.update(client: client, userID: "u", available: true)
+        await wait(next) { next.phase == .ready }
+        next.signOut(server: client.server, userID: "u")
+        next.update(client: client, userID: "u", available: true)
+        await wait(next) { next.phase == .ready }
+        next.detach()
+        let third = LocalLibrary(root: root, constrained: { false })
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(stored.count == 1 && third.phase == .off)
+        await next.remove(server: client.server, userID: "u")
+        #expect(stored.isEmpty)
+        // A removal that was itself cut short goes on.
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("signed-out-1"), withIntermediateDirectories: true)
+        let fourth = LocalLibrary(root: root, constrained: { false })
+        await wait(fourth) { stored.isEmpty }
         // Without a copy there is nothing to mark.
         next.signOut(server: client.server, userID: "u")
         #expect(stored.isEmpty)
