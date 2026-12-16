@@ -95,6 +95,7 @@ struct MobileLibraryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if tabRoot { MobilePageHeader(title: "Bibliothek").padding(.bottom, ListenMetrics.headerGap) }
+                LocalLibraryNotice(library: model.localLibrary).padding(.horizontal, ListenMetrics.pageMargin).padding(.bottom, ListenMetrics.headerGap)
                 LibraryShortcuts().padding(.horizontal, ListenMetrics.pageMargin)
                 albumsHeader.padding(.top, ListenMetrics.sectionSpacing)
                 filterField.padding(.horizontal, ListenMetrics.pageMargin).padding(.top, ListenMetrics.headerGap)

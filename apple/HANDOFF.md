@@ -1,4 +1,4 @@
-# Apple app handoff — preview 0.6.3, build 46
+# Apple app handoff — preview 0.7.0, build 47
 
 The Apple client arrived in `dev` with
 [PR #42](https://github.com/Der-Felix/ytmdl/pull/42) (merged 7 October 2026).
@@ -34,6 +34,32 @@ never run on GitHub (a manually dispatched workflow is only listed once the file
 default branch; a tag triggers it from any commit), no sideloading tool was used to install
 the `.ipa`, and the `.dmg` app was deliberately not launched here because it shares its
 bundle identifier with the installed Mac preview.
+
+## Build 47: local copy of the library (CI only, not installed)
+
+See FEATURES.md "Local copy of the library (build 47)".
+
+- **Core, no UI:** `SQLiteDatabase.swift` wraps the system's SQLite (no dependency).
+  `LibraryChanges.swift` reads a page, `LibraryCopy.swift` has the tables and the actor that
+  writes, `LibrarySync.swift` the protocol, `LibraryReader.swift` lists in the server's order.
+- **Files:** `Application Support/YTMDL/Library/<profile>/copy-<n>.sqlite`, `<profile>` as for the
+  offline library. A complete copy is never rewritten by its successor: that one is a file with a
+  higher number, and the old file goes at the following sync or app start. Do not delete a file
+  somebody reads: the system's SQLite ends such connections with an I/O error.
+- **One transaction** stores a page, its cursor and the time it took. The sorted indexes are built
+  when the copy is complete. A new `LibrarySchema` needs a higher
+  `LibraryCopyWriter.schemaVersion`; the app then fetches a new copy.
+- **Order:** keys are compared as bytes, unknown numbers are 0, the id comes last. Ids of 32 hex
+  digits are stored as 16 bytes (`LibraryID`), which keeps their order.
+- **App:** `LocalLibrary` decides when to sync. `AppModel.applyServerHealth` starts it, so it only
+  ever runs with `library.changes`. A 401 goes through `AppModel.report`. tvOS never calls it.
+- **Tests:** `LibrarySyncTests`, `LocalLibraryTests`; `LibraryServerTests` compares every order,
+  letter and filter with the real server and runs only when asked for:
+
+  ```sh
+  python3 apple/Scripts/library-server.py   # in its own terminal
+  YTMDL_LIBRARY_SERVER=http://127.0.0.1:59590 swift test --package-path apple --filter LibraryServerTests
+  ```
 
 ## Build 46: Apple TV now playing and visible playback (CI only, not installed)
 
@@ -578,6 +604,7 @@ Design reference: [Apple buttons](https://developer.apple.com/design/human-inter
 | API models, origin policy, bounded queue | `Sources/YTMDLCore/` |
 | Isolated audio/network/queue regression tests | `Tests/` |
 | Synthetic UI server and simulator checks | `Scripts/fixture-server.py`, `UITests/PlayerUITests.swift` |
+| Local copy of the library | `SQLiteDatabase.swift`, `LibraryChanges.swift`, `LibraryCopy.swift`, `LibrarySync.swift`, `LibraryReader.swift` in the core; `App/LocalLibrary.swift`, `App/LocalLibraryViews.swift` |
 | Library of 250,000 tracks and measuring runs | `Scripts/library-server.py`, `Scripts/measure.py`, `App/Measurements.swift` |
 
 All app source files are shared with the Swift support test target. If adding

@@ -100,16 +100,20 @@ struct AppNotice: Identifiable, Equatable, Sendable {
 
     /// Server covers of this session, decoded once at the size they are shown.
     let artworkImages = ArtworkImageCache()
+    /// The copy of the library that lists and searches are read from.
+    let localLibrary: LocalLibrary
     /// The covers of genre tiles, remembered per account and server.
     let genreArtwork = GenreArtworkStore()
 
-    init(offlineLibrary: OfflineLibrary? = nil) {
+    init(offlineLibrary: OfflineLibrary? = nil, localLibrary: LocalLibrary? = nil) {
         offline = offlineLibrary ?? OfflineLibrary.shared
+        self.localLibrary = localLibrary ?? LocalLibrary()
         player.offlineLibrary = offline
         genreArtwork.fetch = { [weak self] genre in
             guard let self else { throw CancellationError() }
             return try await self.genreCoverReleases(genre)
         }
+        self.localLibrary.onSessionExpired = { [weak self] in self?.report($0) }
         player.onTrackPlayed = { [weak self] track in
             guard let self else { return }
             listeningHistory.record(track)
@@ -157,6 +161,9 @@ struct AppNotice: Identifiable, Equatable, Sendable {
     func applyServerHealth(_ health: ServerHealth) {
         let before = serverFeatures
         serverFeatures = health.features; serverVersion = health.version; serverHealthKnown = true
+        #if !os(tvOS)
+        if let client, let user { localLibrary.update(client: client, userID: user.id, available: health.features.changes) }
+        #endif
         if !health.features.stations { stationPaging = nil }
         if !health.features.statistics { weekStats = nil }
         if !health.features.preferences { preferences = ListeningPreferences(); preferencesPhase = .idle }
@@ -355,11 +362,11 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         async let favoritePage: Result<[String], any Error> = fetch(client, "/favorites/ids")
         async let genrePage: Result<[String], any Error> = fetch(client, "/library/genres")
         // What the server offers (1.11 `features`); never an error of its own.
-        async let healthPage: Result<ServerHealth, any Error> = fetch(client, "/health")
+        // It is taken over as soon as it is there: the local copy depends on it.
+        let healthTask = Task { await refreshServerFeatures() }
         let (releaseResult, artistResult, playlistResult, favoriteResult, genreResult) = await (releasePage, artistPage, playlistPage, favoritePage, genrePage)
-        let healthResult = await healthPage
+        await healthTask.value
         guard self.generation == generation, self.client === client else { return }
-        if case .success(let health) = healthResult { applyServerHealth(health) }
         var failures: [any Error] = []
         // A genre filter chosen meanwhile owns the album list; only the albums
         // depend on it, the other parts still apply.
@@ -555,9 +562,13 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         catch { failure = error }
         guard self.client === client else { return }
         offline.detach()
+        // From here on no answer of this session is taken over any more.
+        client.invalidate()
+        if let user { await localLibrary.remove(server: client.server, userID: user.id) }
+        guard self.client === client else { return }
         do { if !offlineMode { try client.forget() } } catch { failure = error }
         offlineMode = false; player.offlineOnly = false
-        client.invalidate(); self.client = nil; user = nil; generation = UUID(); clearLibrary(); player.stop()
+        self.client = nil; user = nil; generation = UUID(); clearLibrary(); player.stop()
         scopeListeningSession()
         if let failure { report(failure) }
     }
@@ -569,6 +580,7 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         serverFeatures = .none; serverVersion = nil; serverHealthKnown = false; stationPaging = nil
         preferences = ListeningPreferences(); preferencesPhase = .idle; weekStats = nil
         artistDirectory.reset()
+        localLibrary.detach()
         artworkImages.reset()
         listeningHistory.configure(server: nil, userID: nil, persist: false)
         feed.clear(); feedTask?.task.cancel(); feedTask = nil; stationBatch = nil

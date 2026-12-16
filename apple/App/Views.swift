@@ -231,6 +231,7 @@ struct RootView: View {
     private func measure() async {
         guard model.user != nil, ["127.0.0.1", "localhost"].contains(model.client?.server.url.host ?? "") else { Measurements.report("failed", [:]); return }
         let run = Measurements.shared
+        await Measurements.copy(model)
         try? await Task.sleep(for: .seconds(3))
         Measurements.report("start", ["memory": Measurements.footprint()])
         #if os(iOS)
@@ -793,6 +794,9 @@ struct LibraryView: View {
                     VStack(alignment: .leading, spacing: 8) { collectionShortcuts }
                 }.buttonStyle(.bordered)
                 genrePicker
+                #endif
+                #if !os(tvOS)
+                LocalLibraryNotice(library: model.localLibrary)
                 #endif
                 // A failed load is never shown as an empty library: "Noch keine
                 // Alben" needs an answer from the server with an empty list.

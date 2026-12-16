@@ -72,6 +72,22 @@ extension View {
         print("MEASURED {" + (["\"name\": \"\(name)\""] + fields).joined(separator: ", ") + "}")
         fflush(stdout)
     }
+    /// Waits for the first copy of the library and reports how long it took, the
+    /// most memory meanwhile and what it needs on disk.
+    static func copy(_ model: AppModel) async {
+        let library = model.localLibrary
+        while !model.serverHealthKnown { try? await Task.sleep(for: .milliseconds(20)) }
+        guard model.serverFeatures.changes else { return }
+        let start = ContinuousClock.now, deadline = start + .seconds(600)
+        var most = footprint()
+        while library.phase != .ready, .now < deadline {
+            most = max(most, footprint())
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        guard let info = library.info else { report("copy", ["median": nil, "runs": 1]); return }
+        report("copy", ["median": (ContinuousClock.now - start) / .milliseconds(1), "runs": 1, "memory": most])
+        print("copy: \(info.seconds) s to fetch and store, \(Double(info.bytes) / 1_000_000) MB on disk")
+    }
     /// Repeats a step and reports the median and the slowest time.
     func measure(_ name: String, repeats: Int = 5, open: () -> Void, close: () -> Void) async {
         var times: [Double] = []

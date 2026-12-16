@@ -77,6 +77,8 @@ def main():
     timer.start()
     try:
         for line in process.stdout:
+            if line.startswith('copy: '):
+                print(line.strip(), file=sys.stderr, flush=True)
             if not line.startswith('MEASURED '):
                 continue
             step = json.loads(line.removeprefix('MEASURED '))
@@ -87,7 +89,7 @@ def main():
             cell = lambda key: '' if step.get(key) is None else f'{step[key]:.0f}'
             # A step that did not show anything in time ends its repetitions.
             tried = 'median' in step
-            name = step['name'] + (f' ({step["runs"]:.0f} runs)' if tried and step['runs'] != 5 else '')
+            name = step['name'] + (f' ({step["runs"]:.0f} run{"s" * (step["runs"] != 1)})' if tried and step['runs'] != 5 else '')
             print(f'| {name} | {cell("median") or ("never" if tried else "")} | {cell("slowest")} | {cell("memory")} |', flush=True)
         if late.is_set():
             sys.exit(f'the app did not finish within {options.timeout} seconds')
