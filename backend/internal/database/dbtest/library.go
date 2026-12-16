@@ -1,12 +1,17 @@
 package dbtest
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"fmt"
+	"image"
+	"image/jpeg"
 	"os"
 	"strconv"
 	"testing"
+
+	"ytdm/backend/internal/matcher"
 )
 
 // EnvScale names the environment variable that sets the size of the synthetic
@@ -116,10 +121,18 @@ func SeedLibrary(t testing.TB, db *sql.DB, size LibrarySize) {
 	word := func(i string, seed int) string {
 		return fmt.Sprintf(`(SELECT word FROM library_words WHERE n = 1 + %s)`, rnd(i, strconv.Itoa(seed), strconv.Itoa(len(words))))
 	}
-	// artist(i) favours low numbers: the biggest artist of the target library
-	// has about 160 releases, the median one about seven.
+	// artist(i) gives most picks to four in ten artists, and among those to the
+	// low numbers. In the target library the biggest artist has about 250
+	// releases, and most artists have one, two or none.
 	artist := func(i string, seed int) string {
-		return fmt.Sprintf(`(1 + floor(%d * power(%s / 1000000.0, 1.5)))::int`, size.Artists, rnd(i, strconv.Itoa(seed), "1000000"))
+		pick := rnd(i, strconv.Itoa(seed), "1000000")
+		return fmt.Sprintf(`(1 + CASE WHEN %s < 15 THEN %s ELSE floor(%d * power(%s / 1000000.0, 1.5)) END)::int`,
+			rnd(i, strconv.Itoa(seed+100), "100"), rnd(i, strconv.Itoa(seed+200), strconv.Itoa(size.Artists)), size.Artists*4/10, pick)
+	}
+	// The last 3 % of the releases have no tracks: known, not in the library.
+	filled := size.Releases * 97 / 100
+	trackCount := func(release string) string {
+		return fmt.Sprintf(`CASE WHEN %s <= %d THEN (%d - %s) / %d + 1 ELSE 8 END`, release, filled, size.Tracks, release, filled)
 	}
 
 	for _, step := range []struct {
@@ -134,7 +147,7 @@ func SeedLibrary(t testing.TB, db *sql.DB, size LibrarySize) {
 			FROM generate_series(1, %d) i`, word("i", 1), word("i", 2), size.Artists), nil},
 		{`ALTER TABLE library_artists ADD PRIMARY KEY (i)`, nil},
 		{`INSERT INTO artists (id, name, sort_key, provider, source_id, genres_json, created_at, updated_at)
-			SELECT id, name, regexp_replace(lower(name), '^the ', ''), 'fixture', 'a'||i,
+			SELECT id, name, '', 'fixture', 'a'||i,
 			       CASE WHEN i % 10 = 0 THEN '[]'::jsonb ELSE jsonb_build_array(
 			           (ARRAY['Rock','Pop','Jazz','Schlager','Hip-Hop','Electronic','Folk','Metal','Klassik','Indie'])[1 + i % 10],
 			           (ARRAY['Pop','Soul','Dance','Rap','House','Country','Punk','Oper','Alternative','Blues'])[1 + (i / 10) % 10]) END,
@@ -153,28 +166,27 @@ func SeedLibrary(t testing.TB, db *sql.DB, size LibrarySize) {
 		{`INSERT INTO releases (id, artist_id, title, artists_json, album_artist, release_type, year, track_count, cover_url, provider, source_id, created_at, updated_at)
 			SELECT r.id, a.id, r.title, jsonb_build_array(a.name), a.name,
 			       (ARRAY['album','album','album','single','ep','compilation','live','single','album','remix'])[1 + r.i % 10],
-			       r.year, 8, 'https://covers.example/'||r.i||'.jpg', 'fixture', 'r'||r.i, r.ts, r.ts
+			       r.year, ` + trackCount("r.i") + `, 'https://covers.example/'||r.i||'.jpg', 'fixture', 'r'||r.i, r.ts, r.ts
 			FROM library_releases r JOIN library_artists a ON a.i = r.artist`, nil},
-		// The last 3 % of the releases stay without tracks: known, not in the library.
 		{fmt.Sprintf(`CREATE TEMPORARY TABLE library_tracks AS
 			SELECT i, md5('track'||i) AS id, 1 + (i - 1) %% %d AS release, 1 + (i - 1) / %d AS number,
 			       %s || ' ' || %s || CASE WHEN i %% 3 = 0 THEN ' ' || %s ELSE '' END || CASE WHEN i %% 11 = 0 THEN ' (Remix)' ELSE '' END AS title,
 			       CASE WHEN i %% 5 = 0 THEN %s END AS guest
-			FROM generate_series(1, %d) i`, size.Releases*97/100, size.Releases*97/100,
+			FROM generate_series(1, %d) i`, filled, filled,
 			word("i", 8), word("i", 9), word("i", 10), artist("i", 11), size.Tracks), nil},
 		{fmt.Sprintf(`INSERT INTO tracks (id, release_id, artist_id, title, artists_json, album, album_artist, track_number, track_total, disc_number, disc_total,
 			                    duration_ms, year, isrc, cover_url, identity_key, lyrics_state, created_at, updated_at)
 			SELECT t.id, r.id, a.id, t.title,
 			       CASE WHEN g.name IS NULL THEN jsonb_build_array(a.name) ELSE jsonb_build_array(a.name, g.name) END,
-			       r.title, a.name, t.number, 9, 1, 1, 90000 + %s, r.year,
-			       CASE WHEN t.i %% 4 = 0 THEN '' ELSE 'QZFIX' || lpad(t.i::text, 8, '0') END,
+			       r.title, a.name, t.number, %s, 1, 1, 90000 + %s, r.year,
+			       CASE WHEN t.i %% 7 = 0 THEN '' ELSE 'QZFIX' || lpad(t.i::text, 8, '0') END,
 			       'https://covers.example/'||r.i||'.jpg', 'fixture:'||t.i,
 			       (ARRAY['unknown','available_synced','available_plain','not_found'])[1 + t.i %% 4],
 			       r.ts + t.number * interval '1 second', r.ts + t.number * interval '1 second'
 			FROM library_tracks t
 			JOIN library_releases r ON r.i = t.release
 			JOIN library_artists a ON a.i = r.artist
-			LEFT JOIN library_artists g ON g.i = t.guest`, rnd("t.i", "12", "300000")), nil},
+			LEFT JOIN library_artists g ON g.i = t.guest`, trackCount("r.i"), rnd("t.i", "12", "300000")), nil},
 		{`INSERT INTO files (id, track_id, path, size_bytes, codec, container, bitrate_kbps, sample_rate, channels, duration_ms, created_at, updated_at)
 			SELECT md5('file'||t.i), t.id, 'artist-'||r.artist||'/'||r.year||' - release-'||r.i||'/'||lpad(t.number::text, 2, '0')||' - '||t.i||'.opus',
 			       4000000 + t.i % 3000000, CASE WHEN t.i % 6 = 0 THEN 'aac' ELSE 'opus' END, 'ogg', 160, 48000, 2, 200000, r.ts, r.ts
@@ -182,8 +194,10 @@ func SeedLibrary(t testing.TB, db *sql.DB, size LibrarySize) {
 		{`INSERT INTO track_sources (id, track_id, provider, kind, source_id, created_at)
 			SELECT md5('track_source'||i), id, 'fixture', 'media', 't'||i, now() FROM library_tracks`, nil},
 		{`INSERT INTO track_overrides (track_id, album, album_artist, year)
-			SELECT id, CASE WHEN i % 2 = 0 THEN 'Corrected Album ' || i % 500 END, CASE WHEN i % 4 < 2 THEN 'corrected artist ' || i % 90 END, 1950 + i % 75
-			FROM library_tracks WHERE i % 100 = 7`, nil},
+			SELECT id, CASE WHEN n % 2 = 0 THEN 'Corrected Album ' || n % 300 END, CASE WHEN n % 3 < 2 THEN 'corrected artist ' || n % 90 END, CASE WHEN n % 5 < 4 THEN 1950 + n % 75 END
+			FROM (SELECT id, i / 100 AS n FROM library_tracks WHERE i % 100 = 7) corrected`, nil},
+		{`INSERT INTO library_artwork (kind, entity_id, image) SELECT 'releases', id, $1::bytea FROM library_releases WHERE i % 100 = 50`, []any{uploadedCover(t)}},
+		{`INSERT INTO library_artwork (kind, entity_id, image) SELECT 'artists', id, $1::bytea FROM library_artists WHERE i % 50 = 20`, []any{uploadedCover(t)}},
 		{`INSERT INTO track_placements (id, track_id, release_id, path, disc_number, track_number, title, created_at, updated_at)
 			SELECT md5('placement'||t.i), t.id, r.id, 'placements/'||t.i||'.opus', 1, 20 + t.i % 30, t.title, r.ts, r.ts
 			FROM library_tracks t JOIN library_releases r ON r.i = 1 + (t.release + 17) % (SELECT count(*) FROM library_releases)
@@ -194,9 +208,51 @@ func SeedLibrary(t testing.TB, db *sql.DB, size LibrarySize) {
 			t.Fatalf("seed the library: %v\n%s", err, step.query)
 		}
 	}
+	setArtistSortKeys(t, db)
 	for _, table := range []string{"library_words", "library_artists", "library_releases", "library_tracks"} {
 		if _, err := conn.ExecContext(ctx, `DROP TABLE `+table); err != nil {
 			t.Fatal(err)
 		}
 	}
+}
+
+// setArtistSortKeys fills the column the way the catalogue does.
+func setArtistSortKeys(t testing.TB, db *sql.DB) {
+	t.Helper()
+	rows, err := db.Query(`SELECT id, name FROM artists`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var ids, keys []string
+	for rows.Next() {
+		var id, name string
+		if err := rows.Scan(&id, &name); err != nil {
+			t.Fatal(err)
+		}
+		ids, keys = append(ids, id), append(keys, matcher.NormalizeArtist(name))
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`UPDATE artists a SET sort_key = v.key FROM unnest($1::text[], $2::text[]) AS v(id, key) WHERE a.id = v.id`, ids, keys); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`VACUUM ANALYZE artists`); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// uploadedCover is a small valid image, as an administrator uploads one.
+func uploadedCover(t testing.TB) []byte {
+	t.Helper()
+	img := image.NewGray(image.Rect(0, 0, 300, 300))
+	for i := range img.Pix {
+		img.Pix[i] = uint8(i / 400)
+	}
+	var out bytes.Buffer
+	if err := jpeg.Encode(&out, img, nil); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
 }

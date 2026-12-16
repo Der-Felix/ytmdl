@@ -31,7 +31,8 @@ import (
 const libraryTimeLimit = 100 * time.Millisecond
 
 // scaleRequest is one measured request. overLimit marks a request that is
-// known to miss the limit, so the package that fixes it has to remove the mark.
+// known to miss the limit: it is reported, not failed. Remove the mark with the
+// change that makes the request fast, so that it stays fast.
 type scaleRequest struct {
 	name, path string
 	overLimit  bool
@@ -184,11 +185,12 @@ func writeScaleCovers(t *testing.T, db dbtest.Queryer, root string, n int) {
 	if err := jpeg.Encode(&cover, img, &jpeg.Options{Quality: 90}); err != nil {
 		t.Fatal(err)
 	}
-	for i := 1; i <= n; i++ {
-		rows, err := db.Query(`SELECT DISTINCT regexp_replace(f.path, '/[^/]+$', '') FROM files f JOIN tracks t ON t.id = f.track_id WHERE t.release_id = $1`, dbtest.LibraryID(t, db, "release", i))
+	write := func(release string) {
+		rows, err := db.Query(`SELECT DISTINCT regexp_replace(f.path, '/[^/]+$', '') FROM files f JOIN tracks t ON t.id = f.track_id WHERE t.release_id = $1`, release)
 		if err != nil {
 			t.Fatal(err)
 		}
+		defer rows.Close()
 		for rows.Next() {
 			var dir string
 			if err := rows.Scan(&dir); err != nil {
@@ -205,6 +207,8 @@ func writeScaleCovers(t *testing.T, db dbtest.Queryer, root string, n int) {
 		if err := rows.Err(); err != nil {
 			t.Fatal(err)
 		}
-		rows.Close()
+	}
+	for i := 1; i <= n; i++ {
+		write(dbtest.LibraryID(t, db, "release", i))
 	}
 }
