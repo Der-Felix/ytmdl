@@ -110,3 +110,16 @@ extension LibraryReader {
         return rank
     }
 }
+
+/// The last searches in whole milliseconds, rounded up.
+public struct SearchTimes: Equatable, Sendable {
+    public static let most = 50
+    private var times: [Int] = []
+    public init() {}
+    public mutating func add(_ duration: Duration) {
+        times.append(Int((duration / .milliseconds(1)).rounded(.up)))
+        if times.count > Self.most { times.removeFirst() }
+    }
+    public var median: Int? { times.isEmpty ? nil : times.sorted()[times.count / 2] }
+    public var longest: Int? { times.max() }
+}

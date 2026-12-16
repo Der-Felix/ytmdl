@@ -33,6 +33,10 @@ import YTMDLCore
     private(set) var lists: LibraryReader?
     /// For the search while somebody types, so that it waits for nothing else.
     private(set) var search: LibraryReader?
+    /// How long the last searches of the copy took, from the letter to the hits,
+    /// since the app was started. For the settings.
+    private(set) var searchTimes = SearchTimes()
+    func searched(in duration: Duration) { searchTimes.add(duration) }
     /// Grows with every change of the copy: lists are read again.
     private(set) var revision = 0
 
@@ -108,8 +112,13 @@ import YTMDLCore
         if self.profile != profile || source !== client {
             detach()
             self.profile = profile; source = client
-            writer = LibraryCopyWriter(directory: root.appendingPathComponent(profile, isDirectory: true))
-            afterwards { $0.removeOthers(than: profile) }
+            let directory = root.appendingPathComponent(profile, isDirectory: true)
+            writer = LibraryCopyWriter(directory: directory)
+            afterwards {
+                $0.removeOthers(than: profile)
+                // Signed in again: a mark that is left was for the session before.
+                try? FileManager.default.removeItem(at: directory.appendingPathComponent(Self.mark))
+            }
         }
         sync()
     }
@@ -150,7 +159,7 @@ import YTMDLCore
         if let task { task.cancel(); ending = task }
         task = nil; timer?.cancel(); timer = nil
         profile = nil; source = nil; writer = nil; again = false; insisted = false; failures = 0; damaged = false
-        rows = nil; lists = nil; search = nil; info = nil; copied = LibraryCopyInfo(); expected = nil
+        rows = nil; lists = nil; search = nil; info = nil; searchTimes = SearchTimes(); copied = LibraryCopyInfo(); expected = nil
         phase = .off; revision += 1
     }
     /// The listener signs out, which may take a while or be cut short by the

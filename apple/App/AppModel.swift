@@ -482,7 +482,13 @@ struct AppNotice: Identifiable, Equatable, Sendable {
     /// Names from the copy; nil without one.
     func searchCopy(_ value: String) async throws -> SearchResults? {
         guard searchesCopy, let reader = localLibrary.search else { return nil }
-        do { return try await Self.search(reader, value) }
+        let started = ContinuousClock.now
+        do {
+            let found = try await Self.search(reader, value)
+            // One or two letters are a look into an index and say nothing.
+            if LibraryText.fold(value).unicodeScalars.count > 2 { localLibrary.searched(in: ContinuousClock.now - started) }
+            return found
+        }
         catch let error as SQLiteError { localLibrary.readingFailed(error); return nil }
     }
     /// Not on the main thread, and cancelled with the task that asks.

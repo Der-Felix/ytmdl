@@ -14,6 +14,7 @@ struct LocalLibrarySettings: View {
                 LabeledContent("Inhalt", value: LocalLibraryText.content(info))
                 LabeledContent("Speicherbedarf", value: ByteCountFormatter.string(fromByteCount: info.bytes, countStyle: .file))
                 if info.seconds >= 1 { LabeledContent("Dauer des ersten Abgleichs", value: LocalLibraryText.duration(info.seconds)) }
+                LabeledContent("Suchzeit", value: LocalLibraryText.search(library.searchTimes)).accessibilityIdentifier("local-library-search-time")
             }
             if ![.off, .copying, .checking, .removing].contains(library.phase) {
                 Button(library.info == nil ? "Jetzt laden" : "Jetzt abgleichen", systemImage: "arrow.triangle.2.circlepath") { library.sync(insist: true) }
@@ -73,6 +74,10 @@ enum LocalLibraryText {
             guard let checked = library.info?.checked else { return "Aktuell" }
             return Date.now.timeIntervalSince(checked) < 60 ? "Aktuell" : "Aktuell, zuletzt geprüft " + GermanDates.relative(checked)
         }
+    }
+    static func search(_ times: SearchTimes) -> String {
+        guard let usual = times.median, let longest = times.longest else { return "Noch nicht gemessen" }
+        return "\(usual) ms, längste \(longest) ms"
     }
     static func content(_ info: LibraryCopyInfo) -> String {
         "\(number(info.tracks)) Titel · \(number(info.releases)) Alben · \(number(info.artists)) Künstler"
