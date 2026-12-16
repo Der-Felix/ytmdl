@@ -18,7 +18,7 @@ import (
 func TestLibraryListsByPosition(t *testing.T) {
 	db := dbtest.Open(t)
 	dbtest.SeedLibrary(t, db.DB, dbtest.LibrarySize{Artists: 30, Releases: 60, Tracks: 1200})
-	h := handlers.New(handlers.Dependencies{Catalog: repository.NewCatalog(db)})
+	h := handlers.NewForTest(handlers.Deps{Catalog: repository.NewCatalog(db)})
 	router := chi.NewRouter()
 	router.Get("/artists", h.LibraryArtists)
 	router.Get("/releases", h.LibraryReleases)
