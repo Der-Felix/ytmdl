@@ -155,6 +155,11 @@ func TestLibraryResponseTimes(t *testing.T) {
 		path := "/" + kind + "s/" + scaleCoverOwner(t, db.DB, kind) + "/artwork"
 		measure("cover by "+kind, path)
 	}
+	var uploaded string
+	if err := db.QueryRowContext(t.Context(), `SELECT min(entity_id) FROM library_artwork WHERE kind = 'releases'`).Scan(&uploaded); err != nil {
+		t.Fatal(err)
+	}
+	measure("cover, uploaded", "/releases/"+uploaded+"/artwork")
 	t.Log(strings.Join(lines, "\n"))
 }
 
@@ -166,6 +171,10 @@ func scaleCoverOwner(t *testing.T, db dbtest.Queryer, kind string) string {
 	var id string
 	if err := db.QueryRow(`SELECT `+column+` FROM tracks WHERE release_id = $1 ORDER BY track_number LIMIT 1`, release).Scan(&id); err != nil {
 		t.Fatal(err)
+	}
+	var uploaded bool
+	if err := db.QueryRow(`SELECT EXISTS (SELECT 1 FROM library_artwork WHERE entity_id = $1)`, id).Scan(&uploaded); err != nil || uploaded {
+		t.Fatalf("the %s must show a cover from the disk, uploaded=%v err=%v", kind, uploaded, err)
 	}
 	return id
 }

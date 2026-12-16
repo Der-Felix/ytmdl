@@ -197,8 +197,8 @@ different sizes, guest artists, corrected metadata, placements on further
 releases, names with accents, digits, articles and other scripts, and releases
 without tracks. Times depend on the machine, so compare only runs on the same one,
 and put the table from before and after into the pull request of a change that
-touches lists, search or covers. Covers are read from the local disk; a network
-share is slower.
+touches lists, search or covers. Covers are read from the local disk, uploaded
+ones from the database; a network share is slower.
 
 ## Running Full Stack Locally via Compose
 

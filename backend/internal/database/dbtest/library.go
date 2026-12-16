@@ -123,7 +123,7 @@ func SeedLibrary(t testing.TB, db *sql.DB, size LibrarySize) {
 	}
 	// artist(i) gives most picks to four in ten artists, and among those to the
 	// low numbers. In the target library the biggest artist has about 250
-	// releases, and most artists have one, two or none.
+	// releases, more than half of the artists have three or fewer, one in ten none.
 	artist := func(i string, seed int) string {
 		pick := rnd(i, strconv.Itoa(seed), "1000000")
 		return fmt.Sprintf(`(1 + CASE WHEN %s < 15 THEN %s ELSE floor(%d * power(%s / 1000000.0, 1.5)) END)::int`,
