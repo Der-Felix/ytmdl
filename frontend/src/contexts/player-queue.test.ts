@@ -367,3 +367,62 @@ describe('persisted queues', () => {
     expect(loadPlayerState('u')?.queueContext).toBeNull()
   })
 })
+
+describe('queue origins: the rest of a started list', () => {
+  const listContext = { kind: 'library' as const, title: 'Bibliothek' }
+  const started = () =>
+    run(INITIAL_PLAYER_STATE, {
+      type: 'PLAY_TRACK',
+      payload: { track: album[0]!, queue: album.slice(0, 2), queueIndex: 0, context: listContext },
+    })
+
+  it('joins the end of the context, ahead of autoplay and behind what the user queued', () => {
+    const s = run(
+      started(),
+      { type: 'APPEND_AUTOPLAY', payload: { tracks: [t('r1')] } },
+      { type: 'PLAY_NEXT', payload: { track: t('u1') } },
+      { type: 'APPEND_CONTEXT', payload: { tracks: album.slice(2), context: listContext } },
+    )
+    expect(ids(s.queue)).toEqual(['a1', 'u1', 'a2', 'a3', 'a4', 'a5', 'r1'])
+    expect(origins(s.queue)).toBe('cucccca')
+    expect(s.currentTrack?.id).toBe('a1')
+  })
+
+  it('appends nothing once the queue was started from elsewhere', () => {
+    const replaced = run(started(), {
+      type: 'PLAY_ALBUM',
+      payload: { tracks: [t('b1')], startIndex: 0, context: albumContext },
+    })
+    const s = run(replaced, { type: 'APPEND_CONTEXT', payload: { tracks: album.slice(2), context: listContext } })
+    expect(ids(s.queue)).toEqual(['b1'])
+  })
+
+  it('recognises its list by the very context object, not an equal one', () => {
+    const s = run(started(), {
+      type: 'APPEND_CONTEXT',
+      payload: { tracks: album.slice(2), context: { ...listContext } },
+    })
+    expect(ids(s.queue)).toEqual(['a1', 'a2'])
+  })
+
+  it('mixes the rest in with what is to come when shuffle is on, behind the next title', () => {
+    const tail = Array.from({ length: 20 }, (_, i) => t(`x${i}`))
+    let mixed = false
+    for (let round = 0; round < 20; round++) {
+      let s = run(started(), { type: 'SET_SHUFFLE', payload: true })
+      s = run(s, { type: 'APPEND_CONTEXT', payload: { tracks: tail.slice(0, 10), context: listContext } })
+      s = run(s, { type: 'APPEND_CONTEXT', payload: { tracks: tail.slice(10), context: listContext } })
+      expect(ids(s.queue).slice(0, 2)).toEqual(['a1', 'a2'])
+      expect(ids(s.queue).sort()).toEqual(['a1', 'a2', ...ids(tail)].sort())
+      expect(ids(s.originalQueue)).toEqual(['a1', 'a2', ...ids(tail)])
+      // Titles of the second part among those of the first.
+      if (ids(s.queue).slice(2, 12).some((id) => Number(id.slice(1)) >= 10)) mixed = true
+    }
+    expect(mixed).toBe(true)
+  })
+
+  it('skips titles already queued', () => {
+    const s = run(started(), { type: 'APPEND_CONTEXT', payload: { tracks: album.slice(1), context: listContext } })
+    expect(ids(s.queue)).toEqual(['a1', 'a2', 'a3', 'a4', 'a5'])
+  })
+})

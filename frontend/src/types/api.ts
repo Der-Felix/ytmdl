@@ -26,6 +26,29 @@ export interface ListMeta {
   total?: number
   limit?: number
   offset?: number
+  /** Lists read by position: rows follow behind this page. */
+  has_more?: boolean
+  /** Lists read by position: the position of this page's last row. */
+  next?: string
+}
+
+/** A group of names in a list sorted by a name: '#', 'A' to 'Z' or '…'. */
+export interface ListLetter {
+  letter: string
+  /** Rows before the group. */
+  start: number
+  count: number
+}
+
+/** GET /library/index/{artists|releases|tracks}: the shape of a whole list. */
+export interface ListIndex {
+  total: number
+  /** Distance between two positions, in rows. */
+  step: number
+  /** positions[i] is the position of row (i + 1) * step, counted from one. */
+  positions: string[]
+  /** Empty for lists not sorted by a name. */
+  letters: ListLetter[]
 }
 
 /** The failure envelope. */

@@ -177,6 +177,48 @@ When viewing the **Tracks** tab in the Library, you can combine multiple filters
 - **Release Year (`year`):** Filter by specific four-digit release year.
 - **Favorites (`favorite`):** Filter exclusively to the authenticated user's favorited tracks.
 
+### Browsing long lists
+
+Artists, albums and tracks are one continuous list each, without pages. The
+page itself scrolls; the browser holds only the entries on screen and a few
+around them, and loads further entries in blocks of 100 as they come into
+view. A library of 250,000 tracks scrolls the same as one of 250.
+
+- **Count.** Above every list stands the number of hits for the current filters
+  (while tracks are selected, the number of selected ones).
+- **Letter bar.** A list sorted by a name (artists by name, albums by title or
+  artist, tracks by title, artist or album) has a bar with `#`, A to Z and `…`
+  (other scripts) beside it. A click, a tap or dragging a finger along the bar
+  jumps to the first entry of that letter; the letter of the topmost entry is
+  marked, letters without entries are greyed out. The bar is one Tab stop:
+  the arrow keys move between letters and Enter jumps.
+- **Keyboard.** Each list is one Tab stop. The arrow keys move between entries
+  (left and right too in the album and artist grids), Home and End go to the
+  first and last entry, Page Up and Page Down by a screen. Enter does what a
+  click does: it opens an artist or album and plays a track. Letter keys stay
+  with the player's shortcuts.
+- **Returning.** Back, or reloading the page, returns to the entry that was at
+  the top, also deep in a list before its entries have loaded. Changing a
+  filter, the sort or the search starts at the top.
+- **Old links.** Up to this version the library had pages (24 cards or 50
+  tracks each). A saved link with `page=N` opens at the first entry of that
+  page, and `page` disappears from the address.
+- **Changes underneath.** After deleting or editing a track here, the list
+  reloads where it is instead of jumping to the top. Changes made elsewhere (a
+  running download, a scan, another device) show when the list is opened again
+  or when the server's answer no longer matches its index; until then an entry
+  may appear twice or be missing. What could not be loaded offers *Erneut
+  versuchen*.
+
+**Playing from a row** plays the current filter and order from that track on,
+up to 500 tracks. Playback starts at once with the tracks already loaded; the
+rest is added to the end of that queue without interrupting it.
+
+**Selection** remembers tracks, not rows: a track stays selected while its row
+scrolls out of view, and the actions (*Zur Queue*, *Zur Playlist*,
+*Metadaten bearbeiten*) apply to everything selected. On wide
+screens the checkbox in the column header selects the tracks on screen. A new filter clears the selection.
+
 ### URL & Navigation State
 
 Search queries, filter chips, view tabs, and sort parameters are automatically reflected in browser URL query parameters (`/library?view=tracks&q=...&sort=title&order=asc`). Browser Back and Forward buttons accurately restore search state without interrupting persistent audio playback in the MiniPlayer.

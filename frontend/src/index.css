@@ -127,6 +127,9 @@
     /* Everything fixed to the bottom edge; the page pads by this much so
        nothing ends up behind the bars. */
     --bottom-chrome: calc(var(--bottom-nav-height) + var(--player-height));
+    /* Height of the sticky page header, which phones have (AppShell); what
+       sticks to the top of a page sits below it. */
+    --app-header-height: 0px;
 
     --sidebar: transparent;
     --sidebar-foreground: var(--foreground);
@@ -145,6 +148,12 @@
 
     @media (width >= 40rem) {
         --player-height: calc(5.375rem + var(--player-inset));
+    }
+}
+
+@media (width < 48rem) {
+    :root {
+        --app-header-height: calc(3.5rem + env(safe-area-inset-top));
     }
 }
 

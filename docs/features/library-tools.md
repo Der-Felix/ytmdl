@@ -17,7 +17,8 @@ that list. Favorites and listening statistics are scoped to the list owner.
 
 ## Selection and metadata
 
-Checkboxes select the displayed tracks (up to 100 per library page). Selected
+Checkboxes select tracks in the library's track list; a track stays selected
+while its row scrolls out of view, until a filter changes. Selected
 tracks can be queued together or added atomically to a manual playlist. Existing
 members are skipped while new members retain selection order. Administrators can
 edit album, album artist, artist names and year together. Only checked fields

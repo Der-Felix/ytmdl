@@ -64,6 +64,10 @@ function stubFetch(routes: Routes): Call[] {
   return calls
 }
 
+function listIndex(total: number, letters: { letter: string; start: number; count: number }[] = []) {
+  return { total, step: 1000, positions: [], letters }
+}
+
 function baseRoutes(): Routes {
   const artists: LibraryArtist[] = [
     {
@@ -145,6 +149,10 @@ function baseRoutes(): Routes {
     'GET /api/v1/library/artists': () => ({ body: { data: artists, meta: { count: 1, total: 1 } } }),
     'GET /api/v1/library/releases': () => ({ body: { data: releases, meta: { count: 1, total: 1 } } }),
     'GET /api/v1/library/tracks': () => ({ body: { data: tracks, meta: { count: 1, total: 1 } } }),
+    // The lists load by position: the index tells their length and letters.
+    'GET /api/v1/library/index/artists': () => ({ body: { data: listIndex(1, [{ letter: 'D', start: 0, count: 1 }]) } }),
+    'GET /api/v1/library/index/releases': () => ({ body: { data: listIndex(1) } }),
+    'GET /api/v1/library/index/tracks': () => ({ body: { data: listIndex(1) } }),
     'GET /api/v1/library/genres': () => ({ body: { data: [] } }),
     'GET /api/v1/library/stats': () => ({ body: { data: stats } }),
     'GET /api/v1/library/scan': () => ({ body: { data: scanResult } }),
@@ -342,6 +350,7 @@ describe('Library Page', () => {
     routes['GET /api/v1/library/tracks'] = () => ({
       body: { data: [], meta: { count: 0, total: 0 } },
     })
+    routes['GET /api/v1/library/index/tracks'] = () => ({ body: { data: listIndex(0) } })
     stubFetch(routes)
 
     setTestURL('/library?view=tracks&q=Nonexistent')

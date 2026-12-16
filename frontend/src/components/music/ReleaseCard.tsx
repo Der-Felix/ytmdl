@@ -41,7 +41,7 @@ function ReleaseCard({ release, provider, href, isLocal }: ReleaseCardProps) {
           href={targetHref}
           className="focus-ring block rounded-md after:absolute after:inset-0 after:content-['']"
         >
-          <span className="line-clamp-2 font-heading text-sm leading-snug font-medium text-foreground">
+          <span className="line-clamp-2 break-words font-heading text-sm leading-snug font-medium text-foreground">
             {release.title}
           </span>
         </Link>
