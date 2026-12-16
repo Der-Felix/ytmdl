@@ -258,7 +258,7 @@ const (
 		a.genres_json, a.created_at,
 		(SELECT COUNT(*) FROM releases ar WHERE ar.artist_id = a.id),
 		(SELECT COUNT(*) FROM tracks ct WHERE ct.artist_id = a.id),
-		(SELECT COALESCE(SUM(cf.size_bytes), 0) FROM tracks ct JOIN files cf ON cf.track_id = ct.id WHERE ct.artist_id = a.id)`
+		(SELECT COALESCE(SUM(cf.size_bytes), 0) FROM track_index ct JOIN files cf ON cf.track_id = ct.track_id WHERE ct.artist_id = a.id)`
 
 	releaseListColumns = `r.id, r.title, r.artists_json, r.album_artist, r.release_type, r.year,
 		r.release_date, r.track_count, r.cover_url, r.provider, r.source_id, r.source_url,

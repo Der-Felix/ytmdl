@@ -2,12 +2,14 @@ package handlers
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
 	"image/jpeg"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -79,6 +81,7 @@ func TestLibraryResponseTimes(t *testing.T) {
 	})
 	router.Route("/api/v1/library", func(lib chi.Router) {
 		lib.Get("/search", h.LibrarySearch)
+		lib.Get("/changes", h.LibraryChanges)
 		lib.Get("/genres", h.LibraryGenres)
 		lib.Get("/artists", h.LibraryArtists)
 		lib.Get("/releases", h.LibraryReleases)
@@ -94,7 +97,7 @@ func TestLibraryResponseTimes(t *testing.T) {
 	requests := []scaleRequest{
 		{"artists by name", "/artists?limit=24", false},
 		{"artists by name, last page", fmt.Sprintf("/artists?limit=24&offset=%d", lastPage(size.Artists, 24)), false},
-		{"artists by release count", "/artists?limit=24&sort=release_count", true},
+		{"artists by release count", "/artists?limit=24&sort=release_count", false},
 		{"artists, search", "/artists?limit=24&q=bra", false},
 		{"releases by date", "/releases?limit=24", false},
 		{"releases by title", "/releases?limit=24&sort=title", false},
@@ -210,6 +213,44 @@ func TestLibraryResponseTimes(t *testing.T) {
 		hash, _, _ := strings.Cut(strings.Trim(rec.Header().Get("ETag"), `"`), "-")
 		measure(fmt.Sprintf("cover, %d px", size), path+"?v="+hash)
 	}
+
+	// A whole copy of the library, then only what changed.
+	cursor, pages, plain, zipped, copied := "", 0, 0, 0, time.Duration(0)
+	var slowest time.Duration
+	for more := true; more; pages++ {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/library/changes?limit=5000&cursor="+cursor, nil)
+		req.Header.Set("Accept-Encoding", "gzip")
+		rec := httptest.NewRecorder()
+		t0 := time.Now()
+		router.ServeHTTP(rec, req)
+		took := time.Since(t0)
+		copied, slowest, zipped = copied+took, max(slowest, took), zipped+rec.Body.Len()
+		unzipped, err := gzip.NewReader(rec.Body)
+		if err != nil {
+			t.Fatalf("copy: status %d: %v", rec.Code, err)
+		}
+		body, err := io.ReadAll(unzipped)
+		if err != nil {
+			t.Fatal(err)
+		}
+		plain += len(body)
+		var answer struct {
+			Meta struct {
+				Cursor  string `json:"cursor"`
+				HasMore bool   `json:"has_more"`
+			} `json:"meta"`
+		}
+		if err := json.Unmarshal(body, &answer); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("copy: status %d: %v", rec.Code, err)
+		}
+		cursor, more = answer.Meta.Cursor, answer.Meta.HasMore
+	}
+	lines = append(lines, fmt.Sprintf("| whole copy, %d pages (together, slowest) | %d | %d | %d, zipped %d |", pages, copied.Milliseconds(), slowest.Milliseconds(), plain/1024, zipped/1024))
+	measure("changes, none", "/changes?cursor="+cursor)
+	if _, err := db.Exec(`UPDATE tracks SET title = title || '.' WHERE id IN (SELECT id FROM tracks ORDER BY id LIMIT 1000)`); err != nil {
+		t.Fatal(err)
+	}
+	measure("changes, 1,000 tracks", "/changes?cursor="+cursor)
 	t.Log(strings.Join(lines, "\n"))
 }
 

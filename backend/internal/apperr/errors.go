@@ -69,6 +69,10 @@ const (
 	CodeSessionRateLimited   Code = "SESSION_RATE_LIMITED"
 	CodeInternal             Code = "INTERNAL_ERROR"
 
+	// CodeSyncCursorExpired is a cursor of /library/changes that can no longer be
+	// continued. The client has to fetch the library anew.
+	CodeSyncCursorExpired Code = "SYNC_CURSOR_EXPIRED"
+
 	// CodeSetupTokenInvalid is a first-admin setup without the setup token
 	// the server wrote to its log, or with a wrong one.
 	CodeSetupTokenInvalid Code = "SETUP_TOKEN_INVALID"
@@ -214,6 +218,8 @@ func HTTPStatus(code Code) int {
 		CodeMediaAgeRestricted, CodeMediaPremiumRequired, CodeMediaUnavailable:
 		return http.StatusUnprocessableEntity
 
+	case CodeSyncCursorExpired:
+		return http.StatusGone
 	case CodeUnauthenticated, CodeInvalidCredentials:
 		return http.StatusUnauthorized
 	case CodeForbidden, CodeCSRFInvalid, CodeSetupTokenInvalid:

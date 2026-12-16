@@ -121,7 +121,8 @@ migration 0023 adds the table of listening exclusions; migration 0024 adds the
 search index of stored lyrics; migration 0025 adds the account label of a media
 session; migration 0026 records which account created a download job;
 migration 0027 adds the table of known cover hashes; migration 0028 adds the
-tables that library searches and lists read, filled and kept by triggers.
+tables that library searches and lists read, filled and kept by triggers;
+migration 0029 adds the list of library changes for clients that keep a copy.
 The schema is additive: upgrading preserves existing
 identities, audio and playlists and never removes candidates automatically.
 Upgrades from supported older schemas require a verified database backup;

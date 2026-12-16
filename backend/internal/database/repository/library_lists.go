@@ -160,7 +160,7 @@ var trackOrders = map[string]listOrder{
 	"recent":       {keys: []sortKey{text("i.created_at")}, desc: true},
 	"title":        {keys: []sortKey{text("i.title_key")}, byName: true},
 	"artist":       {keys: []sortKey{text("i.artist_key"), text("i.title_key")}, byName: true},
-	"album":        {keys: []sortKey{text("i.album_key"), text("i.artist_key"), number("i.disc_number"), number("i.track_number")}, byName: true},
+	"album":        {keys: []sortKey{text("i.album_key"), text("i.artist_key"), text("COALESCE(i.release_id, '')"), number("i.disc_number"), number("i.track_number")}, byName: true},
 	"year":         {keys: []sortKey{number("i.year"), text("i.title_key")}, desc: true},
 	"duration":     {keys: []sortKey{number("i.duration_ms"), text("i.title_key")}, desc: true},
 	"track_number": {keys: []sortKey{number("i.disc_number"), number("i.track_number"), text("i.title_key")}},
@@ -247,14 +247,15 @@ func (c *Catalog) trackList(ctx context.Context, filter TrackListFilter) (*libra
 			// "desc" the worst hits first, still with the newest first.
 			rank := "(" + searchRank(len(l.args)+1) + ")"
 			l.arg(folded.text)
-			if !strings.EqualFold(strings.TrimSpace(filter.Order), "desc") {
+			worst := strings.EqualFold(strings.TrimSpace(filter.Order), "desc")
+			if !worst {
 				rank = "(-" + rank + ")"
 			}
 			// The rank depends on the direction and on what was searched, so a
 			// position is only good for both.
 			hash := fnv.New64a()
 			_, _ = hash.Write([]byte(folded.text))
-			l.sort, l.desc = "relevance"+strings.ToLower(strings.TrimSpace(filter.Order))+strconv.FormatUint(hash.Sum64(), 36), true
+			l.sort, l.desc = fmt.Sprintf("relevance %t %x", worst, hash.Sum64()), true
 			l.orderArgs = 1
 			l.keys = append([]sortKey{number(rank)}, l.keys...)
 		}

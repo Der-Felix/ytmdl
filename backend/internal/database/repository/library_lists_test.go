@@ -251,6 +251,37 @@ func TestIndexLettersFitTheNames(t *testing.T) {
 	}
 }
 
+// TestAlbumsWithTheSameNameStayApart: two releases with the same title and
+// artist are listed one after the other, not track by track.
+func TestAlbumsWithTheSameNameStayApart(t *testing.T) {
+	db := dbtest.Open(t)
+	dbtest.SeedLibrary(t, db.DB, dbtest.LibrarySize{Artists: 5, Releases: 20, Tracks: 300})
+	if _, err := db.Exec(`
+		UPDATE releases SET title = 'Greatest Hits', album_artist = 'Various Artists';
+		UPDATE tracks SET album = 'Greatest Hits', album_artist = 'Various Artists';
+		DELETE FROM track_overrides`); err != nil {
+		t.Fatal(err)
+	}
+	seen, last := map[string]bool{}, ""
+	for after, more := "", true; more; {
+		tracks, window, err := repository.NewCatalog(db).TrackWindow(context.Background(), repository.TrackListFilter{Sort: "album", Limit: 100, After: after})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, track := range tracks {
+			if track.ReleaseID != last && seen[track.ReleaseID] {
+				t.Fatalf("release %s is listed in two places", track.ReleaseID)
+			}
+			last = track.ReleaseID
+			seen[last] = true
+		}
+		after, more = window.Next, window.More
+	}
+	if len(seen) < 10 {
+		t.Fatalf("only %d releases in the list", len(seen))
+	}
+}
+
 func TestWindowRefusesForeignPositions(t *testing.T) {
 	db := dbtest.Open(t)
 	dbtest.SeedLibrary(t, db.DB, dbtest.LibrarySize{Artists: 5, Releases: 20, Tracks: 150})

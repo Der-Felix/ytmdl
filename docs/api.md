@@ -192,6 +192,7 @@ Playlists and favorites are strictly scoped to the authenticated user.
 | `GET` | `/api/v1/library/releases` | User | Local releases list, see [Lists](#lists). Filters: `q`, `artist_id`, `release_type`, `year`, `genre`, `genre_missing=true`, and `in_library=true` for only releases with at least one track in the library (`track_count_in_library > 0`); without it, releases known only from a download attempt or a subscription are listed too. |
 | `GET` | `/api/v1/library/releases/{id}` | User | Local release detail with track listing and multi-disc grouping. |
 | `GET` | `/api/v1/library/tracks` | User | Local tracks list, see [Lists](#lists). Filters: `q`, `artist_id`, `release_id`, `year`, `genre`, `genre_missing=true`, `lyrics_state`, `favorite=true`. |
+| `GET` | `/api/v1/library/changes` | User | The whole library, then only what changed, for clients that keep a copy. See [Keeping a copy](#keeping-a-copy). |
 | `GET` | `/api/v1/library/index/{artists\|releases\|tracks}` | User | Length, letters and positions of a whole list. See [Lists](#lists). |
 | `GET` | `/api/v1/library/tracks/{id}` | User | Technical audio inspector (bitrate, sample rate, channels, codec). |
 | `GET`/`HEAD` | `/api/v1/library/tracks/{id}/stream` | User | Stream track audio (supports HTTP 206 Partial Content range requests). |
@@ -274,8 +275,93 @@ track, so every list and every client has the same order:
 5. Names of nothing but symbols come first, then digits, then A to Z, then other
    scripts in the order of their characters.
 
-Lists by artist are then sorted by title, lists by album by artist, disc and track
-number, and all of them finally by id, so that the order is the same every time.
+Lists by artist are then sorted by title, lists by album by artist, release, disc and
+track number, and all of them finally by id, so that the order is the same every time.
+
+### Keeping a copy
+
+Available when `/health` lists `library.changes`. A client fetches the library once
+and after that only what changed.
+
+```
+GET /api/v1/library/changes?limit=5000
+GET /api/v1/library/changes?limit=5000&cursor=eyJz…
+{"data": {
+   "artists":  [{"id", "name", "sort_key", "genres", "cover_hash", "created_at"}],
+   "releases": [{"id", "artist_id", "title", "album_artist", "release_type", "year",
+                 "title_key", "artist_key", "cover_hash", "created_at"}],
+   "tracks":   [{"id", "release_id", "artist_id", "title", "artists", "album", "album_artist",
+                 "disc_number", "track_number", "duration_ms", "year", "lyrics_state", "codec",
+                 "size_bytes", "title_key", "album_key", "artist_key", "created_at"}],
+   "deleted":  {"artists": ["id"], "releases": ["id"], "tracks": ["id"]}},
+ "meta": {"cursor": "eyJz…", "has_more": true, "full": true}}
+```
+
+**How to use it**
+
+1. Begin without `cursor` and with an empty copy. The library arrives in pages of
+   `limit` rows (2,000 by default, at most 5,000): artists, then releases, then
+   tracks. `full` is `true` for these pages.
+2. Apply each page in one step: store every row under its `id`, replacing what is
+   there, remove the ids in `deleted`, and save `cursor` with it. Removing an unknown
+   id is not an error. Always use the latest `cursor`, also when a page was empty.
+3. Repeat while `has_more` is `true`. The last pages (`full` is `false`) have what
+   changed during the copy. Until `has_more` is `false`, a row may name an artist or
+   a release that has not arrived yet.
+4. Later, ask again with the saved cursor: at the start of the app, on returning to
+   the foreground, or when the event stream reports a finished job.
+
+A row is always complete and has the state of now; several changes of one track
+arrive as one or more identical rows. An interrupted copy goes on with the saved
+cursor.
+
+**Rows**
+
+- Empty values are left out: a missing `year`, `disc_number` or `track_number` is
+  unknown, a track without `codec` has no file, and one without `release_id` belongs
+  to no release.
+- A track without `artists` has its `album_artist` as the only one. An empty list
+  means that no artist is known.
+- `album` and `album_artist` are those of the track, with corrections applied. They
+  can differ from the title and artist of its release.
+- The cover of a track is that of its release. `cover_hash` is missing until the
+  server has made the cover once, see [Covers](#covers).
+- Play counts, favorites and playlists belong to an account and are not part of this.
+
+**Sorting like the server.** Compare the keys byte by byte as UTF-8, not with the
+rules of a language, and compare the `id` last (see [Sort order](#sort-order)). A
+list in descending order is exactly the reverse of the ascending one: every key
+descends, the `id` too. Dates, years and durations descend by default in the server's
+lists, everything else ascends.
+
+| List | Order |
+| :--- | :--- |
+| artists by name | `sort_key`, `id` |
+| releases by title / artist / year | `title_key`, `id` / `artist_key`, `title_key`, `id` / `year`, `title_key`, `id` |
+| tracks by title / artist | `title_key`, `id` / `artist_key`, `title_key`, `id` |
+| tracks by album | `album_key`, `artist_key`, `release_id`, `disc_number`, `track_number`, `id` |
+| tracks by year / duration | `year`, `title_key`, `id` / `duration_ms`, `title_key`, `id` |
+| tracks by track number | `disc_number`, `track_number`, `title_key`, `id` |
+
+A missing number counts as 0, a missing key or id as empty. Dates are sorted by
+`created_at`, then `id`. Artists by number of releases can only be sorted by the
+server.
+
+The letter of a key: `#` when its first character comes before `a`, `A` to `Z` for a
+letter, `…` for everything behind `z`.
+
+**Errors**
+
+| Answer | Meaning | What to do |
+| :--- | :--- | :--- |
+| `410 SYNC_CURSOR_EXPIRED` | The cursor is older than 90 days, or the server's database was replaced by a backup that does not know it. | Fetch the library again without `cursor`. Keep showing the old copy until the new one is complete, then replace it. |
+| `400 INVALID_REQUEST` | The cursor is malformed, or `limit` is. | With a valid `limit`: fetch the library again without `cursor`. |
+| `401 UNAUTHENTICATED` | Signed out. | Sign in. The cursor stays valid. |
+
+Any other failure leaves the cursor as it is: try again later. The answer is
+compressed when the request has `Accept-Encoding: gzip`, which makes it about a fifth
+as large. A library of 250,000 tracks is about 125 MB, 23 MB compressed, in 58 pages
+of 5,000 rows.
 
 ### Covers
 
