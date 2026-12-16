@@ -1011,9 +1011,12 @@ final class PlayerUITests: XCTestCase {
         let pin = app.buttons["An Start anheften"].firstMatch
         XCTAssertTrue(pin.waitForExistence(timeout: 5))
         pin.tap()
-        let notice = app.descendants(matching: .any)["app-notice"]
-        XCTAssertTrue(notice.waitForExistence(timeout: 5))
-        XCTAssertGreaterThan(notice.frame.minY, app.navigationBars.firstMatch.frame.maxY, "The confirmation never covers the navigation bar.")
+        guard let pushed = try screenWithNotice(app),
+              let notice = firstElement(in: pushed, where: { $0.identifier == "app-notice" })
+        else { return XCTFail("Pinning confirms briefly.") }
+        guard let bar = firstElement(in: pushed, where: { $0.elementType == .navigationBar })
+        else { return XCTFail("The pushed page has a navigation bar.") }
+        XCTAssertGreaterThan(notice.frame.minY, bar.frame.maxY, "The confirmation never covers the navigation bar.")
         attach(app, name: "Tablet confirmation on a pushed page")
         // Unpinned again, so Start keeps its defaults for the other tests.
         app.buttons["genre-page-more"].tap()
