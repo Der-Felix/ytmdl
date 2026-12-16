@@ -19,7 +19,7 @@ import { listeningHistory } from '@/lib/api/libraryTools'
 import type { HistoryTrack } from '@/lib/api/libraryTools'
 import { personalMixes } from '@/lib/api/mixes'
 import type { PersonalMix } from '@/lib/api/mixes'
-import { libraryArtwork } from '@/lib/artwork'
+import { libraryCover, trackCover } from '@/lib/artwork'
 import { Link, paths } from '@/lib/router'
 import { formatPlaybackTime, formatRelative, joinArtists } from '@/lib/utils/format'
 import type { LibraryRelease } from '@/types/api'
@@ -139,7 +139,7 @@ function ContinueListening() {
       <Panel className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
         <div className="flex min-w-0 flex-1 items-center gap-4">
           <Cover
-            src={libraryArtwork('tracks', currentTrack.id)}
+            src={trackCover(currentTrack, 384)}
             fallbackSrc={currentTrack.cover_url}
             alt=""
             className="size-16 shrink-0 rounded-xl sm:size-20"
@@ -261,7 +261,7 @@ function HistorySection({ state, onRetry }: { state: AsyncState<HistoryTrack[]>;
                 <div className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2">
                   <span className="relative shrink-0">
                     <Cover
-                      src={libraryArtwork('tracks', track.id)}
+                      src={trackCover(track, 384)}
                       fallbackSrc={track.cover_url}
                       alt=""
                       className="size-10 rounded-lg"
@@ -329,7 +329,7 @@ function NewReleasesSection({ state, onRetry }: { state: AsyncState<LibraryRelea
                 className="focus-ring block space-y-2 rounded-xl"
               >
                 <Cover
-                  src={libraryArtwork('releases', release.id)}
+                  src={libraryCover('releases', release.id, 384, release.cover_hash)}
                   fallbackSrc={release.cover_url}
                   alt=""
                   className="w-full rounded-xl"

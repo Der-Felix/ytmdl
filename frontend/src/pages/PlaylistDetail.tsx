@@ -17,7 +17,7 @@ import { PlaylistArtwork } from '@/components/music/PlaylistArtwork'
 import { TrackAlbumLink, TrackArtistLink } from '@/components/music/TrackLinks'
 import { isRowGesture } from '@/lib/track-row'
 import { TrackMenu } from '@/components/music/TrackMenu'
-import { libraryArtwork } from '@/lib/artwork'
+import { trackCover } from '@/lib/artwork'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -393,7 +393,7 @@ export function PlaylistDetail({ id }: PlaylistDetailProps) {
                 <Button variant="ghost" size="icon" className={`size-11 shrink-0 rounded-full ${isCurrent ? 'bg-primary/15 text-primary' : ''}`} aria-label={`${pt.title} ${isPlaying ? 'pausieren' : 'abspielen'}`} onClick={() => handlePlayTrack(pt, index)}>
                   {isPlaying ? <Pause className="size-4 fill-current" /> : <Play className="size-4 fill-current" />}
                 </Button>
-                <Cover src={libraryArtwork('tracks', pt.id)} alt="" className="size-12 shrink-0 rounded-lg sm:size-14" />
+                <Cover src={trackCover(pt, 128)} alt="" className="size-12 shrink-0 rounded-lg sm:size-14" />
                 <div className="min-w-0 flex-1">
                   <button type="button" onClick={() => handlePlayTrack(pt, index)} className={`focus-ring block max-w-full cursor-pointer truncate rounded-lg text-left text-base font-medium ${isCurrent ? 'text-primary' : ''}`}>{pt.title}</button>
                   <span className="block truncate text-sm text-muted-foreground"><TrackArtistLink track={pt} /> <span className="hidden sm:inline">· {pt.album ? <TrackAlbumLink track={pt} /> : 'Ohne Album'}</span></span>

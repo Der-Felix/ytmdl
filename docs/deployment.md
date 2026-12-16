@@ -538,7 +538,8 @@ Sichern lassen sich Katalog und Bibliothek getrennt. Der Datenbank-Dump enthält
 **nur** den Katalog (Nutzer, Künstler, Alben, Tracks, Jobs, Playlists, Audits) —
 die Audiodateien unter `./music` und optionale Dateien unter `./data`
 (z. B. `cookies.txt`, hochgeladene Session-Cookies) müssen separat gesichert
-werden.
+werden. `./data/cache` braucht keine Sicherung: Dort liegen nur verkleinerte
+Cover, die der Server bei Bedarf neu erzeugt.
 
 ```sh
 # Datenbank sichern

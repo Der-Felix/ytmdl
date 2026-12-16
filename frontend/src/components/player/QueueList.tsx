@@ -8,7 +8,7 @@ import { ArrowDown, ArrowUp, GripVertical, Radio, Sparkles, X } from 'lucide-rea
 import { Cover } from '@/components/music/Cover'
 import { moveQueueEntry, queueOrigin } from '@/contexts/player-reducer'
 import { usePlayerActions, usePlayerState } from '@/hooks/usePlayer'
-import { libraryArtwork } from '@/lib/artwork'
+import { trackCover } from '@/lib/artwork'
 import type { QueueContext, QueueTrack } from '@/lib/audio/types'
 import { cn } from '@/lib/utils'
 import { formatDuration, joinArtists } from '@/lib/utils/format'
@@ -248,7 +248,7 @@ function QueueRow({ id, track, index, total, section, isPlaying }: QueueRowProps
           )}
         </span>
         <Cover
-          src={libraryArtwork('tracks', track.id)}
+          src={trackCover(track, 128)}
           fallbackSrc={track.cover_url}
           alt=""
           shape="square"

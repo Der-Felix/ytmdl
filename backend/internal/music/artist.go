@@ -40,6 +40,9 @@ type Artist struct {
 	SourceID  string `json:"source_id"`
 	SourceURL string `json:"source_url"`
 	ImageURL  string `json:"image_url,omitempty"`
+	// CoverHash names the local picture in the address of its small versions;
+	// empty for an artist outside the library and while it is not known yet.
+	CoverHash string `json:"cover_hash,omitempty"`
 
 	// Sources attached to this canonical artist (Schema 9+).
 	Sources []ArtistSource `json:"sources,omitempty"`

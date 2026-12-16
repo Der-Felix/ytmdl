@@ -619,6 +619,9 @@ func (r *Playlists) ListFavoriteTracks(ctx context.Context, userID string) ([]mu
 	if err := rows.Err(); err != nil {
 		return nil, wrapDB("list favorite tracks rows", err)
 	}
+	if err := fillTrackCovers(ctx, r.db, out); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 

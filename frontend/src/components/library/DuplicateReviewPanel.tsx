@@ -34,7 +34,7 @@ import {
   type DuplicateGroup,
   type DuplicateReview,
 } from '@/lib/api/libraryTools'
-import { libraryArtwork } from '@/lib/artwork'
+import { trackCover } from '@/lib/artwork'
 import {
   deletionSelection,
   duplicateSwipe,
@@ -448,7 +448,7 @@ function DuplicateComparison({
       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
       <div className="flex gap-4 items-start">
         <Cover
-          src={libraryArtwork('tracks', track.id)}
+          src={trackCover(track, 128)}
           fallbackSrc={track.cover_url}
           alt={track.title}
           className="size-20 sm:size-28 shrink-0 rounded-xl"
@@ -710,7 +710,7 @@ function DuplicateComparison({
               >
                 <div className="duplicate-review-art">
                   <Cover
-                    src={libraryArtwork('tracks', challenger.id)}
+                    src={trackCover(challenger, 128)}
                     fallbackSrc={challenger.cover_url}
                     alt={challenger.title}
                     className="size-full rounded-none border-0"

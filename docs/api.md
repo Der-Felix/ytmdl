@@ -195,6 +195,8 @@ Playlists and favorites are strictly scoped to the authenticated user.
 | `GET` | `/api/v1/library/tracks/{id}` | User | Technical audio inspector (bitrate, sample rate, channels, codec). |
 | `GET`/`HEAD` | `/api/v1/library/tracks/{id}/stream` | User | Stream track audio (supports HTTP 206 Partial Content range requests). |
 | `GET`/`HEAD` | `/api/v1/library/files/{id}/stream` | User | Stream audio file by file ID. |
+| `GET`/`HEAD` | `/api/v1/library/{artists\|releases\|tracks}/{id}/artwork` | User | The cover in its original size. |
+| `GET`/`HEAD` | `/api/v1/library/{artists\|releases}/{id}/cover/{size}` | User | Small version of a cover, `size` is `128`, `384` or `800` pixels. See [Covers](#covers). |
 | `GET` | `/api/v1/library/tracks/{id}/lyrics` | User | Retrieve synchronized or plain lyrics for a track. |
 | `POST` | `/api/v1/library/tracks/{id}/lyrics/refresh` | User | Re-query lyrics provider chain (LRCLIB -> YTM -> Genius). |
 | `DELETE` | `/api/v1/library/tracks/{id}/lyrics` | User | Delete lyrics and remove sidecar file. |
@@ -208,6 +210,27 @@ Playlists and favorites are strictly scoped to the authenticated user.
 | `GET` | `/api/v1/library/scan` | User | Read-only reconciliation scan: physical files vs. database (`files` table), including legacy/orphan issues. |
 | `POST` | `/api/v1/library/scan` | User | Start a background reconciliation scan. |
 | `DELETE` | `/api/v1/library/scan/issues/{id}` | **Admin** | Resolve a specific orphan/legacy scan issue (may quarantine the unreferenced file). |
+
+### Covers
+
+Available when `/health` lists `library.covers`.
+
+`GET /api/v1/library/releases/{id}/cover/384?v={cover_hash}` answers with a JPEG
+whose longer side has at most 384 pixels; smaller originals are not enlarged. The
+sizes are 128 (rows), 384 (grids) and 800 (large views).
+
+- Artists, releases and tracks in library answers carry `cover_hash`, 32
+  hexadecimal characters that change with the image. The cover of a track is that
+  of its release: use the track's `release_id`, so that an album loads one image.
+- With the current hash in `v` the answer is `Cache-Control: private,
+  max-age=31536000, immutable`: keep it and never ask again. A new cover has a new
+  hash and so a new address.
+- `cover_hash` is missing until the cover has been shown once and right after it was
+  replaced. Ask without `v` then: the answer is the current image with `ETag` and
+  `no-cache`. An outdated `v` gets the same answer, never an error.
+- `400` for another size or a malformed `v`, `404` when there is no cover.
+
+`/artwork` remains for the original.
 
 ---
 

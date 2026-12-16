@@ -141,8 +141,15 @@ type ServiceOptions struct {
 	Audit          AuditStore
 	Providers      *provider.Registry
 	ArtworkFetcher *metadata.ArtworkFetcher
-	Logger         *slog.Logger
-	Concurrency    int
+	// Covers is optional; it is told when the cover of a release changes.
+	Covers      CoverCache
+	Logger      *slog.Logger
+	Concurrency int
+}
+
+// CoverCache keeps small versions of covers.
+type CoverCache interface {
+	Changed(ctx context.Context, kind, id string)
 }
 
 // Service coordinates library reconciliation, maintenance actions, and safe file mutations.
@@ -166,6 +173,7 @@ type Service struct {
 	auditRepo      AuditStore
 	providers      *provider.Registry
 	artworkFetcher *metadata.ArtworkFetcher
+	covers         CoverCache
 	logger         *slog.Logger
 	concurrency    int
 
@@ -236,6 +244,7 @@ func NewService(opts ServiceOptions) (*Service, error) {
 		auditRepo:      opts.Audit,
 		providers:      opts.Providers,
 		artworkFetcher: fetcher,
+		covers:         opts.Covers,
 		logger:         logger,
 		concurrency:    concurrency,
 		locks:          NewKeyedMutex(),
@@ -1026,8 +1035,15 @@ func (s *Service) DeleteRelease(ctx context.Context, releaseID string) error {
 		_ = os.Remove(dir)
 	}
 
+	s.coverChanged(ctx, releaseID)
 	_ = s.catalog.DeleteRelease(ctx, releaseID)
 	return nil
+}
+
+func (s *Service) coverChanged(ctx context.Context, releaseID string) {
+	if s.covers != nil {
+		s.covers.Changed(ctx, "releases", releaseID)
+	}
 }
 
 // DeleteOrphanIssue deletes an unindexed orphan file identified by its Scan Issue ID.

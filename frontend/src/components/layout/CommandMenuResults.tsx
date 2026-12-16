@@ -5,7 +5,7 @@ import { TrackMenu } from '@/components/music/TrackMenu'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { resultValue } from '@/hooks/useCommandSearch'
 import type { CommandSearch } from '@/hooks/useCommandSearch'
-import { libraryArtwork } from '@/lib/artwork'
+import { libraryCover, trackCover } from '@/lib/artwork'
 import { formatDuration, formatYear, joinArtists, pluralize } from '@/lib/utils/format'
 import type { LibraryTrack } from '@/types/api'
 
@@ -44,7 +44,7 @@ export function ResultGroups({ search, currentTrackId, onPlay, onQueue, onOpen, 
               >
                 <span className="relative size-9 shrink-0">
                   <Cover
-                    src={libraryArtwork('tracks', track.id)}
+                    src={trackCover(track, 128)}
                     fallbackSrc={track.cover_url}
                     alt=""
                     className="size-9 rounded-md"
@@ -115,7 +115,7 @@ export function ResultGroups({ search, currentTrackId, onPlay, onQueue, onOpen, 
             >
               <Cover
                 src={artist.image_url}
-                fallbackSrc={libraryArtwork('artists', artist.id)}
+                fallbackSrc={libraryCover('artists', artist.id, 128, artist.cover_hash)}
                 alt=""
                 shape="circle"
                 className="size-9 shrink-0"
@@ -135,7 +135,7 @@ export function ResultGroups({ search, currentTrackId, onPlay, onQueue, onOpen, 
               onSelect={() => onOpen(hrefs.release(release.id))}
             >
               <Cover
-                src={libraryArtwork('releases', release.id)}
+                src={libraryCover('releases', release.id, 128, release.cover_hash)}
                 fallbackSrc={release.cover_url}
                 alt=""
                 className="size-9 shrink-0 rounded-md"

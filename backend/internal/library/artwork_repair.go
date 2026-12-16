@@ -238,6 +238,7 @@ func (s *Service) ApplyReleaseArtwork(ctx context.Context, releaseID string, pre
 		return res, nil
 	}
 	res.CoverWritten = true
+	s.coverChanged(ctx, releaseID)
 	res.CoverPath = s.library.RelPath(writtenPath)
 
 	// 3. Losslessly update embedded cover in every track file without audio re-encoding

@@ -257,6 +257,10 @@ func NewRouter(opts RouterOptions) (http.Handler, error) {
 					library.Get("/"+kind+"/{id}/artwork", h.LibraryArtwork(kind))
 					library.Head("/"+kind+"/{id}/artwork", h.LibraryArtwork(kind))
 				}
+				for _, kind := range []string{"artists", "releases"} {
+					library.Get("/"+kind+"/{id}/cover/{size}", h.LibraryCover(kind))
+					library.Head("/"+kind+"/{id}/cover/{size}", h.LibraryCover(kind))
+				}
 				library.Get("/search", h.LibrarySearch)
 				library.Get("/artists", h.LibraryArtists)
 				library.Get("/artists/{id}", h.LibraryArtistDetail)

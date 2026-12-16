@@ -150,7 +150,7 @@ const server = http.createServer((req, res) => {
       res.end(audio)
       return
     }
-    if (p.endsWith('/artwork')) {
+    if (p.endsWith('/artwork') || p.includes('/cover/')) {
       res.writeHead(200, { 'Content-Type': 'image/svg+xml' })
       res.end(
         '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#b43b65"/></svg>',

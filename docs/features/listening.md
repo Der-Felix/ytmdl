@@ -24,7 +24,8 @@ signing in anew rather than keeping an answer from before:
 ```json
 {"data": {"status": "ok", "version": "…", "uptime_seconds": 42, "checks": {…},
   "features": ["mixes.groups", "mixes.artist", "mixes.decade", "mixes.favorites", "mixes.daypart",
-               "radio.seeds", "radio.station", "history.stats", "search.lyrics", "listening.preferences"]}}
+               "radio.seeds", "radio.station", "history.stats", "search.lyrics", "listening.preferences",
+               "library.covers"]}}
 ```
 
 | Feature | Meaning |
@@ -36,6 +37,7 @@ signing in anew rather than keeping an answer from before:
 | `history.stats` | `GET /history/stats` exists. |
 | `search.lyrics` | `/library/search` returns the `lyrics` group. |
 | `listening.preferences` | `/listening-preferences` exists, and mixes and radio honour it. |
+| `library.covers` | `/library/{artists\|releases}/{id}/cover/{size}` exists, and library answers carry `cover_hash`. See the [API reference](/api#covers). |
 
 A server without `features` (1.10.1 and older) has none of them. Check the
 flag rather than probing: such a server answers a path it does not know with

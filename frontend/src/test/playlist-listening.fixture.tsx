@@ -18,7 +18,7 @@ it('builds a bounded collage with distinct same-origin artwork and an empty fall
   const { rerender } = render(<PlaylistArtwork name="Fixture" tracks={tracks} />)
   const cover = screen.getByLabelText('Cover der Playlist Fixture')
   expect(cover.querySelectorAll('img').length).toBe(4)
-  expect(cover.querySelector('img')?.getAttribute('src')).toBe('/api/v1/library/tracks/track-1/artwork')
+  expect(cover.querySelector('img')?.getAttribute('src')).toBe('/api/v1/library/releases/release-1/cover/384')
   rerender(<PlaylistArtwork name="Fixture" tracks={[]} />)
   expect(screen.getByLabelText('Cover der Playlist Fixture').querySelectorAll('img').length).toBe(0)
 })

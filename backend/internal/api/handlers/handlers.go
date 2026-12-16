@@ -21,6 +21,7 @@ import (
 	"ytdm/backend/internal/api/response"
 	"ytdm/backend/internal/apperr"
 	"ytdm/backend/internal/auth"
+	"ytdm/backend/internal/covers"
 	"ytdm/backend/internal/database/repository"
 	"ytdm/backend/internal/discography"
 	"ytdm/backend/internal/identitymigration"
@@ -57,6 +58,7 @@ type Deps struct {
 	Files          *repository.Files
 	Settings       *settings.Service
 	Library        *storage.Library
+	Covers         *covers.Service
 	LibraryService *library.Service
 	Identity       *identitymigration.Migrator
 	Resolver       *resolve.Service
