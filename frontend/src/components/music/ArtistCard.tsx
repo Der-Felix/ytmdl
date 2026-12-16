@@ -53,7 +53,7 @@ function ArtistCard({ artist, href, isLocal }: ArtistCardProps) {
           className="focus-ring rounded-md after:absolute after:inset-0 after:rounded-2xl after:content-['']"
         >
           <span
-            className="line-clamp-2 font-heading text-[0.9375rem] leading-snug font-semibold text-foreground"
+            className="line-clamp-2 break-words font-heading text-[0.9375rem] leading-snug font-semibold text-foreground"
             title={artist.name}
           >
             {artist.name}

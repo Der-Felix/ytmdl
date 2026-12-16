@@ -57,14 +57,37 @@ export function historyStateWithDepth(state: unknown, depth: number): Record<str
   return { ...base, [DEPTH_KEY]: depth }
 }
 
+/** Names a history entry, so that a page can keep something for it alone. */
+const ENTRY_KEY = 'ytmdlEntry'
+
+/**
+ * The name of the current history entry. Back, Forward and a reload come back
+ * to the same one; a followed link or a typed address makes a new one. An entry
+ * the app did not create gets its name here.
+ */
+export function historyEntryId(): string {
+  const state: unknown = window.history.state
+  const base = state && typeof state === 'object' ? (state as Record<string, unknown>) : {}
+  const id = base[ENTRY_KEY]
+  if (typeof id === 'string') return id
+  const created = newEntryId()
+  window.history.replaceState({ ...base, [ENTRY_KEY]: created }, '')
+  return created
+}
+
+/** Not crypto.randomUUID: that is missing on plain-HTTP addresses. */
+function newEntryId(): string {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 10)
+}
+
 /** Navigates to a new path and notifies every subscriber. */
 export function navigate(to: string, options: { replace?: boolean } = {}): void {
   if (to === currentHref()) return
 
   const fromPath = window.location.pathname
   const depth = entryDepth(window.history.state)
-  if (options.replace) window.history.replaceState(historyStateWithDepth(null, depth), '', to)
-  else window.history.pushState(historyStateWithDepth(null, depth + 1), '', to)
+  if (options.replace) window.history.replaceState({ ...historyStateWithDepth(null, depth), [ENTRY_KEY]: historyEntryId() }, '', to)
+  else window.history.pushState({ ...historyStateWithDepth(null, depth + 1), [ENTRY_KEY]: newEntryId() }, '', to)
 
   window.dispatchEvent(new Event(NAVIGATION_EVENT))
 

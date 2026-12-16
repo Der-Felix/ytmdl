@@ -31,6 +31,7 @@ The frontend web application utilizes the following direct production dependenci
 | `clsx`, `tailwind-merge` | Class name utilities | MIT | https://github.com/lukeed/clsx |
 | `class-variance-authority` | Component variant styling | MIT | https://cva.style |
 | `@fontsource-variable/geist` | Typography | MIT / SIL OFL | https://fontsource.org |
+| `@tanstack/react-virtual` | List virtualisation | MIT | https://tanstack.com/virtual |
 
 ## Documentation Tooling
 

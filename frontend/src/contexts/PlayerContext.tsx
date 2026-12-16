@@ -86,6 +86,13 @@ export interface PlayerActionsContextValue {
   playNext: (tracks: LibraryTrack | LibraryTrack[]) => void
   playQueueIndex: (index: number) => void
   addToQueue: (tracks: LibraryTrack[] | LibraryTrack) => void
+  /**
+   * Appends tracks of the started list to its context entries, silently and
+   * only while `context` (the object passed when it started) is still current.
+   */
+  appendToContext: (tracks: LibraryTrack[], context: QueueContext) => void
+  /** Whether the queue is still the one started with this very context object. */
+  isCurrentContext: (context: QueueContext) => boolean
   removeFromQueue: (index: number) => void
   reorderQueue: (fromIndex: number, toIndex: number) => void
   clearQueue: () => void
@@ -917,6 +924,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'PLAY_QUEUE_INDEX', payload: { index } })
   }, [reportSkipBefore])
 
+  const appendToContextAction = useCallback((tracks: LibraryTrack[], context: QueueContext) => {
+    dispatch({ type: 'APPEND_CONTEXT', payload: { tracks, context } })
+  }, [])
+
+  const isCurrentContext = useCallback((context: QueueContext) => stateRef.current.queueContext === context, [])
+
   const addToQueueAction = useCallback((tracks: LibraryTrack[] | LibraryTrack) => {
     dispatch({ type: 'ADD_TO_QUEUE', payload: { tracks } })
     const list = Array.isArray(tracks) ? tracks : [tracks]
@@ -1132,6 +1145,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       playNext: playNextAction,
       playQueueIndex: playQueueIndexAction,
       addToQueue: addToQueueAction,
+      appendToContext: appendToContextAction,
+      isCurrentContext,
       removeFromQueue: removeFromQueueAction,
       reorderQueue: reorderQueueAction,
       clearQueue: clearQueueAction,
@@ -1186,6 +1201,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       playNextAction,
       playQueueIndexAction,
       addToQueueAction,
+      appendToContextAction,
+      isCurrentContext,
       removeFromQueueAction,
       reorderQueueAction,
       clearQueueAction,

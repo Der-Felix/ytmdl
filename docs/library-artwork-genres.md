@@ -20,7 +20,7 @@ Administrators can open a library artist and choose **Genres bearbeiten**.
 Enter up to 20 comma-separated labels, each up to 80 characters; saving an empty
 field removes the assignment. These are shared library metadata, not audio-file
 tag edits. They apply to that artist's releases and tracks. The Genre selector
-on the library filters artists, releases and tracks before pagination, preserves
+on the library filters artists, releases and tracks before they are listed, preserves
 the selection between tabs and includes **Ohne Genre** for unassigned entries.
 Provider-supplied genres seed unassigned artists but never replace a manual
 assignment, including an explicitly cleared assignment. Artist reconciliation
