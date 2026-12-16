@@ -1,0 +1,210 @@
+package handlers
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"ytdm/backend/internal/api/middleware"
+	"ytdm/backend/internal/auth"
+	"ytdm/backend/internal/database/dbtest"
+	"ytdm/backend/internal/database/repository"
+	"ytdm/backend/internal/storage"
+)
+
+// libraryTimeLimit is the server time a list or a search may take on the
+// target library. It is enforced only at that size and without the race
+// detector; the ordinary run uses a small library and checks the answers.
+const libraryTimeLimit = 100 * time.Millisecond
+
+// scaleRequest is one measured request. overLimit marks a request that is
+// known to miss the limit, so the package that fixes it has to remove the mark.
+type scaleRequest struct {
+	name, path string
+	overLimit  bool
+}
+
+// TestLibraryResponseTimes sends the requests of the library pages to the
+// real handlers on the synthetic library and logs median and slowest server
+// time of each (docs/development.md, "Measuring response times").
+func TestLibraryResponseTimes(t *testing.T) {
+	if testing.Short() {
+		t.Skip("library scale test")
+	}
+	size := dbtest.LibraryScale(t)
+	db := dbtest.Open(t)
+	started := time.Now()
+	dbtest.SeedLibrary(t, db.DB, size)
+	t.Logf("library of %d tracks, %d releases and %d artists built in %v", size.Tracks, size.Releases, size.Artists, time.Since(started).Round(time.Millisecond))
+
+	ctx := context.Background()
+	if _, err := db.ExecContext(ctx, `INSERT INTO users(id,username,password_hash,role,enabled,created_at,updated_at) VALUES('scale_u','scale_u','hash','user',true,now(),now())`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO favorite_tracks(user_id,track_id,created_at) SELECT 'scale_u', id, now() FROM tracks ORDER BY id LIMIT 1000`); err != nil {
+		t.Fatal(err)
+	}
+
+	root := t.TempDir()
+	lib, err := storage.NewLibrary(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const covers = 24
+	writeScaleCovers(t, db.DB, root, covers)
+
+	h := NewForTest(Deps{Catalog: repository.NewCatalog(db), Files: repository.NewFiles(db), Library: lib})
+	router := chi.NewRouter()
+	router.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r.WithContext(middleware.ContextWithUser(r.Context(), &auth.User{ID: "scale_u", Enabled: true})))
+		})
+	})
+	router.Route("/api/v1/library", func(lib chi.Router) {
+		lib.Get("/search", h.LibrarySearch)
+		lib.Get("/genres", h.LibraryGenres)
+		lib.Get("/artists", h.LibraryArtists)
+		lib.Get("/releases", h.LibraryReleases)
+		lib.Get("/tracks", h.LibraryTracks)
+		for _, kind := range []string{"artists", "releases", "tracks"} {
+			lib.Get("/"+kind+"/{id}/artwork", h.LibraryArtwork(kind))
+		}
+	})
+
+	lastPage := func(rows, limit int) int { return max(0, rows-limit) }
+	requests := []scaleRequest{
+		{"artists by name", "/artists?limit=24", true},
+		{"artists by name, last page", fmt.Sprintf("/artists?limit=24&offset=%d", lastPage(size.Artists, 24)), true},
+		{"artists by release count", "/artists?limit=24&sort=release_count", true},
+		{"artists, search", "/artists?limit=24&q=bra", true},
+		{"releases by date", "/releases?limit=24", true},
+		{"releases by title", "/releases?limit=24&sort=title", true},
+		{"releases by title, last page", fmt.Sprintf("/releases?limit=24&sort=title&offset=%d", lastPage(size.Releases, 24)), true},
+		{"releases by artist", "/releases?limit=24&sort=artist", true},
+		{"releases by year", "/releases?limit=24&sort=year", true},
+		{"releases with tracks, albums", "/releases?limit=24&in_library=true&release_type=album", true},
+		{"releases, genre", "/releases?limit=24&genre=Jazz", true},
+		{"releases, search", "/releases?limit=24&q=bra", true},
+		{"tracks by date", "/tracks?limit=50", false},
+		{"tracks by title", "/tracks?limit=50&sort=title", true},
+		{"tracks by title, middle", fmt.Sprintf("/tracks?limit=50&sort=title&offset=%d", size.Tracks/2), true},
+		{"tracks by title, last page", fmt.Sprintf("/tracks?limit=50&sort=title&offset=%d", lastPage(size.Tracks, 50)), true},
+		{"tracks by artist", "/tracks?limit=50&sort=artist", true},
+		{"tracks by album", "/tracks?limit=50&sort=album", true},
+		{"tracks by year", "/tracks?limit=50&sort=year", true},
+		{"tracks by duration", "/tracks?limit=50&sort=duration", true},
+		{"tracks, genre", "/tracks?limit=50&genre=Jazz", false},
+		{"tracks, favourites", "/tracks?limit=50&favorite=true", false},
+		{"tracks, search, common", "/tracks?limit=50&q=bra&sort=relevance", true},
+		{"tracks, search, rare", "/tracks?limit=50&q=motörhead&sort=relevance", true},
+		{"search, common", "/search?q=bra&limit=5&lyrics=false", true},
+		{"search, two letters", "/search?q=br&limit=5&lyrics=false", true},
+		{"search, rare", "/search?q=motörhead&limit=5&lyrics=false", true},
+		{"search, nothing found", "/search?q=qqqzzz&limit=5&lyrics=false", true},
+		{"genres", "/genres", false},
+	}
+
+	const rounds = 7
+	lines := []string{"", "| Request | Median ms | Slowest ms | Answer KiB |", "| :--- | ---: | ---: | ---: |"}
+	measure := func(name, path string) time.Duration {
+		t.Helper()
+		times, bytesSent := make([]time.Duration, 0, rounds), 0
+		for range rounds {
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/library"+path, nil)
+			rec := httptest.NewRecorder()
+			t0 := time.Now()
+			router.ServeHTTP(rec, req)
+			times = append(times, time.Since(t0))
+			bytesSent = rec.Body.Len()
+			if rec.Code != http.StatusOK {
+				t.Errorf("%s: status %d: %.200s", name, rec.Code, rec.Body.String())
+				return 0
+			}
+		}
+		slices.Sort(times)
+		lines = append(lines, fmt.Sprintf("| %s | %.1f | %.1f | %.1f |", name,
+			float64(times[rounds/2].Microseconds())/1000, float64(times[rounds-1].Microseconds())/1000, float64(bytesSent)/1024))
+		return times[rounds/2]
+	}
+	enforce := size.Full() && !raceEnabled
+	for _, r := range requests {
+		median := measure(r.name, r.path)
+		switch {
+		case !enforce:
+		case median > libraryTimeLimit && !r.overLimit:
+			t.Errorf("%s took %v, want at most %v", r.name, median, libraryTimeLimit)
+		case median <= libraryTimeLimit && r.overLimit:
+			t.Logf("%s meets the limit now (%v): remove its overLimit mark", r.name, median)
+		}
+	}
+	for _, kind := range []string{"release", "artist", "track"} {
+		path := "/" + kind + "s/" + scaleCoverOwner(t, db.DB, kind) + "/artwork"
+		measure("cover by "+kind, path)
+	}
+	t.Log(strings.Join(lines, "\n"))
+}
+
+// scaleCoverOwner returns an entity whose release has a cover on disk.
+func scaleCoverOwner(t *testing.T, db dbtest.Queryer, kind string) string {
+	t.Helper()
+	release := dbtest.LibraryID(t, db, "release", 1)
+	column := map[string]string{"release": "release_id", "artist": "artist_id", "track": "id"}[kind]
+	var id string
+	if err := db.QueryRow(`SELECT `+column+` FROM tracks WHERE release_id = $1 ORDER BY track_number LIMIT 1`, release).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+// writeScaleCovers puts a cover of 1200 by 1200 pixels, the size providers
+// deliver, next to the files of the first n releases.
+func writeScaleCovers(t *testing.T, db dbtest.Queryer, root string, n int) {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 1200, 1200))
+	for y := range 1200 {
+		for x := range 1200 {
+			grain := uint8((x*7919 ^ y*104729) % 23)
+			img.Set(x, y, color.RGBA{uint8(x/6) + grain, uint8(y/6) + grain, uint8((x+y)/12) + grain, 255})
+		}
+	}
+	var cover bytes.Buffer
+	if err := jpeg.Encode(&cover, img, &jpeg.Options{Quality: 90}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i <= n; i++ {
+		rows, err := db.Query(`SELECT DISTINCT regexp_replace(f.path, '/[^/]+$', '') FROM files f JOIN tracks t ON t.id = f.track_id WHERE t.release_id = $1`, dbtest.LibraryID(t, db, "release", i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for rows.Next() {
+			var dir string
+			if err := rows.Scan(&dir); err != nil {
+				t.Fatal(err)
+			}
+			dir = filepath.Join(root, filepath.FromSlash(dir))
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "cover.jpg"), cover.Bytes(), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := rows.Err(); err != nil {
+			t.Fatal(err)
+		}
+		rows.Close()
+	}
+}

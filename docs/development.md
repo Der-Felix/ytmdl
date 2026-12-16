@@ -172,6 +172,34 @@ check short time limits and can fail when the processor is busy.
 The run does not replace CI: the offline browser check, the release browser flow
 and the Apple jobs only run there.
 
+### 4. Measuring response times
+
+YTMDL is built for libraries of up to 250,000 tracks, 30,000 releases and 2,500
+artists. At that size a list or a search should take less than 100 ms of server
+time. `TestLibraryResponseTimes` builds a synthetic library, sends the requests of
+the library pages to the real handlers and prints median, slowest time and answer
+size of each as a table:
+
+```sh
+cd backend
+MUSICDL_LIBRARY_SCALE=1 go test -count=1 -v -run TestLibraryResponseTimes ./internal/api/handlers
+```
+
+It needs `MUSICDL_TEST_DATABASE_URL` like the other database tests.
+`MUSICDL_LIBRARY_SCALE` is the fraction of the target size. At 1 or above, and
+without the race detector, the test fails when a request takes longer than 100 ms,
+unless the request is marked as known to be too slow. Without the variable it
+builds 10,000 tracks, checks only that every request is answered, and takes a few
+seconds.
+
+The library always has the same rows (`dbtest.SeedLibrary`): artists of very
+different sizes, guest artists, corrected metadata, placements on further
+releases, names with accents, digits, articles and other scripts, and releases
+without tracks. Times depend on the machine, so compare only runs on the same one,
+and put the table from before and after into the pull request of a change that
+touches lists, search or covers. Covers are read from the local disk; a network
+share is slower.
+
 ## Running Full Stack Locally via Compose
 
 To test the entire stack as a cohesive deployment:
