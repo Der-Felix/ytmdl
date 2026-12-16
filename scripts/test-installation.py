@@ -19,6 +19,7 @@ def load(name, filename):
 
 install = load("install", "install.py")
 packager = load("packager", "package-installation.py")
+full_test = load("full_test", "full-test.py")
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -118,6 +119,55 @@ class HardeningTests(unittest.TestCase):
         text = (ROOT / "compose.ghcr.yaml").read_text().replace("    read_only: true\n", "", 1)
         with self.assertRaises(AssertionError):
             self.check("modified", compose_services(text))
+
+
+class FullTestRunTests(unittest.TestCase):
+    """scripts/full-test.py must not call a run green when something did not run."""
+
+    MODULE = "example/backend"
+
+    def go(self, *events, expected=("a",)):
+        events = [{"Package": self.MODULE + "/" + p, "Test": t, "Action": a} if t else
+                  {"Package": self.MODULE + "/" + p, "Action": a} for p, t, a in events]
+        return full_test.judge_go(events, {self.MODULE + "/" + p for p in expected}, self.MODULE)[0]
+
+    def test_every_part_has_to_report_success(self):
+        green = [(part, True) for part in full_test.PARTS]
+        self.assertEqual(full_test.verdict(green), [])
+        for index, part in enumerate(full_test.PARTS):
+            self.assertEqual(full_test.verdict(green[:index] + green[index + 1:]), ["NOT RUN: " + part])
+            self.assertEqual(full_test.verdict(green + [(part, False)]), ["FAILED: " + part])
+        self.assertEqual(len(full_test.verdict([])), len(full_test.PARTS))
+
+    def test_go_packages_need_a_result_and_a_passed_test(self):
+        self.assertEqual(self.go(("a", "TestX", "pass"), ("a", None, "pass")), [])
+        self.assertIn("NOT RUN", self.go(("a", "TestX", "pass"), ("a", None, "pass"), expected=("a", "b"))[0])
+        self.assertIn("no test passed", self.go(("a", None, "pass"))[0])
+        self.assertTrue(self.go(expected=()))
+        self.assertTrue(self.go(("a", "TestX", "fail"), ("a", None, "fail")))
+
+    def test_only_listed_go_tests_may_skip(self):
+        package, test = sorted(full_test.ALLOWED_SKIPS)[0]
+        ran = (package, "TestX", "pass"), (package, None, "pass")
+        self.assertEqual(self.go((package, test, "skip"), *ran, expected=(package,)), [])
+        self.assertIn("skipped", self.go((package, "TestNeedsDatabase", "skip"), *ran, expected=(package,))[0])
+
+    def test_bun_has_to_run_every_file(self):
+        self.assertIn("7 tests", full_test.judge_bun(" 7 pass\n 0 fail\nRan 7 tests across 2 files. [1s]\n", 2))
+        for text, files in (("", 2), ("Ran 7 tests across 2 files. [1s]", 3), ("Ran 0 tests across 0 files. [1s]", 0),
+                            (" 6 pass\n 1 skip\nRan 7 tests across 2 files. [1s]", 2)):
+            with self.assertRaises(full_test.Failed):
+                full_test.judge_bun(text, files)
+
+    def test_unittest_has_to_run_and_skip_nothing(self):
+        self.assertEqual(full_test.judge_unittest("Ran 3 tests in 0.1s\n\nOK\n"), "3 tests")
+        for text in ("", "Ran 0 tests in 0.0s\n\nOK\n", "Ran 3 tests in 0.1s\n\nOK (skipped=1)\n"):
+            with self.assertRaises(full_test.Failed):
+                full_test.judge_unittest(text)
+
+    def test_versions_come_from_the_code_and_ci(self):
+        self.assertRegex(full_test.first_match(r"^go (\d+\.\d+\.\d+)$", "backend/go.mod"), r"^1\.")
+        self.assertRegex(full_test.first_match(r"^\s*GOVULNCHECK_VERSION: \"?(v[\d.]+)", ".github/workflows/ci.yml"), r"^v\d")
 
 
 class InstallationTests(unittest.TestCase):

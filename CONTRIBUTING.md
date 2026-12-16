@@ -55,6 +55,12 @@ bun run lint        # oxlint
 bun run build       # vite build
 ```
 
+### Everything at once
+
+`python3 scripts/full-test.py` runs the checks of both sections with a throwaway
+PostgreSQL and fails if one of them did not run. Run it once before you open a
+pull request; see [the full test run](docs/development.md#3-the-full-test-run).
+
 ## Contribution Licensing
 
 Under Section 5 of the Apache License, Version 2.0:
