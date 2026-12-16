@@ -1,4 +1,4 @@
-# Apple app handoff — preview 0.7.0, build 47
+# Apple app handoff — preview 0.7.0, build 48
 
 The Apple client arrived in `dev` with
 [PR #42](https://github.com/Der-Felix/ytmdl/pull/42) (merged 7 October 2026).
@@ -34,6 +34,28 @@ never run on GitHub (a manually dispatched workflow is only listed once the file
 default branch; a tag triggers it from any commit), no sideloading tool was used to install
 the `.ipa`, and the `.dmg` app was deliberately not launched here because it shares its
 bundle identifier with the installed Mac preview.
+
+## Build 48: lists of the whole library (CI only, not installed)
+
+See FEATURES.md "Lists of the whole library (build 48)".
+
+- **Source:** `AppModel.librarySource` is the copy, else windows of the server, else nil. With nil
+  (older server) every page takes its old path; keep both paths working.
+- **`LibraryList`** (`LibraryLists.swift`) knows a list's length and letters and reads rows on
+  demand: from the copy one by one on the main thread (well below a millisecond), from the server
+  in windows of 100, at most 60 of them in memory. `LibraryListIndex.place(of:)` turns a row into
+  `after` and `offset`. A copy that cannot be read falls back to the server.
+- **`LibrarySlot`** is one row. It must stay exactly one view: with a bare `if`/`else` a `List`
+  evaluates every row to count them and aborts at 250,000.
+- **Which container** was measured, not chosen by taste. iPhone and iPad: `List` in sections (by
+  letter, or blocks of 5,000), as jumps in a flat one take seconds. Mac: lazy stacks, as jumps in
+  a `List` take seconds. Apple TV: `TVLines`, which holds some hundred lines around the position,
+  because SwiftUI fills the rest of a tall page with places for the focus and tvOS compares them
+  all at every press (2.5 s with 5,000 lines of albums).
+- **UI tests** must not open a `List` with 250,000 rows: the accessibility snapshot walks all.
+- **Tests:** `LibraryListTests` (windows, failures, queues, copy), `LibrarySyncTests`
+  (`positionsOfRows`), UI tests for the orders and letters. The loopback server of the UI tests
+  answers windows and the index.
 
 ## Build 47: local copy of the library (CI only, not installed)
 
@@ -605,6 +627,7 @@ Design reference: [Apple buttons](https://developer.apple.com/design/human-inter
 | API models, origin policy, bounded queue | `Sources/YTMDLCore/` |
 | Isolated audio/network/queue regression tests | `Tests/` |
 | Synthetic UI server and simulator checks | `Scripts/fixture-server.py`, `UITests/PlayerUITests.swift` |
+| Lists of the whole library | `LibraryWindows.swift` in the core; `App/LibraryLists.swift` (reading), `App/LibraryListViews.swift` (rows, letters, "Titel" on Mac and Apple TV), `App/LibraryViews.swift` (iPhone, iPad), `App/Views.swift` (Mac, Apple TV) |
 | Local copy of the library | `SQLiteDatabase.swift`, `LibraryChanges.swift`, `LibraryCopy.swift`, `LibrarySync.swift`, `LibraryReader.swift` in the core; `App/LocalLibrary.swift`, `App/LocalLibraryViews.swift` |
 | Library of 250,000 tracks and measuring runs | `Scripts/library-server.py`, `Scripts/measure.py`, `App/Measurements.swift` |
 

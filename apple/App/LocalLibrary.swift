@@ -40,6 +40,8 @@ import YTMDLCore
 
     /// Called with a 401 of the sync; the copy and its place stay.
     @ObservationIgnored var onSessionExpired: (any Error) -> Void = { _ in }
+    /// The copy can be read, or holds something else than before.
+    @ObservationIgnored var onNewContent: () -> Void = {}
     @ObservationIgnored private let root: URL
     @ObservationIgnored private let constrained: () -> Bool
     @ObservationIgnored private let pause: Duration
@@ -215,7 +217,8 @@ import YTMDLCore
         if rows?.url != file {
             let rows = try LibraryReader(url: file), lists = try LibraryReader(url: file)
             self.rows = rows; self.lists = lists; revision += 1
-        } else if changed { revision += 1 }
+            onNewContent()
+        } else if changed { revision += 1; onNewContent() }
     }
     private struct Totals: Decodable, Sendable { let totalArtists: Int?, totalReleases: Int?, totalTracks: Int? }
     /// Only for the progress, so a failure does not matter.

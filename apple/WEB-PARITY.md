@@ -1,6 +1,6 @@
 # Web/App-Abgleich: Musik hören und Sammlungen verwalten
 
-Stand: 16. Dezember 2026, native Vorschau 0.7.0 (47). Die Abschnitte zu den Builds 34 bis 37
+Stand: 16. Dezember 2026, native Vorschau 0.7.0 (48). Die Abschnitte zu den Builds 34 bis 37
 beschreiben, was seit Build 32 dazukam; installiert ist auf dem iPhone weiterhin Build 32.
 Dies ist eine Funktionsprüfung, keine Freigabe als vollständiges oder fehlerfreies
 Stable-Release. Downloads vom Provider, Serververwaltung und Bibliothekswartung
@@ -41,6 +41,19 @@ verglichen, nicht nach identischen Menünamen.
 | Künstlerseite | „Am meisten gehört“ (bis zu zehn Titel), Abspielen/Zufall, ganze Künstler einreihen | Braucht Verbindung; Offline-Künstlersammlungen bleiben abspielbar |
 | Geräteübergabe | Ausdrückliches Senden/Annehmen mit Schutz vor verspäteten Antworten | Braucht Verbindung; startet nicht eigenständig Musik |
 | Sperrbildschirm/Medientasten | Now Playing mit Cover, Seek und Transport | Verwendet lokale Cover; Hardwareprüfung bleibt erforderlich |
+
+## Ab Build 48 (0.7.0): Listen der ganzen Bibliothek
+
+Wie im Web ab 1.15.0-rc.2, nur mit Servern, die `library.windows` melden. Ältere Server behalten
+die seitenweisen Listen.
+
+- Künstler, Alben und Titel sind je eine Liste vom ersten bis zum letzten Eintrag, in der
+  Reihenfolge des Servers („#“ vorn, „…“ hinten), mit Buchstaben zum Springen. Auf iPhone, iPad
+  und Mac kommen sie aus der Kopie auf dem Gerät, auf Apple TV in Fenstern vom Server.
+- Neu auf Mac und Apple TV: die Seite „Titel“ (Zuletzt hinzugefügt, Titel, Künstler, Album) und
+  die Sortierung der Alben.
+- Wie im Web spielt ein Tipp auf eine Zeile bis zu 500 Titel ab dort. Die Web-Filter der
+  Titelliste (Genre, Jahr, Format …) gibt es in der App nicht.
 
 ## Ab Build 47 (0.7.0): Kopie der Bibliothek auf dem Gerät
 
