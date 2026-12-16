@@ -25,7 +25,7 @@ signing in anew rather than keeping an answer from before:
 {"data": {"status": "ok", "version": "…", "uptime_seconds": 42, "checks": {…},
   "features": ["mixes.groups", "mixes.artist", "mixes.decade", "mixes.favorites", "mixes.daypart",
                "radio.seeds", "radio.station", "history.stats", "search.lyrics", "listening.preferences",
-               "library.covers", "search.more"]}}
+               "library.covers", "search.more", "library.windows"]}}
 ```
 
 | Feature | Meaning |
@@ -37,6 +37,7 @@ signing in anew rather than keeping an answer from before:
 | `history.stats` | `GET /history/stats` exists. |
 | `search.lyrics` | `/library/search` returns the `lyrics` group. |
 | `listening.preferences` | `/listening-preferences` exists, and mixes and radio honour it. |
+| `library.windows` | `/library/{artists\|releases\|tracks}` can be read by position (`after`), and `/library/index/…` describes a whole list. See the [API reference](/api#lists). |
 | `search.more` | `/library/search` returns `has_more` for artists, releases and tracks. |
 | `library.covers` | `/library/{artists\|releases}/{id}/cover/{size}` exists, and library answers carry `cover_hash`. See the [API reference](/api#covers). |
 

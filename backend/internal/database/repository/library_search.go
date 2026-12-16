@@ -101,13 +101,13 @@ func (c *Catalog) searchArtists(ctx context.Context, q foldedQuery, limit int) (
 			FROM artist_index WHERE search LIKE $1
 			ORDER BY rank, sort_key, artist_id LIMIT $3
 		)
-		SELECT `+artistListColumns+`
+		SELECT '', `+artistListColumns+`
 		FROM hits JOIN artists a ON a.id = hits.artist_id
 		ORDER BY hits.rank, hits.sort_key, a.id`, q.contains(), q.text, limit+1)
 	if err != nil {
 		return nil, false, wrapDB("search artists", err)
 	}
-	out, err := scanListedArtists(rows)
+	out, _, err := scanListedArtists(rows)
 	if err != nil {
 		return nil, false, err
 	}
@@ -136,13 +136,14 @@ func (c *Catalog) searchReleases(ctx context.Context, q foldedQuery, limit int) 
 				FROM release_index WHERE search LIKE $1
 				ORDER BY rank, created_at DESC, release_id DESC LIMIT $3
 			)
-			SELECT `+releaseListColumns+`
+			SELECT '', `+releaseListColumns+`
 			FROM hits JOIN releases r ON r.id = hits.release_id
 			ORDER BY hits.rank, hits.created_at DESC, r.id DESC`, pattern, q.text, limit+1)
 		if err != nil {
 			return nil, wrapDB("search releases", err)
 		}
-		return scanListedReleases(rows)
+		out, _, err := scanListedReleases(rows)
+		return out, err
 	})
 	if err != nil {
 		return nil, false, err
@@ -174,7 +175,7 @@ func (c *Catalog) searchTracks(ctx context.Context, q foldedQuery, limit int) ([
 				FROM track_index WHERE search LIKE $1 OR (isrc <> '' AND isrc = $4)
 				ORDER BY rank, created_at DESC, track_id DESC LIMIT $3
 			)
-			SELECT `+trackListColumns+`
+			SELECT '', `+trackListColumns+`
 			FROM hits JOIN tracks t ON t.id = hits.track_id
 			LEFT JOIN track_overrides o ON o.track_id = t.id
 			`+primaryFileJoin+`
@@ -182,7 +183,8 @@ func (c *Catalog) searchTracks(ctx context.Context, q foldedQuery, limit int) ([
 		if err != nil {
 			return nil, wrapDB("search tracks", err)
 		}
-		return scanListedTracks(rows)
+		out, _, err := scanListedTracks(rows)
+		return out, err
 	})
 	if err != nil {
 		return nil, false, err
@@ -271,58 +273,60 @@ const (
 		COALESCE(f.path, ''), COALESCE(f.size_bytes, 0), COALESCE(f.codec, ''), COALESCE(f.bitrate_kbps, 0)`
 )
 
-func scanListedArtists(rows *sql.Rows) ([]music.LibraryArtist, error) {
+// The rows of a list begin with the sort values of the row, see selectKeys;
+// those of a search with an empty text.
+func scanListedArtists(rows *sql.Rows) ([]music.LibraryArtist, []string, error) {
 	defer rows.Close()
-	out := []music.LibraryArtist{}
+	out, keys := []music.LibraryArtist{}, []string{}
 	for rows.Next() {
 		var a music.LibraryArtist
-		var genres string
-		if err := rows.Scan(&a.ID, &a.Name, &a.Provider, &a.SourceID, &a.SourceURL, &a.ImageURL, &genres, &a.CreatedAt,
+		var key, genres string
+		if err := rows.Scan(&key, &a.ID, &a.Name, &a.Provider, &a.SourceID, &a.SourceURL, &a.ImageURL, &genres, &a.CreatedAt,
 			&a.ReleaseCount, &a.TrackCount, &a.TotalSizeBytes); err != nil {
-			return nil, wrapDB("scan artist", err)
+			return nil, nil, wrapDB("scan artist", err)
 		}
 		a.Genres = decodeStrings(genres)
 		a.CreatedAt = a.CreatedAt.UTC()
-		out = append(out, a)
+		out, keys = append(out, a), append(keys, key)
 	}
-	return out, wrapDB("read artists", rows.Err())
+	return out, keys, wrapDB("read artists", rows.Err())
 }
 
-func scanListedReleases(rows *sql.Rows) ([]music.LibraryRelease, error) {
+func scanListedReleases(rows *sql.Rows) ([]music.LibraryRelease, []string, error) {
 	defer rows.Close()
-	out := []music.LibraryRelease{}
+	out, keys := []music.LibraryRelease{}, []string{}
 	for rows.Next() {
 		var r music.LibraryRelease
-		var artists, releaseType string
-		if err := rows.Scan(&r.ID, &r.Title, &artists, &r.AlbumArtist, &releaseType, &r.Year,
+		var key, artists, releaseType string
+		if err := rows.Scan(&key, &r.ID, &r.Title, &artists, &r.AlbumArtist, &releaseType, &r.Year,
 			&r.ReleaseDate, &r.TrackCount, &r.CoverURL, &r.Provider, &r.SourceID, &r.SourceURL,
 			&r.Compilation, &r.CreatedAt, &r.TrackCountInLibrary, &r.TotalSizeBytes); err != nil {
-			return nil, wrapDB("scan release", err)
+			return nil, nil, wrapDB("scan release", err)
 		}
 		r.Artists = decodeStrings(artists)
 		r.ReleaseType = music.ReleaseType(releaseType)
 		r.CreatedAt = r.CreatedAt.UTC()
-		out = append(out, r)
+		out, keys = append(out, r), append(keys, key)
 	}
-	return out, wrapDB("read releases", rows.Err())
+	return out, keys, wrapDB("read releases", rows.Err())
 }
 
-func scanListedTracks(rows *sql.Rows) ([]music.LibraryTrack, error) {
+func scanListedTracks(rows *sql.Rows) ([]music.LibraryTrack, []string, error) {
 	defer rows.Close()
-	out := []music.LibraryTrack{}
+	out, keys := []music.LibraryTrack{}, []string{}
 	for rows.Next() {
 		var (
-			t                   music.LibraryTrack
-			releaseID, artistID sql.NullString
-			artists, lyrics     string
-			checkedAt           sql.NullTime
-			createdAt           time.Time
+			t                    music.LibraryTrack
+			releaseID, artistID  sql.NullString
+			key, artists, lyrics string
+			checkedAt            sql.NullTime
+			createdAt            time.Time
 		)
-		if err := rows.Scan(&t.ID, &releaseID, &artistID, &t.Title, &artists, &t.Album, &t.AlbumArtist,
+		if err := rows.Scan(&key, &t.ID, &releaseID, &artistID, &t.Title, &artists, &t.Album, &t.AlbumArtist,
 			&t.TrackNumber, &t.TrackTotal, &t.DiscNumber, &t.DiscTotal, &t.DurationMS, &t.Year,
 			&t.ISRC, &t.CoverURL, &t.Compilation, &lyrics, &t.LyricsProvider, &checkedAt, &createdAt,
 			&t.FilePath, &t.FileSizeBytes, &t.Codec, &t.BitrateKbps); err != nil {
-			return nil, wrapDB("scan track", err)
+			return nil, nil, wrapDB("scan track", err)
 		}
 		t.ReleaseID, t.ArtistID = stringOf(releaseID), stringOf(artistID)
 		t.Artists = decodeStrings(artists)
@@ -332,7 +336,7 @@ func scanListedTracks(rows *sql.Rows) ([]music.LibraryTrack, error) {
 			t.LyricsCheckedAt = &at
 		}
 		t.CreatedAt = createdAt.UTC()
-		out = append(out, t)
+		out, keys = append(out, t), append(keys, key)
 	}
-	return out, wrapDB("read tracks", rows.Err())
+	return out, keys, wrapDB("read tracks", rows.Err())
 }

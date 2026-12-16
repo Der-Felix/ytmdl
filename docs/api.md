@@ -187,11 +187,12 @@ Playlists and favorites are strictly scoped to the authenticated user.
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/library/stats` | User | Library storage, codec, and lyrics statistics. |
 | `GET` | `/api/v1/library/search` | User | Search local catalog across artists, releases, and tracks, plus a `lyrics` group of tracks found by their stored lyrics with a snippet (`lyrics=false` skips it). `limit` (at most 50) is per group; `has_more` with `artists`, `releases` and `tracks` tells which groups have further hits (when `/health` lists `search.more`). Names match regardless of case, accents and typographic quotes: `beyonce` finds “Beyoncé”, `motorhead` finds “Motörhead”. Equal names come first, then names that begin with the text. |
-| `GET` | `/api/v1/library/artists` | User | Paginated local artists list. |
+| `GET` | `/api/v1/library/artists` | User | Local artists list. Filters: `q`, `genre`, `genre_missing=true`. See [Lists](#lists). |
 | `GET` | `/api/v1/library/artists/{id}` | User | Local artist detail with size and the releases that have at least one track in the library. |
-| `GET` | `/api/v1/library/releases` | User | Paginated local releases list. Filters: `q`, `artist_id`, `release_type`, `year`, `genre`, `genre_missing=true`, and `in_library=true` for only releases with at least one track in the library (`track_count_in_library > 0`); without it, releases known only from a download attempt or a subscription are listed too. |
+| `GET` | `/api/v1/library/releases` | User | Local releases list, see [Lists](#lists). Filters: `q`, `artist_id`, `release_type`, `year`, `genre`, `genre_missing=true`, and `in_library=true` for only releases with at least one track in the library (`track_count_in_library > 0`); without it, releases known only from a download attempt or a subscription are listed too. |
 | `GET` | `/api/v1/library/releases/{id}` | User | Local release detail with track listing and multi-disc grouping. |
-| `GET` | `/api/v1/library/tracks` | User | Paginated local tracks list. |
+| `GET` | `/api/v1/library/tracks` | User | Local tracks list, see [Lists](#lists). Filters: `q`, `artist_id`, `release_id`, `year`, `genre`, `genre_missing=true`, `lyrics_state`, `favorite=true`. |
+| `GET` | `/api/v1/library/index/{artists\|releases\|tracks}` | User | Length, letters and positions of a whole list. See [Lists](#lists). |
 | `GET` | `/api/v1/library/tracks/{id}` | User | Technical audio inspector (bitrate, sample rate, channels, codec). |
 | `GET`/`HEAD` | `/api/v1/library/tracks/{id}/stream` | User | Stream track audio (supports HTTP 206 Partial Content range requests). |
 | `GET`/`HEAD` | `/api/v1/library/files/{id}/stream` | User | Stream audio file by file ID. |
@@ -210,6 +211,71 @@ Playlists and favorites are strictly scoped to the authenticated user.
 | `GET` | `/api/v1/library/scan` | User | Read-only reconciliation scan: physical files vs. database (`files` table), including legacy/orphan issues. |
 | `POST` | `/api/v1/library/scan` | User | Start a background reconciliation scan. |
 | `DELETE` | `/api/v1/library/scan/issues/{id}` | **Admin** | Resolve a specific orphan/legacy scan issue (may quarantine the unreferenced file). |
+
+### Lists
+
+| List | `sort` (the first is the default) | `limit` |
+| :--- | :--- | :--- |
+| artists | `name`, `recent`, `release_count` | 24, at most 120 |
+| releases | `recent`, `title`, `artist`, `year` | 24, at most 120 |
+| tracks | `recent`, `title`, `artist`, `album`, `year`, `duration`, `track_number`, with `q` also `relevance` | 50, at most 100 |
+
+`order` is `asc` or `desc`. Without it, names and track numbers ascend, and dates,
+years, durations and counts descend.
+
+**By position** (when `/health` lists `library.windows`). Send `after`, empty for
+the beginning:
+
+```
+GET /api/v1/library/tracks?sort=title&limit=100&after=
+{"data": [ … ], "meta": {"count": 100, "limit": 100, "has_more": true, "next": "eyJz…"}}
+GET /api/v1/library/tracks?sort=title&limit=100&after=eyJz…
+```
+
+- `next` is the position of the last row of the page. The next page costs the same
+  wherever it is in the list, and rows that were added or removed before it neither
+  repeat nor hide any. There is no `total`: nothing is counted.
+- Positions are opaque and belong to one `sort` and `order`, with `relevance` also
+  to one `q`; another one is `400 INVALID_REQUEST`. Start from the beginning then. They do not expire, and
+  the row they name may be gone.
+- `offset` (at most 999) leaves out rows behind the position. It serves to open the
+  list at any row, together with the index.
+
+**The index** of a list takes the same filters and sorting:
+
+```
+GET /api/v1/library/index/tracks?sort=title
+{"data": {"total": 250000, "step": 1000, "positions": ["eyJz…", …],
+          "letters": [{"letter": "#", "start": 0, "count": 1204}, {"letter": "A", "start": 1204, "count": 17011}, …]}}
+```
+
+`positions[i]` is the position of row `(i+1) * step`, counted from one. To open the
+list at row *n* (counted from zero), take `after = positions[n / step - 1]` (empty
+for the first thousand) and `offset = n % step`. `letters` has one entry for each
+group of initials that exists, in the order of the list: `#` for digits and symbols,
+`A` to `Z`, and `…` for everything else, such as other scripts. It is empty for lists not sorted by a name.
+
+**By offset**, for older clients: without `after`, `limit` and `offset` work as
+always and `meta.total` has the number of rows. Both the count and the distance cost
+time, so pages far down a large list are slow.
+
+#### Sort order
+
+Names are sorted by a key that the server stores for every artist, release and
+track, so every list and every client has the same order:
+
+1. Case and accents do not matter: “Élan” is sorted as “elan”, “ß” as “ss”, “ø” as
+   “o”. Scripts other than Latin stay as they are.
+2. Punctuation at the beginning is left out: “(Remix)” is sorted as “Remix”.
+3. One leading article is left out. For artists that is *the, der, die, das, le, la,
+   les, el*; for titles and albums only *the*. A name that is nothing but an article
+   keeps it.
+4. Numbers are sorted by value: “Vol. 2” comes before “Vol. 10”.
+5. Names of nothing but symbols come first, then digits, then A to Z, then other
+   scripts in the order of their characters.
+
+Lists by artist are then sorted by title, lists by album by artist, disc and track
+number, and all of them finally by id, so that the order is the same every time.
 
 ### Covers
 

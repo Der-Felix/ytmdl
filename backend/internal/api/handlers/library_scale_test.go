@@ -3,6 +3,7 @@ package handlers
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
@@ -83,6 +84,7 @@ func TestLibraryResponseTimes(t *testing.T) {
 		lib.Get("/releases", h.LibraryReleases)
 		lib.Get("/tracks", h.LibraryTracks)
 		for _, kind := range []string{"artists", "releases", "tracks"} {
+			lib.Get("/index/"+kind, h.LibraryListIndex(kind))
 			lib.Get("/"+kind+"/{id}/artwork", h.LibraryArtwork(kind))
 		}
 		lib.Get("/releases/{id}/cover/{size}", h.LibraryCover("releases"))
@@ -90,35 +92,67 @@ func TestLibraryResponseTimes(t *testing.T) {
 
 	lastPage := func(rows, limit int) int { return max(0, rows-limit) }
 	requests := []scaleRequest{
-		{"artists by name", "/artists?limit=24", true},
-		{"artists by name, last page", fmt.Sprintf("/artists?limit=24&offset=%d", lastPage(size.Artists, 24)), true},
+		{"artists by name", "/artists?limit=24", false},
+		{"artists by name, last page", fmt.Sprintf("/artists?limit=24&offset=%d", lastPage(size.Artists, 24)), false},
 		{"artists by release count", "/artists?limit=24&sort=release_count", true},
-		{"artists, search", "/artists?limit=24&q=bra", true},
-		{"releases by date", "/releases?limit=24", true},
-		{"releases by title", "/releases?limit=24&sort=title", true},
-		{"releases by title, last page", fmt.Sprintf("/releases?limit=24&sort=title&offset=%d", lastPage(size.Releases, 24)), true},
-		{"releases by artist", "/releases?limit=24&sort=artist", true},
-		{"releases by year", "/releases?limit=24&sort=year", true},
-		{"releases with tracks, albums", "/releases?limit=24&in_library=true&release_type=album", true},
-		{"releases, genre", "/releases?limit=24&genre=Jazz", true},
+		{"artists, search", "/artists?limit=24&q=bra", false},
+		{"releases by date", "/releases?limit=24", false},
+		{"releases by title", "/releases?limit=24&sort=title", false},
+		{"releases by title, last page", fmt.Sprintf("/releases?limit=24&sort=title&offset=%d", lastPage(size.Releases, 24)), false},
+		{"releases by artist", "/releases?limit=24&sort=artist", false},
+		{"releases by year", "/releases?limit=24&sort=year", false},
+		{"releases with tracks, albums", "/releases?limit=24&in_library=true&release_type=album", false},
+		{"releases, genre", "/releases?limit=24&genre=Jazz", false},
 		{"releases, search", "/releases?limit=24&q=bra", false},
 		{"tracks by date", "/tracks?limit=50", false},
-		{"tracks by title", "/tracks?limit=50&sort=title", true},
-		{"tracks by title, middle", fmt.Sprintf("/tracks?limit=50&sort=title&offset=%d", size.Tracks/2), true},
-		{"tracks by title, last page", fmt.Sprintf("/tracks?limit=50&sort=title&offset=%d", lastPage(size.Tracks, 50)), true},
-		{"tracks by artist", "/tracks?limit=50&sort=artist", true},
-		{"tracks by album", "/tracks?limit=50&sort=album", true},
-		{"tracks by year", "/tracks?limit=50&sort=year", true},
-		{"tracks by duration", "/tracks?limit=50&sort=duration", true},
+		{"tracks by title", "/tracks?limit=50&sort=title", false},
+		{"tracks by title, middle", fmt.Sprintf("/tracks?limit=50&sort=title&offset=%d", size.Tracks/2), false},
+		{"tracks by title, last page", fmt.Sprintf("/tracks?limit=50&sort=title&offset=%d", lastPage(size.Tracks, 50)), false},
+		{"tracks by artist", "/tracks?limit=50&sort=artist", false},
+		{"tracks by album", "/tracks?limit=50&sort=album", false},
+		{"tracks by year", "/tracks?limit=50&sort=year", false},
+		{"tracks by duration", "/tracks?limit=50&sort=duration", false},
 		{"tracks, genre", "/tracks?limit=50&genre=Jazz", false},
 		{"tracks, favourites", "/tracks?limit=50&favorite=true", false},
-		{"tracks, search, common", "/tracks?limit=50&q=bra&sort=relevance", true},
+		{"tracks, search, common", "/tracks?limit=50&q=bra&sort=relevance", false},
 		{"tracks, search, rare", "/tracks?limit=50&q=motörhead&sort=relevance", false},
 		{"search, common", "/search?q=bra&limit=5&lyrics=false", false},
 		{"search, two letters", "/search?q=br&limit=5&lyrics=false", false},
 		{"search, rare", "/search?q=motörhead&limit=5&lyrics=false", false},
 		{"search, nothing found", "/search?q=qqqzzz&limit=5&lyrics=false", false},
 		{"genres", "/genres", false},
+		{"index, artists by name", "/index/artists", false},
+		{"index, releases by title", "/index/releases?sort=title", false},
+		{"index, releases by date", "/index/releases", false},
+		{"index, tracks by title", "/index/tracks?sort=title", true},
+		{"index, tracks by artist", "/index/tracks?sort=artist", true},
+		{"index, tracks by date", "/index/tracks", true},
+		{"index, tracks, genre", "/index/tracks?sort=title&genre=Jazz", false},
+		{"index, tracks, search", "/index/tracks?sort=title&q=bra", false},
+	}
+
+	// The same places as above, but by position.
+	for _, window := range []struct{ name, path string }{
+		{"window, releases by title", "/releases?limit=24&sort=title"},
+		{"window, releases by year", "/releases?limit=24&sort=year"},
+		{"window, tracks by title", "/tracks?limit=50&sort=title"},
+		{"window, tracks by artist", "/tracks?limit=50&sort=artist"},
+		{"window, tracks by date", "/tracks?limit=50&sort=recent"},
+		{"window, tracks, genre", "/tracks?limit=50&sort=title&genre=Jazz"},
+		{"window, tracks, search", "/tracks?limit=50&sort=title&q=bra"},
+	} {
+		requests = append(requests, scaleRequest{window.name + ", start", window.path + "&after=", false})
+		kind, query, _ := strings.Cut(window.path, "?")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/library/index"+kind+"?"+query, nil))
+		var index struct{ Data repository.ListIndex }
+		if err := json.Unmarshal(rec.Body.Bytes(), &index); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("%s: status %d: %v", window.name, rec.Code, err)
+		}
+		if n := len(index.Data.Positions); n > 0 {
+			requests = append(requests, scaleRequest{window.name + ", middle", window.path + "&offset=990&after=" + index.Data.Positions[n/2], false},
+				scaleRequest{window.name + ", end", window.path + "&after=" + index.Data.Positions[n-1], false})
+		}
 	}
 
 	const rounds = 7
