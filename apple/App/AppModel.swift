@@ -994,6 +994,10 @@ struct AppNotice: Identifiable, Equatable, Sendable {
             player.offlineLibrary = offline
             try connect(args[index+1], localHTTP: true, persist: false)
             await restore()
+            // `library-server.py` is the real server: it wants a sign-in.
+            if user == nil, let index = args.firstIndex(of: "--fixture-login"), args.indices.contains(index+2) {
+                await login(username: args[index+1], password: args[index+2])
+            }
             if args.contains("--fixture-player"), let client, !releases.isEmpty {
                 let list: [Track] = try await client.get("/library/tracks")
                 player.play(list, client: client)

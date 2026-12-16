@@ -107,6 +107,7 @@ struct MobileLibraryView: View {
         .background(Color(uiColor: .systemGroupedBackground))
         .scrollEdgeEffectStyle(.hard, for: .bottom)
         .scrollDismissesKeyboard(.interactively)
+        .measured("albums", when: !shown.isEmpty)
         .navigationTitle("Bibliothek")
         .modifier(TabRootChrome(active: tabRoot))
         .refreshable { await model.loadLibrary() }
@@ -443,6 +444,8 @@ struct MobileArtistListView: View {
         .modifier(ReadableContentWidth(maxWidth: 760))
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Künstler")
+        .measured("artists", when: !directory.artists.isEmpty)
+        .measured("artists-complete", when: directory.complete)
         .task { await directory.load(model) }
         .task(id: query) { await runFilter() }
         .refreshable { directory.reset(); await directory.load(model) }
@@ -579,6 +582,7 @@ struct LibraryTracksView: View {
                     .accessibilityIdentifier("tracks-sort")
             }
         }
+        .measured("tracks-" + orderName, when: !tracks.isEmpty)
         .task(id: orderName) { await reload() }
         .refreshable { await reload() }
     }
