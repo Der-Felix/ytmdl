@@ -66,6 +66,14 @@ const (
 	CodeSessionRateLimited   Code = "SESSION_RATE_LIMITED"
 	CodeInternal             Code = "INTERNAL_ERROR"
 
+	// CodeSetupTokenInvalid is a first-admin setup without the setup token
+	// the server wrote to its log, or with a wrong one.
+	CodeSetupTokenInvalid Code = "SETUP_TOKEN_INVALID"
+
+	// CodeSetupTokenUnavailable is a first-admin setup while this server
+	// process holds no setup token; a restart creates one.
+	CodeSetupTokenUnavailable Code = "SETUP_TOKEN_UNAVAILABLE"
+
 	// CodeTrackTimeout marks an item whose own processing time limit passed
 	// while the job was still running. It is a local limit, not a statement
 	// about a provider or a session: candidate scoped, and retried within the
@@ -205,7 +213,7 @@ func HTTPStatus(code Code) int {
 
 	case CodeUnauthenticated, CodeInvalidCredentials:
 		return http.StatusUnauthorized
-	case CodeForbidden, CodeCSRFInvalid:
+	case CodeForbidden, CodeCSRFInvalid, CodeSetupTokenInvalid:
 		return http.StatusForbidden
 	case CodeAlreadyExists, CodeLastAdmin, CodeSetupCompleted, CodePathConflict, CodeConflict, CodeSessionInUse:
 		return http.StatusConflict
@@ -213,7 +221,7 @@ func HTTPStatus(code Code) int {
 		return http.StatusPreconditionRequired
 	case CodeProviderRateLimited, CodeRateLimited, CodeSessionRateLimited:
 		return http.StatusTooManyRequests
-	case CodeSessionUnavailable:
+	case CodeSessionUnavailable, CodeSetupTokenUnavailable:
 		return http.StatusServiceUnavailable
 	case CodeProviderUnavailable, CodeToolUnavailable, CodeStorageUnavailable, CodeStorageGuardMismatch, CodeStorageReadOnly,
 		CodeSessionAuthFailed, CodeSessionBotChallenge, CodeToolExtractionBroken, CodeExtractionFailing:

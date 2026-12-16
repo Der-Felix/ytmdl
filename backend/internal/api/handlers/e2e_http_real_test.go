@@ -19,6 +19,7 @@ import (
 	"ytdm/backend/internal/api"
 	"ytdm/backend/internal/api/handlers"
 	"ytdm/backend/internal/auth"
+	"ytdm/backend/internal/auth/authtest"
 	"ytdm/backend/internal/database/dbtest"
 	"ytdm/backend/internal/database/repository"
 	"ytdm/backend/internal/ffmpeg"
@@ -95,7 +96,7 @@ func TestE2E_RealHTTP_AuditAndRepairWorkflow(t *testing.T) {
 	t.Cleanup(limiter.Close)
 	authSvc := auth.NewService(usersRepo, sessionsRepo, limiter, nil)
 
-	_, err = authSvc.Setup(ctx, auth.SetupRequest{
+	_, err = authtest.Setup(ctx, authSvc, auth.SetupRequest{
 		Username:    "admin",
 		DisplayName: "Administrator",
 		Password:    "password123!",
@@ -466,7 +467,7 @@ func TestE2E_RealHTTP_StorageUnavailable(t *testing.T) {
 	t.Cleanup(limiter.Close)
 	authSvc := auth.NewService(usersRepo, sessionsRepo, limiter, nil)
 
-	_, _ = authSvc.Setup(ctx, auth.SetupRequest{
+	_, _ = authtest.Setup(ctx, authSvc, auth.SetupRequest{
 		Username:    "admin",
 		DisplayName: "Administrator",
 		Password:    "password123!",

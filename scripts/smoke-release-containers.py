@@ -12,7 +12,9 @@ import argparse
 import gzip
 import hashlib
 import http.cookiejar
+import importlib.util
 import json
+from pathlib import Path
 import re
 import secrets
 import subprocess
@@ -20,6 +22,11 @@ import sys
 import time
 import urllib.error
 import urllib.request
+
+
+spec = importlib.util.spec_from_file_location("installation", Path(__file__).resolve().parent / "install.py")
+install = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(install)
 
 
 class SmokeFailure(Exception):
@@ -337,11 +344,15 @@ def smoke(args):
         print("PASS: shell, assets, security headers and API errors match the web contract", flush=True)
 
         request("/api/v1/auth/status")
-        status, _ = json_request("/api/v1/auth/setup", {
-            "username": "release-smoke", "display_name": "Release Smoke",
-            "password": secrets.token_urlsafe(32),
-        })
+        setup = {"username": "release-smoke", "display_name": "Release Smoke", "password": secrets.token_urlsafe(32)}
+        status, payload = json_request("/api/v1/auth/setup", setup)
+        check(status == 403 and payload.get("error", {}).get("code") == "SETUP_TOKEN_INVALID",
+              "Setup without the setup token was not refused.")
+        setup_token = install.setup_token(engine("logs", backend))
+        check(setup_token is not None, "The backend logged no setup token.")
+        status, _ = json_request("/api/v1/auth/setup", dict(setup, setup_token=setup_token))
         check(status == 201, "Administrator setup failed.")
+        print("PASS: setup needs the setup token from the backend log", flush=True)
         status, payload = request("/api/v1/settings")
         check(status == 200 and payload["data"]["combined_audio_fallback"] is False,
               "Combined-stream fallback must default to disabled.")
@@ -403,6 +414,7 @@ def smoke(args):
         start_backend()
         wait_for(healthy, "Backend recreation did not recover.")
         check_persistence()
+        check(install.setup_token(engine("logs", backend)) is None, "A set-up instance logged a setup token.")
         print("PASS: cookies and authentication survive restart and recreation", flush=True)
     finally:
         # Only this invocation's randomly named resources are removed.

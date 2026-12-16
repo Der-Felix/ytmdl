@@ -2,9 +2,11 @@
 package logging
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"strings"
+	"time"
 )
 
 // Context keys used consistently in log records so that job related lines can
@@ -33,6 +35,16 @@ func New(w io.Writer, level, format string) *slog.Logger {
 		handler = slog.NewJSONHandler(w, opts)
 	}
 	return slog.New(handler)
+}
+
+// Always writes one record whatever level the logger is configured for. It is
+// meant for the few lines an operator must be able to find in every
+// configuration, such as the first-administrator setup token; everything else
+// goes through the level check as usual.
+func Always(ctx context.Context, logger *slog.Logger, level slog.Level, msg string, args ...any) {
+	record := slog.NewRecord(time.Now(), level, msg, 0)
+	record.Add(args...)
+	_ = logger.Handler().Handle(ctx, record)
 }
 
 func parseLevel(level string) slog.Level {

@@ -215,7 +215,13 @@ def qualify(args, guard_enabled):
         wait_version(args.source)
         print("PASS: " + args.engine + " upgrade source is healthy", flush=True)
         request("/auth/status")
-        status, _ = request("/auth/setup", "POST", json.dumps({"username": "upgrade-admin", "password": secrets.token_urlsafe(32)}).encode())
+        # Releases from 1.15 on require the setup token from the backend log;
+        # older sources have none and ignore the field.
+        setup = {"username": "upgrade-admin", "password": secrets.token_urlsafe(32)}
+        token = install.setup_token(run(compose + ["logs", "--no-color", "backend"]).stdout.decode(errors="replace"))
+        if token:
+            setup["setup_token"] = token
+        status, _ = request("/auth/setup", "POST", json.dumps(setup).encode())
         assert status == 201, "Upgrade fixture setup failed."
         status, session = request("/media-sessions", "POST", b'{"name":"Upgrade fixture","enabled":false}')
         assert status == 201

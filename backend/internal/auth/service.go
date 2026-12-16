@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"ytdm/backend/internal/apperr"
@@ -53,6 +54,11 @@ type Service struct {
 
 	// setupGate lets one first-admin setup hash its password at a time.
 	setupGate chan struct{}
+
+	// setupTokenHash is the SHA-256 of this process's setup token, nil when
+	// there is none. See PrepareSetupToken.
+	setupTokenMu   sync.Mutex
+	setupTokenHash []byte
 }
 
 // NewService creates a new authentication service.
@@ -86,6 +92,8 @@ type SetupRequest struct {
 	Username    string `json:"username"`
 	DisplayName string `json:"display_name"`
 	Password    string `json:"password"`
+	// SetupToken is the token the server wrote to its log at startup.
+	SetupToken string `json:"setup_token"`
 }
 
 // LoginRequest holds credentials for user login.
@@ -195,13 +203,19 @@ func (s *Service) Setup(ctx context.Context, req SetupRequest, ip, userAgent str
 
 	// Hashing a password costs 64 MiB and a noticeable amount of CPU, and this
 	// endpoint needs no sign-in. So nothing is hashed once an account exists,
-	// attempts are counted per address, and one hash runs at a time.
+	// attempts are counted per address, nothing is hashed without the setup
+	// token from the server log, and one hash runs at a time.
 	if err := s.requireSetupOpen(ctx); err != nil {
 		return nil, err
 	}
 	if allowed, retryAfter, _ := s.limiter.Reserve("setup:" + ip); !allowed {
 		s.logger.Warn("setup rate limited for IP", "ip", ip, "retry_after", retryAfter)
 		return nil, apperr.Newf(apperr.CodeRateLimited, "Zu viele Setup-Versuche von dieser IP. Bitte warte %d Sekunden.", int(retryAfter.Seconds()+1))
+	}
+	// The attempt is already counted above, so wrong tokens use up the limit.
+	if err := s.checkSetupToken(req.SetupToken); err != nil {
+		s.logger.Warn("setup refused without a valid setup token", "ip", ip, "error_code", apperr.CodeOf(err))
+		return nil, err
 	}
 	select {
 	case s.setupGate <- struct{}{}:
@@ -232,8 +246,12 @@ func (s *Service) Setup(ctx context.Context, req SetupRequest, ip, userAgent str
 	}
 
 	if err := s.users.SetupFirstAdmin(ctx, admin); err != nil {
+		if apperr.CodeOf(err) == apperr.CodeSetupCompleted {
+			s.dropSetupToken()
+		}
 		return nil, err
 	}
+	s.dropSetupToken()
 
 	s.logger.Info("initial administrator account created",
 		"user_id", admin.ID,

@@ -53,6 +53,23 @@ class InstallationTests(unittest.TestCase):
                 self.assertEqual("compose.ghcr.podman.yaml" in args, engine == "podman")
                 self.assertNotIn("-R", init[-1])
 
+    def test_setup_token_is_read_from_both_log_formats_and_the_last_wins(self):
+        first, second = "1" * 40, "abcdef0123456789abcdef0123456789abcdef01"
+        log = ('{"level":"WARN","msg":"no account exists yet","setup_token":"' + first + '"}\n'
+               '{"level":"INFO","msg":"library ready"}\n'
+               'time=x level=WARN msg="no account exists yet" setup_token=' + second + '\n')
+        self.assertEqual(install.setup_token(log), second)
+        self.assertEqual(install.setup_token('{"setup_token":"' + first + '"}'), first)
+        for none in ("", None, '{"msg":"library ready"}', "setup_token=***REDACTED***"):
+            self.assertIsNone(install.setup_token(none))
+
+    def test_setup_token_hint_names_the_log_and_ytmdlctl(self):
+        for engine in ("docker", "podman"):
+            hint = install.setup_token_hint(engine, Path("/srv/ytmdl"))
+            self.assertIn("logs backend", hint)
+            self.assertIn("setup-token", hint)
+            self.assertEqual("compose.ghcr.podman.yaml" in hint, engine == "podman")
+
     def test_archive_whitelist_excludes_private_files_and_is_repeatable(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "root"

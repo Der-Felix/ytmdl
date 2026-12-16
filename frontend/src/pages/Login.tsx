@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Panel } from '@/components/ui/panel'
 import { useAuth } from '@/hooks/useAuth'
 import { Link,useNavigate } from '@/lib/router'
-import { errorMessage } from '@/lib/api/client'
+import { ApiError, errorMessage } from '@/lib/api/client'
 
 export function Login() {
   const { setupRequired, login, setup, loading } = useAuth()
@@ -16,12 +16,21 @@ export function Login() {
   const [displayName, setDisplayName] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [setupToken, setSetupToken] = useState('')
+  const [tokenInvalid, setTokenInvalid] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setFormError(null)
+    setTokenInvalid(false)
+
+    if (setupRequired && !setupToken.trim()) {
+      setTokenInvalid(true)
+      setFormError('Bitte gib das Setup-Token aus dem Server-Log ein.')
+      return
+    }
 
     if (!username.trim()) {
       setFormError('Bitte gib einen Benutzernamen ein.')
@@ -54,6 +63,7 @@ export function Login() {
           username: username.trim(),
           display_name: displayName.trim() || undefined,
           password,
+          setup_token: setupToken.trim(),
         })
       } else {
         await login({
@@ -67,6 +77,9 @@ export function Login() {
       // itself has nowhere to return to.
       if (window.location.pathname === '/login') navigate('/')
     } catch (err) {
+      if (err instanceof ApiError && (err.code === 'SETUP_TOKEN_INVALID' || err.code === 'SETUP_TOKEN_UNAVAILABLE')) {
+        setTokenInvalid(true)
+      }
       setFormError(errorMessage(err))
     } finally {
       setSubmitting(false)
@@ -109,10 +122,41 @@ export function Login() {
           <form onSubmit={handleSubmit} className="space-y-4">
             {formError && (
               <div
+                id="login-error"
                 role="alert"
                 className="rounded-xl border border-destructive/30 bg-destructive/10 p-3.5 text-sm text-destructive"
               >
                 {formError}
+              </div>
+            )}
+
+            {setupRequired && (
+              <div className="space-y-1.5">
+                <Label htmlFor="setup-token">Setup-Token</Label>
+                <Input
+                  id="setup-token"
+                  name="setup_token"
+                  type="text"
+                  autoComplete="one-time-code"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  data-1p-ignore
+                  data-lpignore="true"
+                  data-bwignore
+                  autoFocus
+                  required
+                  value={setupToken}
+                  onChange={(e) => setSetupToken(e.target.value)}
+                  aria-invalid={tokenInvalid || undefined}
+                  aria-describedby={tokenInvalid && formError ? 'setup-token-help login-error' : 'setup-token-help'}
+                  className="font-mono"
+                  disabled={submitting}
+                />
+                <p id="setup-token-help" className="text-xs text-muted-foreground">
+                  Der Server schreibt das Token bei jedem Start ohne Konto in sein Container-Log (Zeile mit
+                  „setup_token“). Bei getrennten Backend- und Frontend-Containern zeigt es auch <code className="font-mono">ytmdlctl setup-token</code>.
+                </p>
               </div>
             )}
 
@@ -123,7 +167,7 @@ export function Login() {
                   id="username"
                   type="text"
                   autoComplete="username"
-                  autoFocus
+                  autoFocus={!setupRequired}
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}

@@ -23,6 +23,22 @@ Each entry follows **Symptom → Cause → Diagnose → Fix → Verify**.
 - **Verify:** `curl -fsS 'http://127.0.0.1:8080/api/v1/health?scope=essential'`
   returns HTTP 200.
 
+### The setup page refuses the setup token
+
+The first-administrator setup needs the token the backend writes to its log at
+startup while no account exists.
+
+- **`Das Setup-Token fehlt oder ist falsch`** (`SETUP_TOKEN_INVALID`): copy the
+  token again from the log of the *current* start. A container that was restarted
+  holds the tokens of earlier starts as well; only the last one is valid.
+  `ytmdlctl setup-token` picks it for you. Too many wrong attempts lock the
+  address for a few minutes (`RATE_LIMITED`).
+- **`Für diesen Serverstart gibt es kein Setup-Token`** (`SETUP_TOKEN_UNAVAILABLE`):
+  the server started with an account that has since disappeared, for example
+  because the database was emptied. Restart the backend; it logs a new token.
+- **`ytmdlctl setup-token` says the instance is already set up**: an account
+  exists, so no token is issued. Sign in with that account.
+
 ### Frontend returns `502 Bad Gateway` after recreating the backend
 
 - **Symptom:** UI unreachable through the frontend after

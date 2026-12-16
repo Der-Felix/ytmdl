@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"ytdm/backend/internal/auth"
+	"ytdm/backend/internal/auth/authtest"
 	"ytdm/backend/internal/database/dbtest"
 	"ytdm/backend/internal/database/repository"
 )
@@ -26,7 +27,7 @@ func TestMiddlewareAuthenticateAndRequireAuth(t *testing.T) {
 	authService := newTestAuthService(t)
 
 	// Setup initial user
-	setupRes, err := authService.Setup(context.Background(), auth.SetupRequest{
+	setupRes, err := authtest.Setup(context.Background(), authService, auth.SetupRequest{
 		Username:    "auth_tester",
 		DisplayName: "Auth Tester",
 		Password:    "password_123",
@@ -83,7 +84,7 @@ func TestMiddlewareRequireAdmin(t *testing.T) {
 	authService := newTestAuthService(t)
 
 	// Setup initial admin
-	_, err := authService.Setup(context.Background(), auth.SetupRequest{
+	_, err := authtest.Setup(context.Background(), authService, auth.SetupRequest{
 		Username:    "admin_boss",
 		DisplayName: "Admin Boss",
 		Password:    "password_123",

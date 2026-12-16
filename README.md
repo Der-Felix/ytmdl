@@ -78,7 +78,7 @@ Open your browser and navigate to:
 http://localhost:8080
 ```
 
-1. **First-Run Setup:** The setup wizard will prompt you to create the initial administrator account.
+1. **First-Run Setup:** The setup wizard will prompt you to create the initial administrator account. It asks for the setup token that the server writes to its log while no account exists; `ytmdlctl setup-token` prints it, or look for `setup_token` in the container log.
 2. **Library Configuration:** Verify that your music folder is mapped to `/music` and accessible.
 
 ---

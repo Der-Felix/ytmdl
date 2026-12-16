@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 
 	"ytdm/backend/cmd/ytmdlctl/internal/manifest"
 	"ytdm/backend/cmd/ytmdlctl/internal/runner"
@@ -88,6 +89,8 @@ type Engine interface {
 	StopServices(ctx context.Context, projectDir, composeFile string, services ...string) (*runner.RunResult, error)
 	GetServiceContainerID(ctx context.Context, projectDir, composeFile, service string) (string, error)
 	InspectContainerImage(ctx context.Context, containerID string) (imageRef, imageID string, err error)
+	ContainerStartedAt(ctx context.Context, containerID string) (time.Time, error)
+	ContainerLogs(ctx context.Context, containerID string, since time.Time) (*runner.RunResult, error)
 	VerifyImageDigest(ctx context.Context, imageRef, expectedDigest string) error
 	VerifyImageAnyDigest(ctx context.Context, imageRef string, expectedDigests []string) error
 	VerifyImageDualDigests(ctx context.Context, imageRef, expectedIndexDigest, expectedPlatformDigest string) error
@@ -756,6 +759,49 @@ func (e *BaseEngine) InspectContainerImage(ctx context.Context, containerID stri
 	}
 
 	return entries[0].Config.Image, entries[0].Image, nil
+}
+
+// ContainerStartedAt reports when the container's current run started.
+func (e *BaseEngine) ContainerStartedAt(ctx context.Context, containerID string) (time.Time, error) {
+	res, err := e.runner.Run(ctx, runner.RunRequest{
+		Executable: e.binary,
+		Args:       []string{"inspect", "--format", "{{.State.StartedAt}}", containerID},
+	})
+	if err != nil {
+		return time.Time{}, err
+	}
+	if res.ExitCode != 0 {
+		return time.Time{}, fmt.Errorf("inspect container %s failed (exit %d)", containerID, res.ExitCode)
+	}
+	return ParseStartedAt(strings.TrimSpace(string(res.Stdout)))
+}
+
+// ParseStartedAt reads the start time as Docker (RFC 3339) and Podman (Go's
+// time.Time format) print it.
+func ParseStartedAt(raw string) (time.Time, error) {
+	for _, layout := range []string{time.RFC3339Nano, "2006-01-02 15:04:05.999999999 -0700 MST"} {
+		if t, err := time.Parse(layout, raw); err == nil {
+			if t.Year() < 2000 {
+				return time.Time{}, fmt.Errorf("container has not started (start time %q)", raw)
+			}
+			return t, nil
+		}
+	}
+	return time.Time{}, fmt.Errorf("unrecognised container start time %q", raw)
+}
+
+// ContainerLogs returns the container's log since the given time. The
+// container's standard output and error stay apart in the result.
+func (e *BaseEngine) ContainerLogs(ctx context.Context, containerID string, since time.Time) (*runner.RunResult, error) {
+	args := []string{"logs"}
+	if !since.IsZero() {
+		args = append(args, "--since", since.UTC().Format(time.RFC3339Nano))
+	}
+	args = append(args, containerID)
+	return e.runner.Run(ctx, runner.RunRequest{
+		Executable: e.binary,
+		Args:       args,
+	})
 }
 
 // NewDocker creates an Engine for Docker Compose.

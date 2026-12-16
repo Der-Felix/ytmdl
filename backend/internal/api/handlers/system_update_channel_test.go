@@ -15,6 +15,7 @@ import (
 	"ytdm/backend/internal/api/handlers"
 	"ytdm/backend/internal/api/middleware"
 	"ytdm/backend/internal/auth"
+	"ytdm/backend/internal/auth/authtest"
 	"ytdm/backend/internal/database/dbtest"
 	"ytdm/backend/internal/database/repository"
 	"ytdm/backend/internal/update"
@@ -53,7 +54,7 @@ func TestUpdateChannelRequiresAdminAndOnlyRecordsTheChoice(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	admin, err := authService.Setup(ctx, auth.SetupRequest{Username: "admin_upd", DisplayName: "Admin", Password: "password123!"}, "127.0.0.1", "test")
+	admin, err := authtest.Setup(ctx, authService, auth.SetupRequest{Username: "admin_upd", DisplayName: "Admin", Password: "password123!"}, "127.0.0.1", "test")
 	if err != nil {
 		t.Fatal(err)
 	}
