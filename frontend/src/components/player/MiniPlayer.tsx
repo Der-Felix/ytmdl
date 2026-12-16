@@ -1,4 +1,4 @@
-import { libraryArtwork } from '@/lib/artwork'
+import { trackCover } from '@/lib/artwork'
 import { useState } from 'react'
 import {
   Heart,
@@ -75,7 +75,7 @@ export function MiniPlayer() {
             title="Now Playing öffnen"
           >
             <Cover
-              src={libraryArtwork('tracks', currentTrack.id)} fallbackSrc={currentTrack.cover_url}
+              src={trackCover(currentTrack, 128)} fallbackSrc={currentTrack.cover_url}
               alt={currentTrack.title}
               shape="square"
               className="size-11 sm:size-14 rounded-xl border border-input shadow-md transition-transform duration-200 group-hover:scale-105"

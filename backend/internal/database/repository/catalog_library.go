@@ -372,6 +372,9 @@ func (c *Catalog) ListTracksFiltered(ctx context.Context, filter TrackListFilter
 	if err := rows.Err(); err != nil {
 		return nil, 0, wrapDB("list tracks filtered", err)
 	}
+	if err := fillTrackCovers(ctx, c.db, out); err != nil {
+		return nil, 0, err
+	}
 	return out, total, nil
 }
 
@@ -485,6 +488,9 @@ func (c *Catalog) ListReleasesFiltered(ctx context.Context, filter ReleaseListFi
 	if err := rows.Err(); err != nil {
 		return nil, 0, wrapDB("list releases filtered", err)
 	}
+	if err := fillReleaseCovers(ctx, c.db, out); err != nil {
+		return nil, 0, err
+	}
 	return out, total, nil
 }
 
@@ -576,6 +582,9 @@ func (c *Catalog) ListArtistsFiltered(ctx context.Context, filter ArtistListFilt
 	if err := rows.Err(); err != nil {
 		return nil, 0, wrapDB("list artists filtered", err)
 	}
+	if err := fillArtistCovers(ctx, c.db, out); err != nil {
+		return nil, 0, err
+	}
 	return out, total, nil
 }
 
@@ -616,6 +625,12 @@ func (c *Catalog) GetLibraryArtistDetail(ctx context.Context, id string) (*music
 	if custom {
 		artist.ImageURL = "/api/v1/library/artists/" + id + "/artwork"
 	}
+
+	hashes, err := coverHashes(ctx, c.db, "artists", []string{id})
+	if err != nil {
+		return nil, err
+	}
+	artist.CoverHash = hashes[id]
 
 	var totalSizeBytes int64
 	for _, r := range releases {
@@ -725,6 +740,12 @@ func (c *Catalog) GetLibraryReleaseDetail(ctx context.Context, id string) (*musi
 	if err != nil {
 		return nil, err
 	}
+
+	hashes, err := coverHashes(ctx, c.db, "releases", []string{id})
+	if err != nil {
+		return nil, err
+	}
+	release.CoverHash = hashes[id]
 
 	var totalSize int64
 	for _, t := range tracks {
@@ -861,6 +882,9 @@ func (c *Catalog) SearchArtists(ctx context.Context, query string, limit int) ([
 	if err := rows.Err(); err != nil {
 		return nil, wrapDB("search artists rows", err)
 	}
+	if err := fillArtistCovers(ctx, c.db, out); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -931,6 +955,9 @@ func (c *Catalog) SearchReleases(ctx context.Context, query string, limit int) (
 	}
 	if err := rows.Err(); err != nil {
 		return nil, wrapDB("search releases rows", err)
+	}
+	if err := fillReleaseCovers(ctx, c.db, out); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
@@ -1017,6 +1044,9 @@ func (c *Catalog) SearchTracks(ctx context.Context, query string, limit int) ([]
 	}
 	if err := rows.Err(); err != nil {
 		return nil, wrapDB("search tracks rows", err)
+	}
+	if err := fillTrackCovers(ctx, c.db, out); err != nil {
+		return nil, err
 	}
 	return out, nil
 }

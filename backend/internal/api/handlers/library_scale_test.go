@@ -20,6 +20,7 @@ import (
 
 	"ytdm/backend/internal/api/middleware"
 	"ytdm/backend/internal/auth"
+	coverservice "ytdm/backend/internal/covers"
 	"ytdm/backend/internal/database/dbtest"
 	"ytdm/backend/internal/database/repository"
 	"ytdm/backend/internal/storage"
@@ -67,7 +68,8 @@ func TestLibraryResponseTimes(t *testing.T) {
 	const covers = 24
 	writeScaleCovers(t, db.DB, root, covers)
 
-	h := NewForTest(Deps{Catalog: repository.NewCatalog(db), Files: repository.NewFiles(db), Library: lib})
+	h := NewForTest(Deps{Catalog: repository.NewCatalog(db), Files: repository.NewFiles(db), Library: lib,
+		Covers: coverservice.New(coverservice.Options{Store: repository.NewCatalog(db), LibraryRoot: root, CacheDir: t.TempDir()})})
 	router := chi.NewRouter()
 	router.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -83,6 +85,7 @@ func TestLibraryResponseTimes(t *testing.T) {
 		for _, kind := range []string{"artists", "releases", "tracks"} {
 			lib.Get("/"+kind+"/{id}/artwork", h.LibraryArtwork(kind))
 		}
+		lib.Get("/releases/{id}/cover/{size}", h.LibraryCover("releases"))
 	})
 
 	lastPage := func(rows, limit int) int { return max(0, rows-limit) }
@@ -160,6 +163,19 @@ func TestLibraryResponseTimes(t *testing.T) {
 		t.Fatal(err)
 	}
 	measure("cover, uploaded", "/releases/"+uploaded+"/artwork")
+	// A cover is converted once; after that its address has a hash.
+	for i, size := range coverservice.Sizes {
+		path := fmt.Sprintf("/releases/%s/cover/%d", dbtest.LibraryID(t, db.DB, "release", 2+i), size)
+		rec := httptest.NewRecorder()
+		t0 := time.Now()
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/library"+path, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("small cover: status %d: %.200s", rec.Code, rec.Body.String())
+		}
+		lines = append(lines, fmt.Sprintf("| cover, %d px, first time | %.1f | | %.1f |", size, float64(time.Since(t0).Microseconds())/1000, float64(rec.Body.Len())/1024))
+		hash, _, _ := strings.Cut(strings.Trim(rec.Header().Get("ETag"), `"`), "-")
+		measure(fmt.Sprintf("cover, %d px", size), path+"?v="+hash)
+	}
 	t.Log(strings.Join(lines, "\n"))
 }
 

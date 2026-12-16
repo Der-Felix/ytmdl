@@ -21,6 +21,7 @@ import (
 	"ytdm/backend/internal/artistgenres"
 	"ytdm/backend/internal/auth"
 	"ytdm/backend/internal/config"
+	"ytdm/backend/internal/covers"
 	"ytdm/backend/internal/database"
 	"ytdm/backend/internal/database/repository"
 	"ytdm/backend/internal/discography"
@@ -132,6 +133,7 @@ type application struct {
 	subscriptions  *subscriptions.Service
 	scheduler      *subscriptions.Scheduler
 	libraryService *libsvc.Service
+	covers         *covers.Service
 	identity       *identitymigration.Migrator
 	genres         *artistgenres.Backfill
 	sessionPool    *mediasession.SessionPool
@@ -233,6 +235,7 @@ func (a *application) stopWorkers() <-chan struct{} {
 			if a.genres != nil {
 				a.genres.Stop()
 			}
+			a.covers.Stop()
 		}()
 	})
 	return a.workersStopped
@@ -607,6 +610,17 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 		logger.Info("the subscription scheduler is disabled; subscriptions are only synced on request")
 	}
 
+	coverCacheDir := cfg.Library.CoverCacheDir
+	if coverCacheDir == "" {
+		coverCacheDir = "/data/cache/covers"
+	}
+	coverService := covers.New(covers.Options{
+		Store:       catalogRepo,
+		LibraryRoot: library.Root(),
+		CacheDir:    coverCacheDir,
+		Logger:      logger,
+	})
+
 	libraryService, err := libsvc.NewService(libsvc.ServiceOptions{
 		Lifecycle:   ctx,
 		Library:     library,
@@ -622,6 +636,7 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 		Broker:      broker,
 		Audit:       auditRepo,
 		Providers:   registry,
+		Covers:      coverService,
 		Logger:      logger,
 		Concurrency: 4,
 	})
@@ -698,6 +713,7 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 		Settings:       settingsService,
 		Library:        library,
 		LibraryService: libraryService,
+		Covers:         coverService,
 		Identity:       identityMigration,
 		Resolver:       resolve.NewService(ytdlpClient),
 		Auth:           authService,
@@ -744,6 +760,7 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 	}
 
 	identityMigration.Start(ctx)
+	coverService.Start()
 	if genreBackfill != nil {
 		genreBackfill.Start(ctx)
 	}
@@ -759,6 +776,7 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 		subscriptions:  subscriptionService,
 		scheduler:      scheduler,
 		libraryService: libraryService,
+		covers:         coverService,
 		identity:       identityMigration,
 		genres:         genreBackfill,
 		sessionPool:    sessionPool,

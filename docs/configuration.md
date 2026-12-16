@@ -98,6 +98,7 @@ frontend and database do not need provider proxy settings.
 | :--- | :--- | :--- |
 | `MUSICDL_STAGING_DIR` | *(empty → internal default)* | Persistent scratch directory for in-progress downloads. In the container this lives under `/data`. |
 | `MUSICDL_STORAGE_GUARD_ID` | *(empty)* | Expected content of `.ytmdl-storage-id` at the library root. Empty disables the Storage Identity Guard. See [Storage](/storage/). |
+| `MUSICDL_COVER_CACHE_DIR` | `/data/cache/covers` | Where small versions of the covers are kept. They are made when a cover is first shown, about 60 KiB per album with all three sizes (1.7 GiB for 30,000 albums). The directory can be emptied at any time and needs no backup. |
 | `MUSICDL_LIBRARY_MIN_FREE_BYTES` | `0` *(disabled)* | Minimum free bytes on the library filesystem before downloads pause. `0` disables the check. |
 | `MUSICDL_STAGING_MIN_FREE_BYTES` | `0` *(disabled)* | Minimum free bytes in the staging directory. `0` disables the check. |
 | `MUSICDL_STAGING_MAX_BYTES` | `0` *(unbounded)* | Soft cap on total staging usage. |

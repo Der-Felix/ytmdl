@@ -1,4 +1,4 @@
-import { libraryArtwork } from '@/lib/artwork'
+import { trackCover } from '@/lib/artwork'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Tabs } from '@base-ui/react/tabs'
 import {
@@ -469,7 +469,7 @@ export function NowPlaying() {
             {/* Artwork Cover (Height-Responsive, Max 420px, Fits on 768p/900p/1080p) */}
             <div className="relative group player-artwork w-full max-w-[clamp(180px,32dvh,380px)] aspect-square rounded-[22px] overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.65)] bg-overlay/40 border border-border mx-auto lg:mx-0">
               <Cover
-                src={libraryArtwork('tracks', currentTrack.id)} fallbackSrc={currentTrack.cover_url}
+                src={trackCover(currentTrack, 800)} fallbackSrc={currentTrack.cover_url}
                 alt={currentTrack.title}
                 shape="square"
                 className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
@@ -968,7 +968,7 @@ export function NowPlaying() {
                         >
                           <div className="flex flex-1 items-center gap-2.5 min-w-0">
                             <Cover
-                              src={libraryArtwork('tracks', item.track.id)} fallbackSrc={item.track.cover_url}
+                              src={trackCover(item.track, 128)} fallbackSrc={item.track.cover_url}
                               alt={item.track.title}
                               shape="square"
                               className="size-9 rounded-lg shrink-0 border border-input"

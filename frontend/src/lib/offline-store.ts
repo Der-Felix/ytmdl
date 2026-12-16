@@ -1,6 +1,6 @@
 import type { LibraryTrack } from '@/types/api'
 import type { PlaylistDetail } from '@/types/playlist'
-import { libraryArtwork } from '@/lib/artwork'
+import { trackCover } from '@/lib/artwork'
 const DB_NAME = 'ytmdl.offline.v1'
 const MAX_AUDIO = 64 * 1024 * 1024,
   MAX_PLAYLIST = 512 * 1024 * 1024
@@ -193,7 +193,7 @@ export async function saveOfflinePlaylist(
         )
       let cover: Blob | undefined
       try {
-        const image = await fetch(libraryArtwork('tracks', track.id), {
+        const image = await fetch(trackCover(track, 800), {
           signal,
           credentials: 'same-origin',
           cache: 'no-store',

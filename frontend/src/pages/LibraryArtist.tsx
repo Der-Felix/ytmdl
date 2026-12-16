@@ -1,4 +1,4 @@
-import { libraryArtwork } from '@/lib/artwork'
+import { libraryArtwork, libraryCover } from '@/lib/artwork'
 import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft,
@@ -177,7 +177,7 @@ function LibraryArtistView({ id }: LibraryArtistProps) {
           <div className="min-w-0 flex flex-col sm:flex-row items-center sm:items-start md:items-center gap-5 text-center sm:text-left">
             <Cover
               src={artworkVersion>0 ? libraryArtwork('artists', artist.id)+`?v=${artworkVersion}` : artist.image_url}
-              fallbackSrc={libraryArtwork('artists', artist.id)}
+              fallbackSrc={libraryCover('artists', artist.id, 384, artist.cover_hash)}
               alt={artist.name}
               shape="circle"
               className="size-28 shadow-xl shrink-0"

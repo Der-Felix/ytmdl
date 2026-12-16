@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react'
 
-import { libraryArtwork } from '@/lib/artwork'
+import { libraryCover } from '@/lib/artwork'
 import { CardPlayButton } from '@/components/music/CardPlayButton'
 import { Cover } from '@/components/music/Cover'
 import { useCollectionPlayback } from '@/hooks/useCollectionPlayback'
@@ -39,7 +39,7 @@ function ArtistCard({ artist, href, isLocal }: ArtistCardProps) {
       <div className="relative w-28 max-w-full">
         <Cover
           src={artist.image_url}
-          fallbackSrc={isLocal ? libraryArtwork('artists', artist.id) : undefined}
+          fallbackSrc={isLocal ? libraryCover('artists', artist.id, 384, artist.cover_hash) : undefined}
           alt=""
           shape="circle"
           className="w-full"

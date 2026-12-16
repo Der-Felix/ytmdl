@@ -16,7 +16,7 @@ import { ListeningTracker, movesOnToAnotherTrack } from '@/lib/audio/listeningTr
 import { analyzeLoudness, localRadio, recordPlayback, recordSkip } from '@/lib/api/libraryTools'
 import { AudioEngine } from '@/lib/audio/engine'
 import { offlineAudioURL, releaseOfflineAudioURLs, trimOfflineAudioURLs } from '@/lib/offline-store'
-import { libraryArtwork } from '@/lib/artwork'
+import { trackCover } from '@/lib/artwork'
 import { playerShortcutFor } from '@/lib/player-shortcuts'
 import { openShortcutHelp } from '@/lib/shortcut-help'
 import {
@@ -454,7 +454,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       })
     }
 
-    const local = libraryArtwork('tracks', track.id)
+    const local = trackCover(track, 800)
     setArtwork([{ src: new URL(local, window.location.href).href }])
 
     const controller = new AbortController()

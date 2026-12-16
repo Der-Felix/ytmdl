@@ -112,9 +112,12 @@ func (d DatabaseConfig) Redacted() string {
 
 // LibraryConfig describes where finished audio files are stored.
 type LibraryConfig struct {
-	Path               string `yaml:"path"`
-	StorageGuardID     string `yaml:"storage_guard_id"`
-	MinFreeBytes       int64  `yaml:"min_free_bytes"`
+	Path           string `yaml:"path"`
+	StorageGuardID string `yaml:"storage_guard_id"`
+	MinFreeBytes   int64  `yaml:"min_free_bytes"`
+	// CoverCacheDir holds small versions of the covers, made when they are
+	// first shown. It can be emptied at any time.
+	CoverCacheDir      string `yaml:"cover_cache_dir"`
 	WriteCoverFile     bool   `yaml:"write_cover_file"`
 	EmbedCover         bool   `yaml:"embed_cover"`
 	LyricsEnabled      bool   `yaml:"lyrics_enabled"`
@@ -667,6 +670,7 @@ func (c *Config) applyEnv() error {
 	str("MUSICDL_LIBRARY", &c.Library.Path)
 	str("MUSICDL_STORAGE_GUARD_ID", &c.Library.StorageGuardID)
 	num64("MUSICDL_LIBRARY_MIN_FREE_BYTES", &c.Library.MinFreeBytes)
+	str("MUSICDL_COVER_CACHE_DIR", &c.Library.CoverCacheDir)
 	str("MUSICDL_STAGING_DIR", &c.Downloads.StagingDir)
 	num64("MUSICDL_STAGING_MIN_FREE_BYTES", &c.Downloads.StagingMinFreeBytes)
 	num64("MUSICDL_STAGING_MAX_BYTES", &c.Downloads.StagingMaxBytes)

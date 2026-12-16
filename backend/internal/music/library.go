@@ -7,7 +7,10 @@ type LibraryTrack struct {
 	Track
 	// ArtistID is the library artist the track belongs to, so clients can
 	// link the name; empty when the track has none.
-	ArtistID      string    `json:"artist_id,omitempty"`
+	ArtistID string `json:"artist_id,omitempty"`
+	// CoverHash names the local cover of the release in the address of its
+	// small versions; empty while it is not known yet.
+	CoverHash     string    `json:"cover_hash,omitempty"`
 	FilePath      string    `json:"file_path,omitempty"`
 	FileSizeBytes int64     `json:"file_size_bytes,omitempty"`
 	Codec         string    `json:"codec,omitempty"`

@@ -625,23 +625,26 @@ func TestGenerateSchema25Manifest(t *testing.T) {
 	}
 }
 
-func TestGenerateSchema26Manifest(t *testing.T) {
-	data, err := manifest.Generate(manifest.GeneratorOptions{ManifestVersion: manifest.ManifestVersion3, ReleaseVersion: "1.0.1", ReleaseTag: "v1.0.1", TargetSchema: 26, MinUpgradeFrom: "0.15.0", BackendDigest: validDigest1, FrontendDigest: validDigest2, BackendPlatforms: map[string]string{"linux/amd64": "sha256:" + strings.Repeat("1", 64), "linux/arm64": "sha256:" + strings.Repeat("2", 64)}, FrontendPlatforms: map[string]string{"linux/amd64": "sha256:" + strings.Repeat("3", 64), "linux/arm64": "sha256:" + strings.Repeat("4", 64)}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := manifest.Decode(data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, source := range []int{8, 24, 25} {
-		p, err := m.FindUpgradePath(source)
-		if err != nil || p.UpdateClassification != manifest.UpdateSchemaForward || p.RollbackClassification != manifest.RollbackBackupRestoreRequired {
-			t.Fatal("unsafe upgrade from schema", source, err)
+// From schema 26 on the generator knows every target without a change.
+func TestGenerateManifestFromSchema26On(t *testing.T) {
+	for _, target := range []int{26, 27, 40} {
+		data, err := manifest.Generate(manifest.GeneratorOptions{ManifestVersion: manifest.ManifestVersion3, ReleaseVersion: "1.0.1", ReleaseTag: "v1.0.1", TargetSchema: target, MinUpgradeFrom: "0.15.0", BackendDigest: validDigest1, FrontendDigest: validDigest2, BackendPlatforms: map[string]string{"linux/amd64": "sha256:" + strings.Repeat("1", 64), "linux/arm64": "sha256:" + strings.Repeat("2", 64)}, FrontendPlatforms: map[string]string{"linux/amd64": "sha256:" + strings.Repeat("3", 64), "linux/arm64": "sha256:" + strings.Repeat("4", 64)}})
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	p, err := m.FindUpgradePath(26)
-	if err != nil || p.UpdateClassification != manifest.UpdateSchemaNeutral || p.RollbackClassification != manifest.RollbackSchemaNeutral {
-		t.Fatal("schema26 path missing")
+		m, err := manifest.Decode(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, source := range []int{8, 24, 25, target - 1} {
+			p, err := m.FindUpgradePath(source)
+			if err != nil || p.UpdateClassification != manifest.UpdateSchemaForward || p.RollbackClassification != manifest.RollbackBackupRestoreRequired {
+				t.Fatal("unsafe upgrade from schema", source, err)
+			}
+		}
+		p, err := m.FindUpgradePath(target)
+		if err != nil || p.UpdateClassification != manifest.UpdateSchemaNeutral || p.RollbackClassification != manifest.RollbackSchemaNeutral {
+			t.Fatal("path within the schema missing", target)
+		}
 	}
 }

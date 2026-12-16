@@ -4,7 +4,7 @@ import { Loader2, Play, Sparkles } from 'lucide-react'
 import { Cover } from '@/components/music/Cover'
 import { Button } from '@/components/ui/button'
 import type { PersonalMix } from '@/lib/api/mixes'
-import { libraryArtwork } from '@/lib/artwork'
+import { libraryArtwork, libraryCover } from '@/lib/artwork'
 import { mixLabel } from '@/lib/mixes'
 import { Link, paths } from '@/lib/router'
 import { cn } from '@/lib/utils'
@@ -16,14 +16,17 @@ import { pluralize } from '@/lib/utils/format'
  * any artwork; it is the page's one decorative element.
  */
 export function MixCover({ mix, showTitle = true, className }: { mix: PersonalMix; showTitle?: boolean; className?: string }) {
-  const ids = mix.cover_track_ids ?? []
-  const tiles = ids.length > 1 ? Array.from({ length: 4 }, (_, i) => ids[i % ids.length]!) : ids
+  const releases = mix.cover_release_ids ?? []
+  const covers = releases.length > 0
+    ? releases.map((id, index) => libraryCover('releases', id, 384, mix.cover_hashes?.[index]))
+    : (mix.cover_track_ids ?? []).map((id) => libraryArtwork('tracks', id))
+  const tiles = covers.length > 1 ? Array.from({ length: 4 }, (_, i) => covers[i % covers.length]!) : covers
   return (
     <div className={cn('relative isolate aspect-square overflow-hidden rounded-xl border border-border bg-muted', className)}>
       {tiles.length > 0 ? (
         <div className={cn('grid size-full', tiles.length > 1 && 'grid-cols-2 grid-rows-2')} aria-hidden>
-          {tiles.map((id, index) => (
-            <Cover key={index} src={libraryArtwork('tracks', id)} alt="" className="size-full aspect-auto rounded-none border-0" />
+          {tiles.map((src, index) => (
+            <Cover key={index} src={src} alt="" className="size-full aspect-auto rounded-none border-0" />
           ))}
         </div>
       ) : (

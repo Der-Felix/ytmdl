@@ -366,7 +366,8 @@ func (c *Catalog) SetCustomArtwork(ctx context.Context, kind, id string, data []
 	}
 	return c.db.WithTx(ctx, func(tx *sql.Tx) error {
 		var found string
-		err := tx.QueryRowContext(ctx, "SELECT id FROM "+table+" WHERE id=$1 FOR KEY SHARE", id).Scan(&found)
+		// The lock keeps RecordCover from storing the old cover meanwhile.
+		err := tx.QueryRowContext(ctx, "SELECT id FROM "+table+" WHERE id=$1 FOR UPDATE", id).Scan(&found)
 		if errors.Is(err, sql.ErrNoRows) {
 			return apperr.New(apperr.CodeArtistNotFound, "Eintrag nicht gefunden.")
 		}

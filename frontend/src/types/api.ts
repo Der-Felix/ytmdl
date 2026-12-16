@@ -99,6 +99,8 @@ export interface Artist {
   image_url?: string
   genres?: string[]
   popularity?: number
+  /** Names the local cover for `libraryCover`; missing while it is not known. */
+  cover_hash?: string
 }
 
 export const RELEASE_TYPES = [
@@ -126,6 +128,8 @@ export interface Release {
    */
   track_count: number
   cover_url?: string
+  /** Names the local cover for `libraryCover`; missing while it is not known. */
+  cover_hash?: string
   provider: string
   source_id: string
   source_url: string
@@ -156,6 +160,8 @@ export interface Track {
   year: number
   isrc?: string
   cover_url?: string
+  /** Names the local cover for `libraryCover`; missing while it is not known. */
+  cover_hash?: string
   /** Empty on library tracks: the catalogue listing does not select them. */
   source_provider: string
   source_id: string

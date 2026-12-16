@@ -170,7 +170,7 @@ Playlists and favorites are strictly scoped to the authenticated user.
 | `POST` | `/api/v1/history/skips` | User | Record a skip (moved on before the track counted as a play): `{track_id, event_id}`; idempotent per `event_id`. |
 | `DELETE` | `/api/v1/history` | User | Clear the current user's plays and skips. |
 | `GET` | `/api/v1/history/stats` | User | Listening statistics for `period=week`, `month`, `year` or `all`: totals, top tracks, artists, releases and genres, activity per day or month. See [Listening API](features/listening.md). |
-| `GET` | `/api/v1/library/mixes` | User | The current user's personal mixes (`id`, `kind`, `title`, `description`, `group`, `genre`, `artist_id`, `decade`, `daypart`, `track_count`, `cover_track_ids`, `cover_release_ids`); stable for a calendar day; optional `tz`. Kinds and rules: [Listening API](features/listening.md). |
+| `GET` | `/api/v1/library/mixes` | User | The current user's personal mixes (`id`, `kind`, `title`, `description`, `group`, `genre`, `artist_id`, `decade`, `daypart`, `track_count`, `cover_track_ids`, `cover_release_ids`, `cover_hashes`); stable for a calendar day; optional `tz`. Kinds and rules: [Listening API](features/listening.md). |
 | `GET` | `/api/v1/library/mixes/{id}` | User | One mix with up to 50 `tracks`; `404 PLAYLIST_NOT_FOUND` when the mix is not offered today. |
 | `GET` | `/api/v1/library/radio` | User | Local radio as a track list: `seed` (track), `artist`, `release` or `genre`, `nonce`, `limit` (1–500), `exclude`. |
 | `GET` | `/api/v1/library/radio/station` | User | A titled radio station in batches (`limit` 1–100) with a no-repeat `cursor`. |
@@ -195,6 +195,8 @@ Playlists and favorites are strictly scoped to the authenticated user.
 | `GET` | `/api/v1/library/tracks/{id}` | User | Technical audio inspector (bitrate, sample rate, channels, codec). |
 | `GET`/`HEAD` | `/api/v1/library/tracks/{id}/stream` | User | Stream track audio (supports HTTP 206 Partial Content range requests). |
 | `GET`/`HEAD` | `/api/v1/library/files/{id}/stream` | User | Stream audio file by file ID. |
+| `GET`/`HEAD` | `/api/v1/library/{artists\|releases\|tracks}/{id}/artwork` | User | The cover in its original size. |
+| `GET`/`HEAD` | `/api/v1/library/{artists\|releases}/{id}/cover/{size}` | User | Small version of a cover, `size` is `128`, `384` or `800` pixels. See [Covers](#covers). |
 | `GET` | `/api/v1/library/tracks/{id}/lyrics` | User | Retrieve synchronized or plain lyrics for a track. |
 | `POST` | `/api/v1/library/tracks/{id}/lyrics/refresh` | User | Re-query lyrics provider chain (LRCLIB -> YTM -> Genius). |
 | `DELETE` | `/api/v1/library/tracks/{id}/lyrics` | User | Delete lyrics and remove sidecar file. |
@@ -208,6 +210,28 @@ Playlists and favorites are strictly scoped to the authenticated user.
 | `GET` | `/api/v1/library/scan` | User | Read-only reconciliation scan: physical files vs. database (`files` table), including legacy/orphan issues. |
 | `POST` | `/api/v1/library/scan` | User | Start a background reconciliation scan. |
 | `DELETE` | `/api/v1/library/scan/issues/{id}` | **Admin** | Resolve a specific orphan/legacy scan issue (may quarantine the unreferenced file). |
+
+### Covers
+
+Available when `/health` lists `library.covers`.
+
+`GET /api/v1/library/releases/{id}/cover/384?v={cover_hash}` answers with a JPEG
+whose longer side has at most 384 pixels; smaller originals are not enlarged. The
+sizes are 128 (rows), 384 (grids) and 800 (large views).
+
+- Artists, releases and tracks in library answers carry `cover_hash`, 32
+  hexadecimal characters that change with the image. The cover of a track is that
+  of its release: use the track's `release_id`, so that an album loads one image.
+- With the current hash in `v` the answer is `Cache-Control: private,
+  max-age=31536000, immutable`: keep it and never ask again. A new cover has a new
+  hash and so a new address.
+- `cover_hash` is missing until the cover has been shown once and right after it was
+  replaced. Ask without `v` then: the answer is the current image with `ETag` and
+  `no-cache`. An outdated `v` is never an error: it gets this answer too, or the old
+  image while the server still has it.
+- `400` for another size or a malformed `v`, `404` when there is no cover.
+
+`/artwork` remains for the original.
 
 ---
 

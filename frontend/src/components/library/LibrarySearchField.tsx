@@ -18,7 +18,7 @@ import { useContext } from 'react'
 import { Cover } from '@/components/music/Cover'
 import { useLibrarySearch } from '@/hooks/useLibrarySearch'
 import { PlayerActionsContext, PlayerStateContext } from '@/hooks/usePlayer'
-import { libraryArtwork } from '@/lib/artwork'
+import { libraryCover, trackCover } from '@/lib/artwork'
 import { paths, useNavigate } from '@/lib/router'
 import { cn } from '@/lib/utils'
 import { formatDuration, joinArtists, pluralize } from '@/lib/utils/format'
@@ -252,7 +252,7 @@ export function LibrarySearchField({
                   >
                     <Cover
                       src={artist.image_url}
-                      fallbackSrc={libraryArtwork('artists', artist.id)}
+                      fallbackSrc={libraryCover('artists', artist.id, 128, artist.cover_hash)}
                       alt=""
                       shape="circle"
                       className="size-9 shrink-0 border border-border/50"
@@ -288,7 +288,7 @@ export function LibrarySearchField({
                     className="w-full flex items-center gap-3 px-2.5 py-2 rounded-lg text-left transition-colors hover:bg-muted/60 group"
                   >
                     <Cover
-                      src={libraryArtwork('releases', release.id)}
+                      src={libraryCover('releases', release.id, 128, release.cover_hash)}
                       fallbackSrc={release.cover_url}
                       alt=""
                       shape="square"
@@ -338,7 +338,7 @@ export function LibrarySearchField({
                           )}
                         >
                           <Cover
-                            src={libraryArtwork('tracks', track.id)}
+                            src={trackCover(track, 128)}
                             fallbackSrc={track.cover_url}
                             alt=""
                             className="absolute inset-0 size-full rounded-md border-0"

@@ -87,25 +87,3 @@ func appendGenreFilter(genre string, missing bool, owner string, clauses *[]stri
 	}
 	return nil
 }
-
-// ArtworkFilePaths returns a bounded set of catalog-owned files, never a request path.
-func (c *Catalog) ArtworkFilePaths(ctx context.Context, kind, id string) ([]string, error) {
-	owner := map[string]string{"artists": "t.artist_id", "releases": "t.release_id", "tracks": "t.id"}[kind]
-	if owner == "" {
-		return nil, apperr.New(apperr.CodeInvalidRequest, "Unknown artwork kind.")
-	}
-	rows, err := c.db.QueryContext(ctx, `SELECT MIN(f.path) FROM files f JOIN tracks t ON t.id = f.track_id WHERE `+owner+` = $1 AND f.path != '' GROUP BY regexp_replace(f.path, '/[^/]+$', '') ORDER BY MIN(f.path) LIMIT 64`, id)
-	if err != nil {
-		return nil, wrapDB("find local artwork", err)
-	}
-	defer rows.Close()
-	out := []string{}
-	for rows.Next() {
-		var path string
-		if err := rows.Scan(&path); err != nil {
-			return nil, wrapDB("scan artwork file", err)
-		}
-		out = append(out, path)
-	}
-	return out, rows.Err()
-}

@@ -1,4 +1,4 @@
-import { libraryArtwork } from '@/lib/artwork'
+import { libraryArtwork, libraryCover } from '@/lib/artwork'
 import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft,
@@ -189,7 +189,7 @@ export function LibraryRelease({ id }: LibraryReleaseProps) {
         {/* Release Header Banner */}
         <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 bg-card/40 border border-border/80 rounded-2xl p-6">
           <Cover
-            src={libraryArtwork('releases', release.id)+`?v=${artworkVersion}`}
+            src={artworkVersion > 0 ? `${libraryArtwork('releases', release.id)}?v=${artworkVersion}` : libraryCover('releases', release.id, 384, release.cover_hash)}
             fallbackSrc={release.cover_url}
             alt={release.title}
             className="size-36 sm:size-44 rounded-xl shadow-2xl shrink-0"
