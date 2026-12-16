@@ -87,6 +87,9 @@ func stringOf(v sql.NullString) string {
 
 // wrapDB turns a driver error into an application error.
 func wrapDB(operation string, err error) error {
+	if err == nil {
+		return nil
+	}
 	return apperr.Wrapf(apperr.CodeInternal, err, "The database operation %q failed.", operation)
 }
 

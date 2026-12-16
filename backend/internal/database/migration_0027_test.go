@@ -23,7 +23,7 @@ func TestMigration0027AddsCovers(t *testing.T) {
   RETURN OLD;
  END;
  $$ LANGUAGE plpgsql;
- DELETE FROM schema_migrations WHERE version >= 27;
+ DELETE FROM schema_migrations WHERE version = 27;
  INSERT INTO artists (id, name, provider, source_id, created_at, updated_at) VALUES ('a27', 'Old', 'deezer', 'x', now(), now());
  INSERT INTO library_artwork (kind, entity_id, image) VALUES ('artists', 'a27', 'old picture');`); err != nil {
 		t.Fatal(err)

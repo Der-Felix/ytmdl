@@ -934,6 +934,8 @@ export interface LibrarySearchResults {
   artists: LibraryArtist[]
   releases: LibraryRelease[]
   tracks: LibraryTrack[]
+  /** Which groups have further hits; missing on servers before `search.more`. */
+  has_more?: { artists: boolean; releases: boolean; tracks: boolean }
 }
 
 /* ----------------------------------------------------------- lyrics & compat */

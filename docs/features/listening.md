@@ -25,7 +25,7 @@ signing in anew rather than keeping an answer from before:
 {"data": {"status": "ok", "version": "…", "uptime_seconds": 42, "checks": {…},
   "features": ["mixes.groups", "mixes.artist", "mixes.decade", "mixes.favorites", "mixes.daypart",
                "radio.seeds", "radio.station", "history.stats", "search.lyrics", "listening.preferences",
-               "library.covers"]}}
+               "library.covers", "search.more"]}}
 ```
 
 | Feature | Meaning |
@@ -37,6 +37,7 @@ signing in anew rather than keeping an answer from before:
 | `history.stats` | `GET /history/stats` exists. |
 | `search.lyrics` | `/library/search` returns the `lyrics` group. |
 | `listening.preferences` | `/listening-preferences` exists, and mixes and radio honour it. |
+| `search.more` | `/library/search` returns `has_more` for artists, releases and tracks. |
 | `library.covers` | `/library/{artists\|releases}/{id}/cover/{size}` exists, and library answers carry `cover_hash`. See the [API reference](/api#covers). |
 
 A server without `features` (1.10.1 and older) has none of them. Check the

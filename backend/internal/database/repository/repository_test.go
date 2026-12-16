@@ -1284,6 +1284,7 @@ func TestLyricsMigrationAppliesToAnExistingDatabase(t *testing.T) {
 	}
 
 	// Roll the schema back to its v0.8.0 shape.
+	dbtest.UndoLibraryIndex(t, db.DB)
 	for _, statement := range []string{
 		`DROP INDEX IF EXISTS idx_tracks_lyrics_backfill`,
 		`ALTER TABLE tracks DROP CONSTRAINT IF EXISTS tracks_lyrics_state_known`,

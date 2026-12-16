@@ -186,7 +186,7 @@ Playlists and favorites are strictly scoped to the authenticated user.
 | Method | Endpoint | Access | Purpose |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/library/stats` | User | Library storage, codec, and lyrics statistics. |
-| `GET` | `/api/v1/library/search` | User | Search local catalog across artists, releases, and tracks, plus a `lyrics` group of tracks found by their stored lyrics with a snippet (`lyrics=false` skips it). |
+| `GET` | `/api/v1/library/search` | User | Search local catalog across artists, releases, and tracks, plus a `lyrics` group of tracks found by their stored lyrics with a snippet (`lyrics=false` skips it). `limit` (at most 50) is per group; `has_more` with `artists`, `releases` and `tracks` tells which groups have further hits (when `/health` lists `search.more`). Names match regardless of case, accents and typographic quotes: `beyonce` finds “Beyoncé”, `motorhead` finds “Motörhead”. Equal names come first, then names that begin with the text. |
 | `GET` | `/api/v1/library/artists` | User | Paginated local artists list. |
 | `GET` | `/api/v1/library/artists/{id}` | User | Local artist detail with size and the releases that have at least one track in the library. |
 | `GET` | `/api/v1/library/releases` | User | Paginated local releases list. Filters: `q`, `artist_id`, `release_type`, `year`, `genre`, `genre_missing=true`, and `in_library=true` for only releases with at least one track in the library (`track_count_in_library > 0`); without it, releases known only from a download attempt or a subscription are listed too. |
