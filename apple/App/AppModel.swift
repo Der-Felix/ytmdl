@@ -48,6 +48,10 @@ struct AppNotice: Identifiable, Equatable, Sendable {
     let artistDirectory = ArtistDirectory()
     /// The whole lists, kept while signed in: opened again, they are there at once.
     let artistList = LibraryList<Artist>()
+    /// Grows whenever the server answers anew, at the start, on return to the
+    /// app and when the library is refreshed: whole lists that come from the
+    /// server are checked again.
+    private(set) var libraryRevision = 0
     let albumList = LibraryList<Release>()
     let trackList = LibraryList<Track>()
     var device: DeviceStart?
@@ -113,7 +117,8 @@ struct AppNotice: Identifiable, Equatable, Sendable {
 
     init(offlineLibrary: OfflineLibrary? = nil, localLibrary: LocalLibrary? = nil) {
         offline = offlineLibrary ?? OfflineLibrary.shared
-        self.localLibrary = localLibrary ?? LocalLibrary()
+        // Somebody who brings their own place for saved music keeps all of it there.
+        self.localLibrary = localLibrary ?? offlineLibrary.map { LocalLibrary(root: $0.root.appendingPathComponent("Library", isDirectory: true)) } ?? LocalLibrary()
         player.offlineLibrary = offline
         genreArtwork.fetch = { [weak self] genre in
             guard let self else { throw CancellationError() }
@@ -171,6 +176,7 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         #if !os(tvOS)
         if let client, let user, !signingOut { localLibrary.update(client: client, userID: user.id, available: health.features.changes) }
         #endif
+        libraryRevision += 1
         if !health.features.stations { stationPaging = nil }
         if !health.features.statistics { weekStats = nil }
         if !health.features.preferences { preferences = ListeningPreferences(); preferencesPhase = .idle }
@@ -419,10 +425,14 @@ struct AppNotice: Identifiable, Equatable, Sendable {
     /// when a page opens. An order of 250,000 titles takes some milliseconds and 2 MB.
     private func prepareLists() {
         guard let source = librarySource else { return }
-        let order = LibraryTrackOrder(rawValue: UserDefaults.standard.string(forKey: LibraryTrackOrder.key) ?? "") ?? .recent
+        // The order or the account may change between the lists.
+        var current: Bool { librarySource?.key == source.key }
         Task {
             await artistList.show(LibraryQuery(.artists, sort: .name), from: source, model: self)
+            guard current else { return }
             await albumList.show(.albums(sort: albumSort, genre: genre), from: source, model: self)
+            guard current else { return }
+            let order = LibraryTrackOrder(rawValue: UserDefaults.standard.string(forKey: LibraryTrackOrder.key) ?? "") ?? .recent
             await trackList.show(order.query, from: source, model: self)
         }
     }
@@ -580,7 +590,7 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         // Leaving the offline mode is no sign-out: the session and the copy stay.
         let account = offlineMode ? nil : user
         // Otherwise the sync's next page could come back as an expired session.
-        localLibrary.detach()
+        if let account { localLibrary.signOut(server: client.server, userID: account.id) } else { localLibrary.detach() }
         var failure: Error?
         do { if !offlineMode { try await client.mutate("/auth/logout", method: "POST") } }
         catch { failure = error }
@@ -589,7 +599,7 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         // Last, because a run that stores a page cannot be interrupted. Also
         // when another answer ended the session first, but not below somebody
         // who signed in again meanwhile.
-        if let account, self.client == nil { await localLibrary.remove(server: client.server, userID: account.id) }
+        if let account, user == nil { await localLibrary.remove(server: client.server, userID: account.id) }
     }
     private func endSession(_ client: APIClient, _ error: (any Error)?) {
         var failure = error

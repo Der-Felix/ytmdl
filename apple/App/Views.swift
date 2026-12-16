@@ -788,7 +788,7 @@ struct LibraryView: View {
     var body: some View {
         ScrollViewReader { proxy in
             HStack(spacing: 0) {
-                page.overlay(alignment: .bottom) { if whole { LibraryWindowFailure(list: list) } }
+                page.overlay(alignment: .bottom) { if whole { LibraryWindowFailure(model: model, list: list) } }
                 if whole && LetterBar.worthwhile(list.letters) {
                     LetterBar(letters: list.letters) { group in
                         #if os(tvOS)
@@ -997,7 +997,7 @@ struct ArtistListView: View {
             if whole {
                 ScrollViewReader { proxy in
                     HStack(spacing: 0) {
-                        wholeList.overlay(alignment: .bottom) { LibraryWindowFailure(list: list) }
+                        wholeList.overlay(alignment: .bottom) { LibraryWindowFailure(model: model, list: list) }
                         if LetterBar.worthwhile(list.letters) {
                             LetterBar(letters: list.letters) { proxy.scrollTo($0.start, anchor: .top) }.padding(.trailing, 8)
                         }
@@ -1005,6 +1005,10 @@ struct ArtistListView: View {
                 }
             } else { pages }
         }.navigationTitle("Künstler")
+        #if os(tvOS)
+        // Beside the letters, the list would leave the bar's title behind its rows.
+        .toolbar(whole ? .hidden : .automatic, for: .navigationBar)
+        #endif
         .shows(Self.query, in: list, model: model)
         .task(id: whole) { if !whole && artists.isEmpty { await load() } }
         .measured("artists", when: whole ? list.filled : !artists.isEmpty)
@@ -1053,6 +1057,7 @@ struct ArtistListView: View {
             }
             #else
             List {
+                Text("Künstler").font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
                 ForEach(0..<list.count, id: \.self) { row in
                     LibrarySlot(model: model, list: list, row: row) { line($0) } placeholder: {
                         // Focus can rest here until the name is there.

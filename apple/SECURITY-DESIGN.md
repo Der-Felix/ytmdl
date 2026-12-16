@@ -204,7 +204,8 @@ genres, durations and ids of every artist, release and track in an SQLite file u
 Application Support, one directory per server origin and account. It is excluded from backup
 and has the protection class "until first user authentication", like the offline library, so
 that a sync can go on while the device is locked. It holds no credentials, stream addresses,
-favorites, playlists or history. Signing out deletes it, and another account replaces it. An
+favorites, playlists or history. Signing out deletes it, also at the next start when the app
+ended before that was through, and another account replaces it. An
 expired session keeps it, but nothing of it is shown until somebody signs in again to the same
 account. On the Mac, the file lies in the app's sandbox container; like the offline library it
 is not encrypted by the app itself.

@@ -4,7 +4,7 @@ import Foundation
 // list says how long it is and where to begin reading for any of its rows.
 
 /// `GET /library/index/{list}`.
-public struct LibraryListIndex: Decodable, Sendable {
+public struct LibraryListIndex: Decodable, Equatable, Sendable {
     public let total: Int
     public let step: Int
     public let positions: [String]
@@ -45,5 +45,37 @@ extension LibraryQuery {
     public static func albums(sort: LibraryAlbumSort, genre: String) -> LibraryQuery {
         LibraryQuery(.releases, sort: LibrarySort(rawValue: sort.rawValue) ?? .recent, descending: sort.order == "desc",
                      genre: genre.isEmpty ? nil : genre == "__none__" ? .missing : .named(genre))
+    }
+}
+
+/// The part of a long list of equal lines that is there, for Apple TV: some
+/// hundred lines around the position, whatever the length of the list.
+public struct LineWindow: Equatable, Sendable {
+    /// Lines that are added at once, and that stay on each side.
+    public static let span = 240
+    /// With more lines than this, those above the position go again.
+    public static let most = 4 * span
+    private static let margin = 80
+    public private(set) var lower = 0
+    public private(set) var upper = span
+    public init() {}
+
+    public mutating func reset() { self = LineWindow() }
+    /// Puts `line` on screen; it lies `line - lower` lines below the first one.
+    public mutating func jump(to line: Int) {
+        lower = max(0, line - Self.span); upper = line + Self.span
+    }
+    /// `line` is at the top of the screen. Answers by how many lines what is on
+    /// screen has to move down because lines came or went above it.
+    public mutating func moved(to line: Int) -> Int {
+        let before = lower
+        if line > upper - Self.margin { upper += Self.span }
+        if lower > 0 && line < lower + Self.margin {
+            lower -= min(Self.span, lower)
+            upper = min(upper, lower + Self.most)
+        } else if upper - lower > Self.most {
+            lower = max(lower, line - Self.span)
+        }
+        return before - lower
     }
 }

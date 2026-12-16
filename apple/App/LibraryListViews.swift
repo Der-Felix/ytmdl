@@ -41,10 +41,10 @@ extension View {
 }
 extension LibraryList {
     /// Pull to refresh: the library's other parts too. With a copy, its sync
-    /// brings the changes.
+    /// brings the changes; without, the list that the page wants is asked for.
     func refresh(_ model: AppModel) async {
         await model.loadLibrary()
-        if let query, case .server? = model.librarySource, let source = model.librarySource { await show(query, from: source, reload: true, model: model) }
+        if let wanted, case .server? = model.librarySource, let source = model.librarySource { await show(wanted, from: source, reload: true, model: model) }
     }
     /// A list that did not come, tried again.
     func tryAgain(_ query: LibraryQuery, model: AppModel) async {
@@ -54,12 +54,13 @@ extension LibraryList {
 
 /// A part of the list did not arrive; the rows that did stay.
 struct LibraryWindowFailure<Item: LibraryItem>: View {
+    var model: AppModel
     var list: LibraryList<Item>
     var body: some View {
         if let message = list.windowFailure {
             HStack(spacing: 12) {
                 Label(message, systemImage: "exclamationmark.triangle").font(.footnote).frame(maxWidth: .infinity, alignment: .leading)
-                Button("Erneut laden") { list.retry() }.font(.footnote.weight(.semibold))
+                Button("Erneut laden") { Task { await list.retry(model) } }.font(.footnote.weight(.semibold))
             }
             .padding(.horizontal, 16).padding(.vertical, 10)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -72,10 +73,9 @@ struct LibraryWindowFailure<Item: LibraryItem>: View {
 #if os(tvOS)
 /// Where a page with `TVLines` is, and which of its lines are there.
 @MainActor @Observable final class TVLinesScroll {
-    static let page = "lines-page", span = 240
+    static let page = "lines-page"
     var position = ScrollPosition(edge: .top)
-    private(set) var lower = 0
-    private(set) var upper = span
+    private(set) var lines = LineWindow()
     @ObservationIgnored fileprivate var top: CGFloat = 0
     @ObservationIgnored fileprivate var height: CGFloat = 1
     @ObservationIgnored private var offset: CGFloat = 0
@@ -83,15 +83,15 @@ struct LibraryWindowFailure<Item: LibraryItem>: View {
     @ObservationIgnored private var settling: Task<Void, Never>?
     func jump(to line: Int) {
         // With lines of one height, the place is known without building them.
-        show(from: max(0, line - Self.span), to: line + Self.span) { top + CGFloat(line - $0) * height }
+        lines.jump(to: line)
+        show(at: top + CGFloat(line - lines.lower) * height)
     }
     func reset() {
         settling?.cancel(); settling = nil
-        lower = 0; upper = Self.span; position.scrollTo(edge: .top)
+        lines.reset(); position.scrollTo(edge: .top)
     }
-    private func show(from first: Int, to last: Int, at place: (Int) -> CGFloat) {
-        lower = first; upper = last
-        position.scrollTo(y: place(first))
+    private func show(at place: CGFloat) {
+        position.scrollTo(y: place)
         settling?.cancel()
         settling = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(400))
@@ -102,13 +102,9 @@ struct LibraryWindowFailure<Item: LibraryItem>: View {
     fileprivate func moved(to offset: CGFloat) {
         self.offset = offset
         guard settling == nil else { return }
-        let line = lower + Int((offset - top) / height)
-        if line > upper - 80 { upper += Self.span }
-        if lower > 0 && line < lower + 80 {
-            // What is on screen stays where it is.
-            let added = min(Self.span, lower)
-            show(from: lower - added, to: upper) { _ in offset + CGFloat(added) * height }
-        }
+        let shift = lines.moved(to: lines.lower + Int((offset - top) / height))
+        // What is on screen stays where it is.
+        if shift != 0 { show(at: offset + CGFloat(shift) * height) }
     }
 }
 /// A long list on Apple TV: lines of one height, of which some hundred around
@@ -121,7 +117,7 @@ struct TVLines<Line: View>: View {
     var scroll: TVLinesScroll
     @ViewBuilder var line: (Int) -> Line
     var body: some View {
-        let upper = min(count, scroll.upper), lower = min(scroll.lower, upper)
+        let upper = min(count, scroll.lines.upper), lower = min(scroll.lines.lower, upper)
         LazyVStack(spacing: 0) {
             ForEach(lower..<upper, id: \.self) { row in
                 line(row).frame(height: height, alignment: .top)
@@ -258,7 +254,7 @@ struct LibraryTitlesView: View {
         ScrollViewReader { proxy in
             HStack(spacing: 0) {
                 titles
-                .overlay(alignment: .bottom) { LibraryWindowFailure(list: list) }
+                .overlay(alignment: .bottom) { LibraryWindowFailure(model: model, list: list) }
                 if LetterBar.worthwhile(list.letters) {
                     LetterBar(letters: list.letters) { group in
                         #if os(macOS)
@@ -278,6 +274,10 @@ struct LibraryTitlesView: View {
             }
         }
         .navigationTitle("Titel")
+        #if os(tvOS)
+        // Beside the letters, the list would leave the bar's title behind its rows.
+        .toolbar(.hidden, for: .navigationBar)
+        #endif
         .measured("tracks-" + orderName, when: list.filled && list.query == order.query)
         .shows(order.query, in: list, model: model)
         #if os(macOS)
@@ -316,9 +316,7 @@ struct LibraryTitlesView: View {
     private var header: some View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
-                #if os(macOS)
-                Text("Titel").desktopScaledFont(30, weight: .bold, fallback: .title2)
-                #endif
+                Text("Titel").desktopScaledFont(30, weight: .bold, fallback: .title2).accessibilityAddTraits(.isHeader)
                 if list.phase == .ready {
                     Text(CollectionSummary.tracks(list.count)).desktopScaledFont(17, fallback: .subheadline).foregroundStyle(.secondary)
                         .accessibilityIdentifier("titles-count")
@@ -334,6 +332,8 @@ struct LibraryTitlesView: View {
     }
     @ViewBuilder private var state: some View {
         switch list.phase {
+        case _ where model.librarySource == nil && !model.connecting:
+            ContentUnavailableView("Mit diesem Server nicht verfügbar", systemImage: "music.note", description: Text("Alle Titel als Liste brauchen Server 1.15 oder neuer."))
         case .ready: ContentUnavailableView("Noch keine Titel", systemImage: "music.note", description: Text("Füge im Web Musik hinzu. Sie erscheint dann hier."))
         case .failed(let message):
             ContentUnavailableView {

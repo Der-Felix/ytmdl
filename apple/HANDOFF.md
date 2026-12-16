@@ -44,13 +44,19 @@ See FEATURES.md "Lists of the whole library (build 48)".
 - **`LibraryList`** (`LibraryLists.swift`) knows a list's length and letters and reads rows on
   demand: from the copy one by one on the main thread (well below a millisecond), from the server
   in windows of 100, at most 60 of them in memory. `LibraryListIndex.place(of:)` turns a row into
-  `after` and `offset`. A copy that cannot be read falls back to the server.
+  `after` and `offset`. A copy that turns out damaged while a list or a row is read is not used any
+  more (`LocalLibrary.readingFailed`): the lists ask the server until the copy was fetched anew.
+- **When a list is checked again.** From the copy: with every change of it (`revision`). From the
+  server: with every answer of `/health` (start, return to the app, refresh), or when its page is
+  opened after more than a minute. If index and first rows are the same, nothing on screen moves;
+  else the old rows stay until the new ones are there. Only the last call of `show` may change a
+  list, and an order that fails never leaves the rows of the one before under its name.
 - **`LibrarySlot`** is one row. It must stay exactly one view: with a bare `if`/`else` a `List`
   evaluates every row to count them and aborts at 250,000.
 - **Which container** was measured, not chosen by taste. iPhone and iPad: `List` in sections (by
   letter, or blocks of 5,000), as jumps in a flat one take seconds. Mac: lazy stacks, as jumps in
-  a `List` take seconds. Apple TV: `TVLines`, which holds some hundred lines around the position,
-  because SwiftUI fills the rest of a tall page with places for the focus and tvOS compares them
+  a `List` take seconds. Apple TV: `TVLines`, which holds at most 960 lines around the position
+  (`LineWindow`, up and down), because SwiftUI fills the rest of a tall page with places for the focus and tvOS compares them
   all at every press (2.5 s with 5,000 lines of albums).
 - **UI tests** must not open a `List` with 250,000 rows: the accessibility snapshot walks all.
 - **Tests:** `LibraryListTests` (windows, failures, queues, copy), `LibrarySyncTests`

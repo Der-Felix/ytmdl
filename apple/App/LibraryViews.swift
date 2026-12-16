@@ -100,7 +100,7 @@ struct MobileLibraryView: View {
     var body: some View {
         ScrollViewReader { proxy in
             page
-                .overlay(alignment: .bottom) { if whole && query.isEmpty { LibraryWindowFailure(list: list) } }
+                .overlay(alignment: .bottom) { if whole && query.isEmpty { LibraryWindowFailure(model: model, list: list) } }
                 .overlay(alignment: .trailing) {
                     // Not beside the shortcuts and genres above the albums.
                     if whole && query.isEmpty && albumsReached && LetterBar.worthwhile(list.letters) {
@@ -511,7 +511,7 @@ struct MobileArtistListView: View {
         .modifier(ReadableContentWidth(maxWidth: 760))
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Künstler")
-        .overlay(alignment: .bottom) { if whole && query.isEmpty { LibraryWindowFailure(list: list) } }
+        .overlay(alignment: .bottom) { if whole && query.isEmpty { LibraryWindowFailure(model: model, list: list) } }
         .measured("artists", when: whole ? list.filled : !directory.sections.isEmpty)
         .measured("artists-complete", when: whole ? list.filled : directory.complete)
         .shows(Self.artists, in: list, model: model)
@@ -674,7 +674,7 @@ struct LibraryTracksView: View {
         .listSectionIndexVisibility(whole && LetterBar.worthwhile(list.letters) ? .visible : .hidden)
         // Another order begins at its top.
         .id(whole ? list.query : nil)
-        .overlay(alignment: .bottom) { if whole { LibraryWindowFailure(list: list) } }
+        .overlay(alignment: .bottom) { if whole { LibraryWindowFailure(model: model, list: list) } }
         .modifier(ReadableContentWidth())
         .navigationTitle("Titel")
         .toolbar {
@@ -859,7 +859,7 @@ struct GenreAlbumsView: View {
         .navigationTitle(genre == "__none__" ? "Ohne Genre" : genre)
         // The header shows the name large; the bar keeps it small.
         .navigationBarTitleDisplayMode(genre == "__none__" ? .automatic : .inline)
-        .overlay(alignment: .bottom) { if whole { LibraryWindowFailure(list: list) } }
+        .overlay(alignment: .bottom) { if whole { LibraryWindowFailure(model: model, list: list) } }
         .shows(query, in: list, model: model)
         .refreshable {
             if whole { await list.refresh(model); return }

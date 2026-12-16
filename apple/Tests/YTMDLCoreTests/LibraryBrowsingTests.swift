@@ -104,3 +104,31 @@ private func plain(_ text: String) -> String {
     let track = try decoder.decode(Track.self, from: Data(#"{"id":"t","title":"T","artists":[],"duration_ms":1,"disc_number":2,"track_number":3}"#.utf8))
     #expect(track.discNumber == 2 && track.trackNumber == 3)
 }
+
+@Test func theLinesOfALongListStayFew() {
+    var lines = LineWindow()
+    #expect(lines.lower == 0 && lines.upper == 240)
+    // Down line by line: lines come below and go above, the position stays.
+    var top = 0
+    for line in 0..<20_000 {
+        let shift = lines.moved(to: line)
+        top += shift
+        #expect(lines.lower <= line && lines.upper >= line + 80 && lines.upper - lines.lower <= LineWindow.most)
+        #expect(lines.lower == -top)
+    }
+    #expect(lines.lower > 19_000)
+    // And back up.
+    for line in (0..<20_000).reversed() {
+        _ = lines.moved(to: line)
+        #expect(lines.lower <= line && (lines.lower == 0 || line - lines.lower >= 80) && lines.upper >= line + 20 && lines.upper - lines.lower <= LineWindow.most)
+    }
+    #expect(lines.lower == 0)
+    // A jump builds only what is around its place.
+    lines.jump(to: 123_456)
+    #expect(lines.lower == 123_216 && lines.upper == 123_696)
+    #expect(lines.moved(to: 123_456) == 0)
+    lines.jump(to: 5)
+    #expect(lines.lower == 0 && lines.upper == 245)
+    lines.reset()
+    #expect(lines == LineWindow())
+}

@@ -15,7 +15,7 @@ struct LocalLibrarySettings: View {
                 LabeledContent("Speicherbedarf", value: ByteCountFormatter.string(fromByteCount: info.bytes, countStyle: .file))
                 if info.seconds >= 1 { LabeledContent("Dauer des ersten Abgleichs", value: LocalLibraryText.duration(info.seconds)) }
             }
-            if library.phase != .copying && library.phase != .checking {
+            if ![.off, .copying, .checking, .removing].contains(library.phase) {
                 Button(library.info == nil ? "Jetzt laden" : "Jetzt abgleichen", systemImage: "arrow.triangle.2.circlepath") { library.sync(insist: true) }
                     .accessibilityIdentifier("local-library-sync")
             }
@@ -67,6 +67,7 @@ enum LocalLibraryText {
         case .waiting: return "Wartet wegen Datensparmodus"
         case .copying: return "Wird geladen"
         case .checking: return "Wird abgeglichen"
+        case .removing: return "Wird beim Abmelden gelöscht"
         case .failed(let message): return message
         case .ready:
             guard let checked = library.info?.checked else { return "Aktuell" }

@@ -24,13 +24,13 @@ extension Track: LibraryItem {
 enum LibrarySource {
     /// `rows` is for the main thread, `lists` for the background.
     case copy(rows: LibraryReader, lists: LibraryReader, revision: Int)
-    case server(APIClient)
+    case server(APIClient, revision: Int)
     /// Differs when a list has to be read again.
-    enum Key: Hashable { case copy(URL, Int), server(ObjectIdentifier) }
+    enum Key: Hashable { case copy(URL, Int), server(ObjectIdentifier, Int) }
     var key: Key {
         switch self {
         case .copy(let rows, _, let revision): .copy(rows.url, revision)
-        case .server(let client): .server(ObjectIdentifier(client))
+        case .server(let client, let revision): .server(ObjectIdentifier(client), revision)
         }
     }
 }
@@ -39,7 +39,7 @@ extension AppModel {
     var librarySource: LibrarySource? {
         guard !offlineMode, let client else { return nil }
         if let rows = localLibrary.rows, let lists = localLibrary.lists { return .copy(rows: rows, lists: lists, revision: localLibrary.revision) }
-        return serverFeatures.windows ? .server(client) : nil
+        return serverFeatures.windows ? .server(client, revision: libraryRevision) : nil
     }
 }
 
@@ -55,7 +55,15 @@ extension AppModel {
     /// The last window that did not arrive, until another try.
     private(set) var windowFailure: String?
     private var windows: [Int: [Item]] = [:]
+    /// Rows from before a reload, shown until the new ones are there.
+    private var stale: [Int: [Item]] = [:]
 
+    /// What the page asked for last, also when it did not come.
+    @ObservationIgnored private(set) var wanted: LibraryQuery?
+    /// Counts the calls of `show`: only the last one may change the list.
+    @ObservationIgnored private var turn = 0
+    /// The windows that did not arrive; nil stands for the list itself.
+    @ObservationIgnored private var failed: Set<Int?> = []
     @ObservationIgnored private var shown: LibrarySource.Key?
     @ObservationIgnored private var source: LibrarySource?
     @ObservationIgnored private var rows: [Int64] = []
@@ -67,57 +75,78 @@ extension AppModel {
     private let size = LibraryQuery.windowSize
     /// Windows that stay in memory: 6,000 rows around the last one shown.
     private static var windowLimit: Int { 60 }
+    /// A list from the server that is opened again after this is checked.
+    private static var fresh: Duration { .seconds(60) }
 
     /// There is something to show.
     var filled: Bool { phase == .ready && count > 0 && item(at: 0) != nil }
 
     func reset() {
-        generation += 1; version += 1
+        generation += 1; version += 1; turn += 1
         requests.values.forEach { $0.cancel() }
-        phase = .idle; count = 0; letters = []; query = nil; windows = [:]; windowFailure = nil
-        shown = nil; source = nil; rows = []; index = nil; read = [:]; requests = [:]
+        phase = .idle; count = 0; letters = []; query = nil; windows = [:]; stale = [:]; windowFailure = nil
+        wanted = nil; failed = []; shown = nil; source = nil; rows = []; index = nil; read = [:]; requests = [:]
     }
 
     /// Shows a list. Rows that are there already stay until the new ones are
     /// known; nothing happens when they are up to date.
     func show(_ query: LibraryQuery, from source: LibrarySource, reload: Bool = false, model: AppModel) async {
-        if !reload, phase == .ready, self.query == query, shown == source.key { return }
-        generation += 1
-        let generation = generation
+        turn += 1; wanted = query
+        let turn = turn
+        if !reload, phase == .ready, self.query == query, shown == source.key {
+            guard case .server = source, indexRefreshed.duration(to: .now) > Self.fresh else { return }
+        }
         if phase != .ready { phase = .loading }
         do {
             switch source {
             case .copy(_, let lists, _):
                 let listing = try await Task.detached(priority: .userInitiated) { try lists.listing(query) }.value
-                guard self.generation == generation else { return }
+                guard self.turn == turn else { return }
                 take(query, source, count: listing.rows.count, letters: listing.letters)
                 rows = listing.rows
-            case .server(let client):
+            case .server(let client, _):
                 async let index: LibraryListIndex = client.get(query.indexPath, query: query.queryItems)
                 async let first = Self.window(0, query, nil, client)
                 let (known, items) = try await (index, first)
-                guard self.generation == generation, model.client === client else { return }
+                guard self.turn == turn, model.client === client else { return }
+                indexRefreshed = .now
+                if self.query == query, self.index == known, (windows[0] ?? stale[0])?.map(\.id) == items.map(\.id) {
+                    // Nothing came or went: the rows on screen stay as they are.
+                    self.source = source; shown = source.key; windows[0] = items
+                    failed.remove(nil); if failed.isEmpty { windowFailure = nil }
+                    return
+                }
+                let before = self.query == query ? windows.merging(stale) { new, _ in new } : [:]
                 take(query, source, count: known.total, letters: known.letters)
-                self.index = known; windows = [0: items]; indexRefreshed = .now
+                self.index = known; windows = [0: items]; stale = before
             }
         } catch {
-            guard self.generation == generation else { return }
+            guard self.turn == turn else { return }
             if Task.isCancelled || AppModel.isCancellation(error) { if phase == .loading { phase = .idle }; return }
             if case PlayerError.server(status: 401, _, _) = error { model.report(error); return }
             // A copy that cannot be read: the server knows the same list.
-            if case .copy = source, model.serverFeatures.windows, let client = model.client {
-                await show(query, from: .server(client), model: model); return
+            if case .copy = source {
+                model.localLibrary.readingFailed(error)
+                if model.serverFeatures.windows, let client = model.client {
+                    await show(query, from: .server(client, revision: model.libraryRevision), model: model); return
+                }
             }
-            // Rows that are there stay; a list that never came says why.
-            if phase == .ready && self.query == query { windowFailure = model.describe(error) } else { phase = .failed(model.describe(error)) }
+            if phase == .ready && self.query == query {
+                // The rows that are there stay.
+                failed.insert(nil); windowFailure = model.describe(error)
+            } else {
+                // Never the old list under the new name.
+                take(query, source, count: 0, letters: [])
+                shown = nil; phase = .failed(model.describe(error))
+            }
         }
     }
     private func take(_ query: LibraryQuery, _ source: LibrarySource, count: Int, letters: [LibraryLetter]) {
         requests.values.forEach { $0.cancel() }
-        requests = [:]; read = [:]; rows = []; index = nil; windows = [:]; windowFailure = nil
+        requests = [:]; read = [:]; rows = []; index = nil; windows = [:]; stale = [:]; windowFailure = nil; failed = []
         self.query = query; self.source = source; shown = source.key
         self.count = count; self.letters = letters
-        phase = .ready; version += 1
+        phase = .ready; version += 1; generation += 1
     }
 
     // MARK: Rows
@@ -127,7 +156,7 @@ extension AppModel {
         _ = version
         guard row >= 0, row < count else { return nil }
         guard case .copy(let reader, _, _) = source else {
-            guard let window = windows[row / size], row % size < window.count else { return nil }
+            guard let window = windows[row / size] ?? stale[row / size], row % size < window.count else { return nil }
             return window[row % size]
         }
         if let known = read[row] { return known }
@@ -138,7 +167,12 @@ extension AppModel {
     }
     /// Called by every row on screen. Rows that fly by ask for nothing.
     func need(_ row: Int, model: AppModel) async {
-        guard case .server(let client) = source, let query, let index, row < count else { return }
+        if case .copy(let reader, _, _) = source, rows.indices.contains(row), read[row] == nil {
+            // The row stayed empty: either it is gone or the copy is damaged.
+            do { _ = try Item.read(reader, rows[row...row]) } catch { model.localLibrary.readingFailed(error) }
+            return
+        }
+        guard case .server(let client, _) = source, let query, let index, row < count else { return }
         let number = row / size
         guard windows[number] == nil, requests[number] == nil else { return }
         if count > size { try? await Task.sleep(for: .milliseconds(60)) }
@@ -148,23 +182,31 @@ extension AppModel {
             do {
                 let items = try await Self.window(number, query, index, client)
                 guard self.generation == generation, !Task.isCancelled else { return }
-                requests[number] = nil; windowFailure = nil
+                requests[number] = nil; failed.remove(number)
+                if failed.isEmpty { windowFailure = nil }
                 if windows.count >= Self.windowLimit, let far = windows.keys.max(by: { abs($0 - number) < abs($1 - number) }) { windows[far] = nil }
-                windows[number] = items
-                // Fewer rows than the index promised: the library changed.
-                if items.count < min(size, count - number * size), indexRefreshed.duration(to: .now) > .seconds(10) {
-                    await show(query, from: .server(client), reload: true, model: model)
+                windows[number] = items; stale[number] = nil
+                // Fewer rows than the index promised, or some that another
+                // window has as well: the library changed.
+                let ids = Set(items.map(\.id))
+                let twice = [number - 1, number + 1].contains { windows[$0]?.contains { ids.contains($0.id) } == true }
+                if twice || items.count < min(size, count - number * size), indexRefreshed.duration(to: .now) > .seconds(10), let source = model.librarySource {
+                    await show(query, from: source, reload: true, model: model)
                 }
             } catch {
                 guard self.generation == generation, !Task.isCancelled else { return }
                 requests[number] = nil
                 if AppModel.isCancellation(error) { return }
-                if case PlayerError.server(status: 401, _, _) = error { model.report(error) } else { windowFailure = model.describe(error) }
+                if case PlayerError.server(status: 401, _, _) = error { model.report(error) } else { failed.insert(number); windowFailure = model.describe(error) }
             }
         }
     }
-    /// Asks again for the rows on screen after a failure.
-    func retry() { windowFailure = nil; version += 1 }
+    /// Asks again for what did not come: the rows on screen or the list itself.
+    func retry(_ model: AppModel) async {
+        let whole = failed.contains(nil)
+        failed = []; windowFailure = nil; version += 1
+        if whole, let wanted, let source = model.librarySource { await show(wanted, from: source, reload: true, model: model) }
+    }
     nonisolated private static func window(_ number: Int, _ query: LibraryQuery, _ index: LibraryListIndex?, _ client: APIClient) async throws -> [Item] {
         let size = LibraryQuery.windowSize
         let place = index?.place(of: number * size) ?? [URLQueryItem(name: "after", value: "")]
@@ -193,7 +235,7 @@ extension AppModel {
                 let found = try Item.read(lists, numbers.map(\.1)[...])
                 return numbers.compactMap { row, number in found[number].map { (row, $0) } }
             }.value
-        case .server(let client):
+        case .server(let client, _):
             guard let query, let index else { return [] }
             var known: [Int: [Item]] = [:]
             var missing: [Int] = []
