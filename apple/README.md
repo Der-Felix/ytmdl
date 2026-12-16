@@ -212,7 +212,9 @@ After connecting the TV to your server, it requests an eight-character code
 and QR code. On an already signed-in device open native **Settings → Anderes
 Gerät anmelden**, or web **Profile & Security → Apple TV & Geräte anmelden**.
 The QR links to `/profile?device_code=…` on the same server. It never approves
-automatically. First inspect the device name, then explicitly confirm.
+automatically. The web page shows only the first half of the code and asks for
+the last four characters from the TV; then it shows the device name, request
+time and source address, and you confirm or deny ("Ablehnen") explicitly.
 
 Only approve a code requested on your own device. Confirmation grants an
 ordinary session with your account's permissions, including administrator
