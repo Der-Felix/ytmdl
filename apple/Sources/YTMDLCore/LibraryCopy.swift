@@ -70,6 +70,9 @@ public actor LibraryCopyWriter {
     /// start of the app, when nobody reads it any more.
     private var retired: [URL] = []
     private var opened = false
+    /// Grows with every page that changed the complete copy, also when the
+    /// rest of a sync fails.
+    public private(set) var changes = 0
 
     public init(directory: URL) { self.directory = directory }
 
@@ -135,6 +138,7 @@ public actor LibraryCopyWriter {
                 try database.run("UPDATE state SET value = value + ? WHERE key = 'milliseconds'", [.int(spent)])
             }
         }
+        if file.complete && !page.isEmpty { changes += 1 }
     }
     /// The server has nothing more: the copy is complete or up to date.
     public func finish(at date: Date = .now) throws {

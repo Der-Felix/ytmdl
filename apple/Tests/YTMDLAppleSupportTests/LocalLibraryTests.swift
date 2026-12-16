@@ -5,12 +5,15 @@ import Testing
 
 /// A server with `library.changes` and two tracks.
 private final class ChangesProtocol: URLProtocol, @unchecked Sendable {
-    struct Script: Sendable { var status = 200; var logout = 204; var delay = 0.0; var requests: [String] = [] }
+    struct Script: Sendable { var status = 200; var logout = 204; var delay = 0.0; var requests: [String] = []
+        /// Sign-outs the server was asked for, and how long it takes to answer.
+        var logouts = 0, logoutDelay = 0.0 }
     // Tests of this suite run one after the other.
     nonisolated(unsafe) private static var script = Script()
     private static let lock = NSLock()
     static func set(_ change: (inout Script) -> Void) { lock.withLock { change(&script) } }
     static var requests: [String] { lock.withLock { script.requests } }
+    static var logouts: Int { lock.withLock { script.logouts } }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -18,8 +21,10 @@ private final class ChangesProtocol: URLProtocol, @unchecked Sendable {
         let url = request.url!
         let script = Self.lock.withLock {
             if url.path.hasSuffix("/library/changes") { Self.script.requests.append(URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!.first { $0.name == "cursor" }?.value ?? "") }
+            if url.path.hasSuffix("/auth/logout") { Self.script.logouts += 1 }
             return Self.script
         }
+        if url.path.hasSuffix("/auth/logout") { Thread.sleep(forTimeInterval: script.logoutDelay) }
         if script.delay > 0 && url.path.hasSuffix("/library/changes") { Thread.sleep(forTimeInterval: script.delay) }
         var status = 200
         let body: String
@@ -48,7 +53,9 @@ private final class ChangesProtocol: URLProtocol, @unchecked Sendable {
     private func client(_ server: String = "https://fixture.example") throws -> APIClient {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [ChangesProtocol.self]
-        return try APIClient(server: ServerAddress(server), persist: false, configuration: configuration)
+        let address = try ServerAddress(server)
+        configuration.httpCookieStorage!.setCookie(HTTPCookie(properties: [.domain: address.url.host()!, .path: "/", .name: "ytmdl_csrf", .value: "fixture-only", .secure: "TRUE"])!)
+        return try APIClient(server: address, persist: false, configuration: configuration)
     }
     private func wait(_ library: LocalLibrary, until condition: () -> Bool) async {
         for _ in 0..<500 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
@@ -151,7 +158,9 @@ private final class ChangesProtocol: URLProtocol, @unchecked Sendable {
         library.update(client: client, userID: "u", available: true)
         await wait(library) { !ChangesProtocol.requests.isEmpty }
         let removal = Task { await library.remove(server: client.server, userID: "u") }
-        await wait(library) { library.phase == .off }
+        while library.phase != .off { await Task.yield() }
+        // Nothing was deleted yet: the removal still waits for the run.
+        #expect(stored.count == 1)
         library.update(client: client, userID: "u", available: true)
         await removal.value
         await wait(library) { library.phase == .ready }
@@ -161,25 +170,65 @@ private final class ChangesProtocol: URLProtocol, @unchecked Sendable {
 
     // MARK: The app's sign-out
 
-    private func signedIn() async throws -> AppModel {
-        let model = AppModel(localLibrary: LocalLibrary(root: root, constrained: { false })), client = try client()
+    private func signedIn(waits: Bool = true) async throws -> AppModel {
+        let offline = OfflineLibrary(root: root.appendingPathExtension("offline"), startTransfers: false)
+        let model = AppModel(offlineLibrary: offline, localLibrary: LocalLibrary(root: root, constrained: { false })), client = try client()
         model.client = client; model.user = User(id: "u", username: "u", displayName: "u", role: "user")
         model.localLibrary.update(client: client, userID: "u", available: true)
-        await wait(model.localLibrary) { model.localLibrary.phase == .ready }
+        if waits { await wait(model.localLibrary) { model.localLibrary.phase == .ready } }
         return model
     }
     @Test func signingOutOfTheAppDeletesTheCopy() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let model = try await signedIn()
         await model.logout()
-        #expect(model.client == nil && stored.isEmpty)
+        #expect(model.client == nil && stored.isEmpty && ChangesProtocol.logouts == 1 && model.error == nil)
+    }
+    @Test func nothingIsFetchedWhileTheServerIsAskedToSignOut() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        ChangesProtocol.set { $0.delay = 0.1; $0.logoutDelay = 0.3 }
+        let model = try await signedIn(waits: false)
+        await wait(model.localLibrary) { ChangesProtocol.requests.count == 1 }
+        let leaving = Task { await model.logout() }
+        await wait(model.localLibrary) { ChangesProtocol.logouts == 1 }
+        #expect(model.localLibrary.phase == .removing)
+        // The app came back to the foreground meanwhile.
+        model.applyServerHealth(ServerHealth(version: "1.15.0", features: ["library.changes"]))
+        #expect(model.localLibrary.phase == .removing)
+        await leaving.value
+        #expect(model.client == nil && stored.isEmpty && ChangesProtocol.requests == [""])
+    }
+    @Test func anExpiredSessionWhileSigningOutStillDeletesTheCopy() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        ChangesProtocol.set { $0.logoutDelay = 0.3 }
+        let model = try await signedIn()
+        let leaving = Task { await model.logout() }
+        await wait(model.localLibrary) { ChangesProtocol.logouts == 1 }
+        model.report(PlayerError.server(status: 401, code: "UNAUTHORIZED", message: "Session expired"))
+        // The page for signing in opens a connection by itself.
+        model.client = try client()
+        await leaving.value
+        #expect(model.user == nil && stored.isEmpty)
+    }
+    @Test func theNextStartRemovesACopyWhoseSignOutWasCutShort() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = LocalLibrary(root: root, constrained: { false }), client = try client()
+        library.update(client: client, userID: "u", available: true)
+        await wait(library) { library.phase == .ready }
+        library.signOut(server: client.server, userID: "u")
+        #expect(stored.count == 1)
+        let next = LocalLibrary(root: root, constrained: { false })
+        await wait(next) { stored.isEmpty }
+        // Without a copy there is nothing to mark.
+        next.signOut(server: client.server, userID: "u")
+        #expect(stored.isEmpty)
     }
     @Test func signingOutWithoutTheServerDeletesTheCopyToo() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
         ChangesProtocol.set { $0.logout = 503 }
         let model = try await signedIn()
         await model.logout()
-        #expect(model.client == nil && stored.isEmpty)
+        #expect(model.client == nil && stored.isEmpty && ChangesProtocol.logouts == 1 && model.error != nil)
     }
     @Test func leavingTheOfflineModeKeepsTheCopy() async throws {
         defer { try? FileManager.default.removeItem(at: root) }

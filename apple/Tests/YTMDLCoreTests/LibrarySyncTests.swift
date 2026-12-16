@@ -120,6 +120,17 @@ struct LibrarySyncTests {
         #expect(!FileManager.default.fileExists(atPath: old.path))
     }
 
+    @Test func aFailureAfterAPageStillTellsOfTheChange() async throws {
+        let directory = directory(); defer { try? FileManager.default.removeItem(at: directory) }
+        let writer = LibraryCopyWriter(directory: directory)
+        try await sync(writer, Server([.page(Self.page(tracks: [Self.track("t1", "old")], cursor: "1", more: false))])).run()
+        #expect(await writer.changes == 0)
+        let interrupted = Server([.page(Self.page(tracks: [Self.track("t1", "new")], cursor: "2", more: true, full: false)), .failure(URLError(.networkConnectionLost))])
+        await #expect(throws: URLError.self) { try await sync(writer, interrupted).run() }
+        #expect(await writer.changes == 1)
+        try await sync(writer, Server([.page(Self.page(cursor: "3", more: false, full: false))])).run()
+        #expect(await writer.changes == 1)
+    }
     @Test func anExpiredSessionKeepsTheCursor() async throws {
         let directory = directory(); defer { try? FileManager.default.removeItem(at: directory) }
         let writer = LibraryCopyWriter(directory: directory)

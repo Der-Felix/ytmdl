@@ -18,6 +18,8 @@ import YTMDLCore
         case checking
         case ready
         case failed(String)
+        /// The listener signs out; the copy goes as soon as that is through.
+        case removing
     }
     private(set) var phase = Phase.off
     /// What the complete copy holds; nil until there is one.
@@ -54,6 +56,8 @@ import YTMDLCore
     @ObservationIgnored private var again = false
     /// Runs in a row that ended with an error.
     @ObservationIgnored private var failures = 0
+    /// The changes of the copy that the lists know about.
+    @ObservationIgnored private var known = 0
     /// The listener tapped "Jetzt laden" in Low Data Mode.
     @ObservationIgnored private var insisted = false
 
@@ -73,6 +77,8 @@ import YTMDLCore
         self.root = root; self.pause = pause
         self.constrained = constrained ?? { NetworkCost.shared.constrained }
         #if !os(tvOS)
+        let left = Self.markedCopies(in: root)
+        if !left.isEmpty { afterwards { _ in for url in left { try? FileManager.default.removeItem(at: url) } } }
         if constrained == nil {
             NetworkCost.shared.onRelief = { [weak self] in
                 guard let self, phase == .waiting else { return }
@@ -134,7 +140,21 @@ import YTMDLCore
         rows = nil; lists = nil; info = nil; copied = LibraryCopyInfo(); expected = nil
         phase = .off; revision += 1
     }
-    /// Signing out: nothing of the library stays on the device. A copy that
+    /// The listener signs out, which may take a while or be cut short by the
+    /// end of the app: the mark lets the next start remove the copy.
+    func signOut(server: ServerAddress, userID: String) {
+        detach()
+        phase = .removing
+        let directory = root.appendingPathComponent(OfflineLibrary.profileID(server: server, userID: userID), isDirectory: true)
+        // Fails without a copy, and then there is nothing to remove.
+        try? Data().write(to: directory.appendingPathComponent(Self.mark))
+    }
+    private static let mark = "signed-out"
+    private static func markedCopies(in root: URL) -> [URL] {
+        ((try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? [])
+            .filter { FileManager.default.fileExists(atPath: $0.appendingPathComponent(mark).path) }
+    }
+    /// After signing out: nothing of the library stays on the device. A copy that
     /// somebody signs in to meanwhile begins after this.
     func remove(server: ServerAddress, userID: String) async {
         let directory = root.appendingPathComponent(OfflineLibrary.profileID(server: server, userID: userID), isDirectory: true)
@@ -172,15 +192,17 @@ import YTMDLCore
                 guard let client else { throw CancellationError() }
                 return try await client.libraryChanges(cursor: cursor, limit: limit)
             }
-            let changed = try await sync.run(allowsFullCopy: { [weak self] in await self?.mayCopy ?? false },
+            try await sync.run(allowsFullCopy: { [weak self] in await self?.mayCopy ?? false },
                                              progress: { [weak self] in await self?.show($0) })
             try Task.checkCancellation()
             insisted = false; failures = 0
-            try await open(writer, changed: changed)
+            try await open(writer)
             try Task.checkCancellation()
             phase = .ready
         } catch {
             // A run that was replaced has nothing to say any more.
+            // Pages before the failure are stored, and the lists show them.
+            try? await open(writer)
             guard !Task.isCancelled, self.writer === writer else { return }
             failures += 1
             switch error {
@@ -205,17 +227,18 @@ import YTMDLCore
         copied = info; phase = .copying
     }
     /// Opens the complete copy, if there is one, and tells the lists.
-    private func open(_ writer: LibraryCopyWriter, changed: Bool = false) async throws {
+    private func open(_ writer: LibraryCopyWriter) async throws {
         try await writer.open()
         let file = await writer.completeFile
         let info = file == nil ? nil : try await writer.info()
+        let changes = await writer.changes
         guard !Task.isCancelled, self.writer === writer else { return }
         self.info = info
         guard let file else { return }
         if rows?.url != file {
             let rows = try LibraryReader(url: file), lists = try LibraryReader(url: file)
-            self.rows = rows; self.lists = lists; revision += 1
-        } else if changed { revision += 1 }
+            self.rows = rows; self.lists = lists; known = changes; revision += 1
+        } else if changes != known { known = changes; revision += 1 }
     }
     private struct Totals: Decodable, Sendable { let totalArtists: Int?, totalReleases: Int?, totalTracks: Int? }
     /// Only for the progress, so a failure does not matter.

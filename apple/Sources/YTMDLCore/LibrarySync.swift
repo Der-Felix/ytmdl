@@ -32,12 +32,12 @@ public struct LibrarySync: Sendable {
     /// Runs until the server has nothing more. Every stored page counts: after
     /// an error, a cancellation or the end of the app the next run goes on
     /// behind the last one. `allowsFullCopy` is asked before a complete copy
-    /// begins or goes on. Tells whether the copy in use has changed.
-    @discardableResult public func run(allowsFullCopy: @Sendable () async -> Bool = { true },
-                    progress: @Sendable (LibraryCopyInfo) async -> Void = { _ in }) async throws -> Bool {
+    /// begins or goes on.
+    public func run(allowsFullCopy: @Sendable () async -> Bool = { true },
+                    progress: @Sendable (LibraryCopyInfo) async -> Void = { _ in }) async throws {
         try await writer.open()
         var limit = Self.pageSize
-        var restarted = false, changed = false
+        var restarted = false
         if await writer.completeFile == nil, await !writer.isCopying { try await begin(allowsFullCopy) }
         while true {
             try Task.checkCancellation()
@@ -61,12 +61,10 @@ public struct LibrarySync: Sendable {
             try Task.checkCancellation()
             guard !page.cursor.isEmpty, !(page.hasMore && page.cursor == cursor) else { throw Failure.unusableAnswer }
             try await writer.store(page, elapsed: ContinuousClock.now - started)
-            changed = changed || copying || !page.isEmpty
             if copying { await progress(try await writer.progress()) }
             if !page.hasMore { break }
         }
         try await writer.finish()
-        return changed
     }
     private func begin(_ allowsFullCopy: @Sendable () async -> Bool) async throws {
         guard await allowsFullCopy() else { throw Failure.fullCopyNeeded }
