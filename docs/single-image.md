@@ -51,7 +51,18 @@ docker compose -f compose.all-in-one.yaml ps
 ```
 
 Wait until both containers are healthy, open `http://<host>:8080` and create the
-administrator account. `YTMDL_HOST_PORT` changes the host port.
+administrator account. The setup page asks for a setup token: while no account
+exists, the server writes a new one to its log at every start. Read it with
+
+```sh
+docker compose -f compose.all-in-one.yaml logs ytmdl | grep setup_token
+# Podman: podman compose -f compose.all-in-one.yaml logs ytmdl | grep setup_token
+```
+
+and copy the 40 characters after `setup_token`. If the log holds several starts,
+take the last one; a restart before setup makes the earlier ones invalid. Once
+the administrator exists, no token is issued any more. `YTMDL_HOST_PORT` changes
+the host port.
 
 With rootless Podman, map the service user onto your own user the way
 `compose.ghcr.podman.yaml` does for the backend, in an override file:
@@ -279,6 +290,12 @@ The `data` and music datasets must be writable by UID/GID 10001 (dataset
 permissions or ACL); the PostgreSQL directory is managed by the database
 container. The image's own healthcheck reports the app as healthy once the API,
 the database connection and the web application answer.
+
+The setup page asks for the setup token the server writes to its log on its
+first start. In TrueNAS, open **Apps → Installed → ytmdl → Workloads**, choose the
+logs icon of the `ytmdl` container and copy the 40 characters after
+`setup_token`; take the last such line if there are several. In a TrueNAS shell,
+`docker logs <ytmdl-container> 2>&1 | grep setup_token` shows the same.
 
 To update, redeploy the app; `pull_policy: always` pulls the image behind
 `latest`. Take the database backup first, for example with

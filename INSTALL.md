@@ -25,7 +25,12 @@ Use `--prepare-only` to configure before starting, or `--port 8081` to change
 the default port. Keep `.env` private and include it in protected backups.
 
 Wait for all three containers to become healthy, then open
-`http://localhost:8080` and create the administrator account. Before exposing
+`http://localhost:8080` and create the administrator account. The setup page
+asks for the setup token the backend writes to its log while no account exists;
+the installer prints how to show it. Use
+`./ytmdlctl-linux-amd64 --project-dir /path/to/ytmdl setup-token`, or the line with
+`setup_token` in `docker compose -f compose.ghcr.yaml logs backend`. A restart
+before setup creates a new token. Before exposing
 the service publicly, configure HTTPS at your trusted reverse proxy, then set
 `MUSICDL_COOKIE_SECURE=true` and name that proxy in `NGINX_TRUSTED_PROXIES`
 (single image: `MUSICDL_TRUSTED_PROXIES`) in `.env`; see

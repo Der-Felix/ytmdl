@@ -49,7 +49,18 @@ not the fresh installer.
 ## Create the Administrator
 
 Wait for all three containers to become healthy, then open `http://localhost:8080`
-and create the first administrator. Configure HTTPS at your reverse proxy before
+and create the first administrator. The setup page asks for a **setup token**: while
+no account exists, the backend writes a new one to its log at every start, so only
+someone with access to the server can create the first account. Show it with
+
+```sh
+ytmdlctl --project-dir /path/to/ytmdl setup-token
+```
+
+or read the line with `setup_token` in the backend log
+(`docker compose -f compose.ghcr.yaml logs backend`; with Podman add
+`-f compose.ghcr.podman.yaml`). A restart before setup creates a new token; once
+the administrator exists, no token is issued any more. Configure HTTPS at your reverse proxy before
 exposing the installation publicly. Provider access requires outbound connectivity;
 see [proxy configuration](/configuration) if your network uses a proxy.
 

@@ -75,6 +75,8 @@ const problems: Record<string, Problem> = {
   LAST_ADMIN: problem('Letztes Administratorkonto wird benötigt', 'Mindestens ein Administratorkonto muss bestehen bleiben.', 'Lege zuerst ein anderes Administratorkonto an.'),
   SETUP_REQUIRED: problem('Server muss eingerichtet werden', 'Die Ersteinrichtung ist noch nicht abgeschlossen.', 'Öffne die Einrichtung und lege das erste Administratorkonto an.'),
   SETUP_COMPLETED: problem('Server ist bereits eingerichtet', 'Die Ersteinrichtung wurde bereits abgeschlossen.', 'Melde dich mit einem vorhandenen Benutzerkonto an.'),
+  SETUP_TOKEN_INVALID: problem('Setup-Token fehlt oder ist falsch', 'Die Ersteinrichtung braucht das Setup-Token, das der Server beim Start in sein Log schreibt.', 'Kopiere das Token aus dem Container-Log des Servers (Zeile mit „setup_token“) oder lass es dir mit ytmdlctl setup-token anzeigen.'),
+  SETUP_TOKEN_UNAVAILABLE: problem('Kein Setup-Token vorhanden', 'Für diesen Serverstart gibt es kein Setup-Token.', 'Starte den Server neu. Er schreibt dann ein neues Setup-Token in sein Log.'),
   STALE_REPAIR: problem('Prüfergebnis ist nicht mehr aktuell', 'Der Bibliotheksbestand hat sich seit der Vorschau verändert.', 'Erstelle eine neue Vorschau, bevor du die Reparatur bestätigst.'),
 }
 

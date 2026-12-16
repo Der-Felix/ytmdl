@@ -13,6 +13,7 @@ import (
 	"ytdm/backend/internal/api/handlers"
 	"ytdm/backend/internal/api/middleware"
 	"ytdm/backend/internal/auth"
+	"ytdm/backend/internal/auth/authtest"
 	"ytdm/backend/internal/database/dbtest"
 	"ytdm/backend/internal/database/repository"
 	"ytdm/backend/internal/jobs"
@@ -57,7 +58,7 @@ func setupJobAuthTestEnv(t *testing.T) *jobAuthTestEnv {
 	ctx := context.Background()
 
 	// 1. Create Admin
-	setupRes, err := authService.Setup(ctx, auth.SetupRequest{
+	setupRes, err := authtest.Setup(ctx, authService, auth.SetupRequest{
 		Username:    "admin_user",
 		DisplayName: "Admin",
 		Password:    "password123!",

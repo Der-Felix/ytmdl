@@ -135,6 +135,8 @@ func runCLIWithDeps(ctx context.Context, args []string, stdout, stderr io.Writer
 		return runRollback(ctx, stdout, stderr, projectDir, explicitFile, targetEngine, baseURL, subArgs, deps)
 	case "manifest-gen":
 		return runManifestGen(stdout, stderr, subArgs)
+	case "setup-token":
+		return runSetupToken(ctx, stdout, stderr, projectDir, explicitFile, targetEngine, subArgs, deps)
 	case "reconcile-artists":
 		return runReconcileArtists(ctx, stdout, stderr, os.Stdin, projectDir, explicitFile, targetEngine, baseURL, subArgs, deps)
 	case "merge-artists":
@@ -171,6 +173,7 @@ Commands:
   version            Display ytmdlctl version and runtime platform
   status             Inspect local deployment status and configuration
   check              Check which release the update channel offers (read-only)
+  setup-token        Print the setup token for creating the first administrator (read-only)
   update             Safely update the YTMDL deployment (--dry-run, --channel, --target)
   backup             Create and validate a database backup (Stage 3)
   rollback           Revert containers to the previous working state (Stage 4)
@@ -1219,6 +1222,123 @@ func getEffectiveEnv(key string, envVars map[string]string) string {
 		}
 	}
 	return ""
+}
+
+// runSetupToken prints the first-administrator setup token of the current
+// backend start, read from the backend container's log. The token is printed
+// as it is: this command's output does not pass through redact, because
+// showing the token to the operator is its purpose.
+func runSetupToken(ctx context.Context, stdout, stderr io.Writer, projectDir, explicitFile, targetEngine string, args []string, deps CLIDependencies) int {
+	subFlags := flag.NewFlagSet("setup-token", flag.ContinueOnError)
+	subFlags.SetOutput(stderr)
+	subFlags.Usage = func() {
+		fmt.Fprintf(stdout, `Usage: ytmdlctl setup-token [flags]
+
+Print the setup token of the current backend start. While no account exists,
+the backend writes a new token to its log at every start; the setup page asks
+for it when the first administrator is created. The token is printed alone on
+standard output; notes go to standard error.
+
+Exit status: 0 when a token was printed, 1 when there is none (the instance is
+already set up, the backend is not running, or its log holds no token).
+
+Flags:
+  -f, --file <file>   Compose file to use
+  --engine <name>     Container engine (docker or podman)
+`)
+	}
+	var subFile, subEngine string
+	subFlags.StringVar(&subFile, "file", "", "compose file to use")
+	subFlags.StringVar(&subFile, "f", "", "compose file to use (shorthand)")
+	subFlags.StringVar(&subEngine, "engine", "", "container engine to use (docker or podman)")
+	if err := subFlags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if subFile != "" {
+		explicitFile = subFile
+	}
+	if subEngine != "" {
+		targetEngine = subEngine
+	}
+
+	absProjectDir, err := filepath.Abs(projectDir)
+	if err != nil {
+		fmt.Fprintf(stderr, "ytmdlctl: failed resolving project directory %q: %v\n", projectDir, err)
+		return 1
+	}
+	loadedCfg, _ := config.Load(absProjectDir)
+	persistedFile, persistedEngine := "", ""
+	if loadedCfg != nil {
+		persistedFile = loadedCfg.ComposeFile
+		persistedEngine = loadedCfg.Engine
+	}
+	composeRes, err := compose.Resolve(compose.ResolveOptions{
+		ProjectDir:    absProjectDir,
+		ExplicitFile:  explicitFile,
+		PersistedFile: persistedFile,
+		IsMutating:    false,
+	})
+	if err != nil {
+		fmt.Fprintf(stderr, "ytmdlctl: compose resolution failed: %v\n", err)
+		return 1
+	}
+	composeFile := composeRes.SelectedFile
+	eng, err := engine.Resolve(ctx, deps.Runner, engine.ResolveOptions{
+		ProjectDir:      absProjectDir,
+		ComposeFile:     composeFile,
+		ExplicitEngine:  targetEngine,
+		PersistedEngine: persistedEngine,
+		IsMutating:      false,
+	})
+	if err != nil {
+		fmt.Fprintf(stderr, "ytmdlctl: engine resolution failed: %v\n", err)
+		return 1
+	}
+
+	running, err := eng.IsServiceRunning(ctx, absProjectDir, composeFile, "backend")
+	if err != nil || !running {
+		fmt.Fprintf(stderr, "ytmdlctl: the backend is not running, so there is no setup token. Start the stack (%s compose up -d) and run this command again.\n", eng.Name())
+		return 1
+	}
+
+	envVars, _ := dotenv.ParseFile(filepath.Join(absProjectDir, ".env"))
+	dbUser := getEffectiveEnv("POSTGRES_USER", envVars)
+	dbName := getEffectiveEnv("POSTGRES_DB", envVars)
+	if count, cErr := discovery.QueryUserCount(ctx, eng, absProjectDir, composeFile, dbUser, dbName); cErr == nil && count > 0 {
+		fmt.Fprintf(stderr, "ytmdlctl: this instance is already set up: an account exists, so the backend issues no setup token. Sign in with an existing account.\n")
+		return 1
+	} else if cErr != nil {
+		fmt.Fprintf(stderr, "ytmdlctl: note: could not count the accounts (%v); reading the log anyway.\n", cErr)
+	}
+
+	containerID, err := eng.GetServiceContainerID(ctx, absProjectDir, composeFile, "backend")
+	if err != nil {
+		fmt.Fprintf(stderr, "ytmdlctl: the backend is not running, so there is no setup token: %v\n", err)
+		return 1
+	}
+	// Only the log of the current start counts; a container that was
+	// restarted still holds the tokens of its earlier starts.
+	startedAt, err := eng.ContainerStartedAt(ctx, containerID)
+	if err != nil {
+		fmt.Fprintf(stderr, "ytmdlctl: could not tell when the backend started: %v\n", err)
+		return 1
+	}
+	logs, err := eng.ContainerLogs(ctx, containerID, startedAt)
+	if err != nil || logs == nil {
+		fmt.Fprintf(stderr, "ytmdlctl: could not read the backend log: %v\n", err)
+		return 1
+	}
+	token := discovery.LatestSetupToken(string(logs.Stdout) + "\n" + string(logs.Stderr))
+	if token == "" {
+		fmt.Fprintf(stderr, "ytmdlctl: no setup token found in the log of the current backend start. If the first administrator was created meanwhile, sign in; otherwise restart the backend (%s compose restart backend) to get a new token.\n", eng.Name())
+		return 1
+	}
+	fmt.Fprintf(stderr, "Setup token of the current backend start (valid until the first administrator exists):\n")
+	fmt.Fprintln(stdout, token)
+	return 0
 }
 
 func runBackup(ctx context.Context, stdout, stderr io.Writer, projectDir, explicitFile, targetEngine string, args []string, deps CLIDependencies) int {

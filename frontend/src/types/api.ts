@@ -74,6 +74,8 @@ export const ERROR_CODES = [
   'RATE_LIMITED',
   'SETUP_REQUIRED',
   'SETUP_COMPLETED',
+  'SETUP_TOKEN_INVALID',
+  'SETUP_TOKEN_UNAVAILABLE',
   'SHUTTING_DOWN',
   'INTERNAL_ERROR',
   'STORAGE_UNAVAILABLE',
@@ -1000,6 +1002,8 @@ export interface SetupRequest {
   username: string
   display_name?: string
   password: string
+  /** The token the server writes to its log while no account exists. */
+  setup_token: string
 }
 
 export interface LoginRequest {

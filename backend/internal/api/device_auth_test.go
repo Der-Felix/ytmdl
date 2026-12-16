@@ -12,6 +12,7 @@ import (
 	"ytdm/backend/internal/api/handlers"
 	"ytdm/backend/internal/api/middleware"
 	"ytdm/backend/internal/auth"
+	"ytdm/backend/internal/auth/authtest"
 	"ytdm/backend/internal/database/dbtest"
 	"ytdm/backend/internal/database/repository"
 )
@@ -21,7 +22,7 @@ func TestDeviceRoutesRequireCSRFAndAuthenticatedConfirmation(t *testing.T) {
 	limiter := auth.NewLimiter(5, time.Minute)
 	t.Cleanup(limiter.Close)
 	svc := auth.NewService(repository.NewUsers(db), repository.NewSessions(db), limiter, nil)
-	result, err := svc.Setup(context.Background(), auth.SetupRequest{Username: "fixture_user", Password: "fixture_password_123"}, "127.0.0.1", "FixtureBrowser")
+	result, err := authtest.Setup(context.Background(), svc, auth.SetupRequest{Username: "fixture_user", Password: "fixture_password_123"}, "127.0.0.1", "FixtureBrowser")
 	if err != nil {
 		t.Fatal(err)
 	}

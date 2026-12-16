@@ -295,6 +295,19 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 	authLimiter := auth.NewLimiter(5, 5*time.Minute)
 	authService := auth.NewService(usersRepo, sessionsRepo, authLimiter, logger)
 	authService.StartCleanupLoop(ctx, time.Hour)
+	// Without an account, the first-admin setup needs a token that only
+	// someone who can read this log knows. Instances with an account get no
+	// token and no line.
+	setupToken, err := authService.PrepareSetupToken(ctx)
+	if err != nil {
+		db.Close()
+		return nil, fmt.Errorf("prepare setup token: %w", err)
+	}
+	if setupToken != "" {
+		logging.Always(ctx, logger, slog.LevelWarn,
+			"no account exists yet: enter this setup token on the setup page to create the first administrator",
+			auth.SetupTokenLogKey, setupToken)
+	}
 
 	library, err := storage.NewLibrary(cfg.Library.Path)
 	if err != nil {

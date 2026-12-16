@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- Until the first administrator exists, whoever reached the instance first could create that account. Now the server writes a setup token to its log at every start without an account, whatever log level is set, and the setup page asks for it. A missing or wrong token is refused before any password is hashed (`SETUP_TOKEN_INVALID`) and counts towards the per-address setup limit; the token is kept only as a hash in memory, is never returned by the API and is gone after setup. Instances that already have an account notice nothing.
+- `ytmdlctl setup-token` prints the setup token of the current backend start from the container log, with Docker and Podman, and says when the instance is already set up, the backend is not running or the log holds no token. The installer says how to get the token after a fresh install.
+
+### Before you update
+
+- Only matters for an instance without an account yet: the setup page now needs the setup token from the server log (`ytmdlctl setup-token`, or the line with `setup_token` in the container log). Scripts that call `POST /api/v1/auth/setup` must send it as `setup_token`.
+
 ## 1.14.1 — 2026-12-14
 
 Free workers get new work within seconds, also with a queue of thousands of jobs.

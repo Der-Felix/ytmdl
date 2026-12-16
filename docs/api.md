@@ -13,7 +13,7 @@ A signed-out client gets its `ytmdl_csrf` cookie only from `GET /api/v1/auth/sta
 | Method | Endpoint | Access | Purpose |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/auth/status` | Public | Check if the system has completed first-run setup. |
-| `POST` | `/api/v1/auth/setup` | Public | Create the initial administrator account on first run. |
+| `POST` | `/api/v1/auth/setup` | Public | Create the initial administrator account on first run; needs the setup token from the server log. |
 | `POST` | `/api/v1/auth/login` | Public | Authenticate user credentials and issue session cookie. |
 | `GET` | `/api/v1/auth/me` | User | Get current authenticated user details and role. |
 | `POST` | `/api/v1/auth/logout` | User | Terminate current session and invalidate cookie. |
@@ -21,6 +21,16 @@ A signed-out client gets its `ytmdl_csrf` cookie only from `GET /api/v1/auth/sta
 | `POST` | `/api/v1/auth/device/poll` | Public | Poll the opaque secret; exchange an approved code for a session cookie. |
 | `POST` | `/api/v1/auth/device/preview` | User | Inspect the requesting device without approving it. |
 | `POST` | `/api/v1/auth/device/confirm` | User | Explicitly approve a device using the short code. |
+
+`POST /api/v1/auth/setup` takes `username`, an optional `display_name`, `password`
+and `setup_token`. While no account exists, the server writes a new setup token
+to its log at every start (`setup_token` attribute, 40 hex characters, at every
+log level); only a hash stays in memory, and no API returns it. A missing or
+wrong token is refused with `403 SETUP_TOKEN_INVALID` before any password is
+hashed. A server process that holds no token (the database was emptied while it
+ran) answers `503 SETUP_TOKEN_UNAVAILABLE`; a restart creates one. Once an
+account exists the answer is `409 SETUP_COMPLETED`. Attempts, wrong tokens
+included, are limited per address (`429 RATE_LIMITED`).
 
 Device routes also require CSRF. See [device-code sign-in](features/device-sign-in.md)
 for expiry, polling intervals, confirmation and revocation.

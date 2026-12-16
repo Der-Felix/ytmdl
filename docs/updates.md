@@ -766,6 +766,25 @@ A published release candidate has passed CI, the release qualification and the a
 
 ---
 
+## Setup Token with `ytmdlctl setup-token`
+
+While no account exists, the backend writes a setup token to its log at every
+start, and the setup page asks for it. `ytmdlctl setup-token` reads the backend
+container's log of the current start (Docker or Podman, like the other commands)
+and prints the newest token alone on standard output:
+
+```sh
+ytmdlctl --project-dir /path/to/ytmdl setup-token
+```
+
+It exits with status 1 and says why when there is no token: the instance is
+already set up (an account exists), the backend is not running, or the log of
+the current start holds no token (restart the backend to get a new one). Other
+`ytmdlctl` output that quotes backend logs, such as error messages, masks the
+token as `***REDACTED***`.
+
+---
+
 ## Managed Updates with `ytmdlctl`
 
 `ytmdlctl` executes transactional, verified updates designed to prevent service disruption, corrupted states, and data loss.

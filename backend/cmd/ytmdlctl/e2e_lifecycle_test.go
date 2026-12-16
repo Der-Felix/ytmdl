@@ -409,6 +409,14 @@ func (e *RealPostgresEngine) InspectContainerImage(ctx context.Context, containe
 	return ref, id, nil
 }
 
+func (e *RealPostgresEngine) ContainerStartedAt(ctx context.Context, containerID string) (time.Time, error) {
+	return time.Time{}, errors.New("not used by the lifecycle tests")
+}
+
+func (e *RealPostgresEngine) ContainerLogs(ctx context.Context, containerID string, since time.Time) (*runner.RunResult, error) {
+	return nil, errors.New("not used by the lifecycle tests")
+}
+
 func (e *RealPostgresEngine) VerifyImageDigest(ctx context.Context, imageRef, expectedDigest string) error {
 	return nil
 }

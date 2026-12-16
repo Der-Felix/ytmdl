@@ -9,6 +9,29 @@ import subprocess
 import sys
 import uuid
 
+# The backend writes the first-administrator setup token to its log while no
+# account exists: "setup_token":"…" in the JSON format, setup_token=… in the
+# text format. It is 40 lowercase hex characters.
+SETUP_TOKEN = re.compile(r'"?setup_token"?\s*[:=]\s*"?([0-9a-f]{40})\b')
+
+
+def setup_token(log):
+    """Return the last setup token in a backend log, or None.
+
+    A log that spans several starts holds one token per start without an
+    account; only the last one is valid.
+    """
+    found = SETUP_TOKEN.findall(log or "")
+    return found[-1] if found else None
+
+
+def setup_token_hint(engine, project_dir):
+    """Tell the operator where the setup page's token comes from."""
+    logs = " ".join(compose_args(engine) + ["logs", "backend"])
+    return ("First administrator: the setup page asks for a setup token. The backend writes it to its log at startup "
+            "(line with setup_token). Show it with:\n  cd " + str(project_dir) + " && " + logs +
+            "\nor with: ytmdlctl --project-dir " + str(project_dir) + " --engine " + engine + " setup-token")
+
 
 def run(args, cwd):
     result = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=600)
@@ -85,6 +108,7 @@ def main():
         if not args.prepare_only:
             run(compose + ["up", "-d"], args.project_dir)
         print("Installation prepared" if args.prepare_only else "Stack started; wait for container health, then open http://localhost:" + str(args.port))
+        print(setup_token_hint(args.engine, args.project_dir.resolve()))
     except (OSError, RuntimeError, subprocess.TimeoutExpired):
         print("Installation stopped. Verify engine access, images and a fresh installation directory; existing data was preserved.", file=sys.stderr)
         return 1

@@ -14,6 +14,7 @@ import (
 	"ytdm/backend/internal/api"
 	"ytdm/backend/internal/api/handlers"
 	"ytdm/backend/internal/auth"
+	"ytdm/backend/internal/auth/authtest"
 	"ytdm/backend/internal/database/dbtest"
 	"ytdm/backend/internal/database/repository"
 	"ytdm/backend/internal/ffmpeg"
@@ -57,7 +58,7 @@ func setupAuditTestEnv(t *testing.T) *auditTestEnv {
 	t.Cleanup(limiter.Close)
 	authSvc := auth.NewService(usersRepo, sessionsRepo, limiter, nil)
 
-	adminSetup, err := authSvc.Setup(ctx, auth.SetupRequest{
+	adminSetup, err := authtest.Setup(ctx, authSvc, auth.SetupRequest{
 		Username:    "admin",
 		DisplayName: "Administrator",
 		Password:    "password123!",

@@ -49,9 +49,6 @@ Agreed work that starts when the items above are done.
   - `ytmdlctl recover restore` cannot be reached after a successful update.
   - Database errors are not mapped to specific API errors everywhere.
 - **Security hardening from the December 2026 review.**
-  - Until the first administrator exists, whoever reaches the instance first
-    can create that account. A setup token printed to the server log would
-    close the window.
   - The pool of pending device sign-ins can be filled from outside (see
     above), and a link can open the device confirmation with a code already
     filled in, which helps a phishing attempt.

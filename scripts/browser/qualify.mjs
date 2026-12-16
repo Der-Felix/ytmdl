@@ -71,6 +71,8 @@ for (const [name, type] of [['chromium', chromium], ['firefox', firefox]]) {
       await page.getByLabel('Benutzername', { exact: true }).fill('qualification-admin')
       await page.getByLabel('Passwort', { exact: true }).fill(password)
       if (await page.getByRole('button', { name: 'Administrator erstellen', exact: true }).isVisible()) {
+        // The token the backend logged; qualify-compose.py hands it over.
+        await page.getByLabel('Setup-Token', { exact: true }).fill(state.setup_token)
         await page.getByLabel('Passwort bestätigen', { exact: true }).fill(password)
         await page.getByRole('button', { name: 'Administrator erstellen', exact: true }).click()
       } else {
