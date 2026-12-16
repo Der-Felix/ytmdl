@@ -77,6 +77,13 @@ The release gate tests upgrades from v0.28.1, v1.0.0 and v1.1.1 with both engine
 modes. Older installations should first follow their version's upgrade notes;
 they are not covered by that v1 qualification.
 
+The Compose files run every container with a read-only root file system and
+dropped capabilities. A managed update recreates only `backend` and `frontend`;
+recreate `db` once by hand to harden it too, and move a `MUSICDL_STAGING_DIR` or
+`YTDM_TEMP_DIR` under `/tmp` below `/data` first. An installation that keeps its
+previous Compose files does not change. See the
+[deployment guide](https://der-felix.github.io/ytmdl/deployment#container-hartung).
+
 For an existing Linux Docker bind mount, ensure the service user 10001 can write
 the selected directories. For rootless Podman, the overlay maps that service
 user to the container owner. NAS permissions must be configured on the actual

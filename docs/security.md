@@ -100,6 +100,12 @@ the version too; naming the proxy there hides it from the internet again. The
 exception will be removed in a later release. Newer `ytmdlctl` reads the
 version from the backend container instead.
 
+## Containers and Supply Chain
+
+- **Hardened containers:** The shipped Compose files run every container with a read-only root file system, `no-new-privileges` and all capabilities dropped. The backend runs as UID 10001 without any capability; nginx and the PostgreSQL entrypoint keep only the few they need to switch to their own users. Existing installations adopt this by hand; see [Deployment](/deployment#container-hartung).
+- **Dependencies:** `govulncheck` fails CI on known vulnerabilities in code the backend calls and runs weekly on its own; Dependabot proposes updates once a week. See [Development](/development#dependencies-dependabot-and-govulncheck).
+- **CI tokens:** Workflow tokens are read-only by default; only the release jobs that push images or create the release, and the Pages deploy job, get write access.
+
 ## Security Vulnerability Reporting
 
 If you discover a security vulnerability in YTMDL, please report it responsibly via **GitHub Private Vulnerability Reporting** on the official GitHub repository.

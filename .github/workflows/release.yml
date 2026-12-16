@@ -41,10 +41,13 @@ on:
 # a failed run must be re-run with "Re-run all jobs". "Re-run failed jobs"
 # would reuse the images job of the earlier attempt; every job after it
 # compares the attempt that pushed the candidates with its own and refuses.
+#
+# Token permissions: read-only by default; each job asks for what its own
+# steps use (packages: write to push and promote images, contents: write to
+# create the release).
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -53,6 +56,11 @@ concurrency:
 jobs:
   version:
     name: Validate Release
+    permissions:
+      # Write, not read: GitHub lists draft releases only to tokens with push
+      # access, and the collision check must also see a draft that a failed
+      # run left behind. Nothing in this job writes.
+      contents: write
     # Pinned (not ubuntu-latest): the release qualification is only proven on this
     # image. Changing it means re-running upgrade-qualification.yml first.
     runs-on: ubuntu-26.04
@@ -88,7 +96,7 @@ jobs:
           # become: the version for a release, a throwaway name for a rehearsal.
           candidates=false
           candidate_suffix="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          if [ "${{ github.event_name }}" = "push" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             candidates=true
           elif [ "${REHEARSE}" = "true" ]; then
             if [ "${VERIFY_ONLY}" != "false" ]; then
@@ -99,7 +107,7 @@ jobs:
           fi
           echo "candidates=${candidates}" >> "$GITHUB_OUTPUT"
 
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
             if [ ! -f .release-version ]; then
               echo "::error::.release-version file is missing" >&2
               exit 1
@@ -193,17 +201,21 @@ jobs:
       - name: Verify Release Source Branch
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         shell: bash
+        env:
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_CHANNEL: ${{ steps.version.outputs.channel }}
         run: |
           # main is the stable source; release candidates are cut from dev.
           # The tagged commit must already be part of that branch, so no
           # unreviewed commit can be published through a tag.
           source_branch=main
-          if [ "${{ steps.version.outputs.prerelease }}" = "true" ]; then
+          if [ "${PRERELEASE}" = "true" ]; then
             source_branch=dev
           fi
           git fetch --no-tags origin "+refs/heads/${source_branch}:refs/remotes/origin/${source_branch}"
           if ! git merge-base --is-ancestor "${GITHUB_SHA}" "origin/${source_branch}"; then
-            echo "::error::Tag ${{ steps.version.outputs.tag }} (${GITHUB_SHA}) is not on origin/${source_branch}; ${{ steps.version.outputs.channel }} releases are published from ${source_branch} only." >&2
+            echo "::error::Tag ${RELEASE_TAG} (${GITHUB_SHA}) is not on origin/${source_branch}; ${RELEASE_CHANNEL} releases are published from ${source_branch} only." >&2
             exit 1
           fi
           echo "Verified: ${GITHUB_SHA} is on origin/${source_branch}."
@@ -213,8 +225,9 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
         run: |
-          tag="${{ steps.version.outputs.tag }}"
+          tag="${RELEASE_TAG}"
           if gh release view "${tag}" >/dev/null 2>&1; then
             echo "::error::Release '${tag}' already exists on GitHub. Refusing to overwrite a published release." >&2
             exit 1
@@ -237,6 +250,8 @@ jobs:
   tests:
     name: Tests
     needs: version
+    permissions:
+      contents: read
     runs-on: ubuntu-26.04
     timeout-minutes: 40
     services:
@@ -266,8 +281,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@f111f3307d8850f501ac008e886eec1fd1932a34 # v5.3.0
         with:
-          go-version: '1.26'
-          check-latest: true
+          go-version-file: backend/go.mod
 
       - name: Install PostgreSQL 18 Client Tools
         timeout-minutes: 8
@@ -394,6 +408,10 @@ jobs:
   images:
     name: Build, Smoke-Test & Push Images
     needs: version
+    permissions:
+      contents: read
+      # Pushes the candidate images.
+      packages: write
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     outputs:
@@ -415,12 +433,12 @@ jobs:
         with:
           ref: ${{ github.ref }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@f111f3307d8850f501ac008e886eec1fd1932a34 # v5.3.0
         with:
-          go-version: '1.26'
-          check-latest: true
+          go-version-file: backend/go.mod
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@4bc047ad259df6fc24a6c9b0f9a0cb08cf17fbe5 # v2.0.1
@@ -463,14 +481,17 @@ jobs:
       - name: Preflight Check for Existing GHCR Version Tags
         if: needs.version.outputs.candidates == 'true'
         shell: bash
+        env:
+          PROMOTE_TAG: ${{ needs.version.outputs.promote_tag }}
+          CANDIDATE_TAG: ${{ needs.version.outputs.candidate_tag }}
         run: |
           # The version tag (a rehearsal's throwaway tag) must not exist: a
           # published version tag is never replaced. The candidate tag is
           # unique to this run attempt and is checked so nothing is reused.
           refs=()
           for repository in ytmdl-backend ytmdl-frontend ytmdl; do
-            refs+=("ghcr.io/der-felix/${repository}:${{ needs.version.outputs.promote_tag }}")
-            refs+=("ghcr.io/der-felix/${repository}:${{ needs.version.outputs.candidate_tag }}")
+            refs+=("ghcr.io/der-felix/${repository}:${PROMOTE_TAG}")
+            refs+=("ghcr.io/der-felix/${repository}:${CANDIDATE_TAG}")
           done
           bash scripts/require-absent-image-tags.sh "${refs[@]}"
           echo "Confirmed: no GHCR tag of this run exists yet. Safe to build candidates."
@@ -569,17 +590,21 @@ jobs:
           push: false
 
       - name: Test Container Startup, Upload Limits and Cookie Persistence
+        env:
+          RELEASE_VERSION: ${{ needs.version.outputs.version }}
         run: |
           python3 scripts/smoke-release-containers.py \
             --backend ytmdl-backend:release-smoke \
             --frontend ytmdl-frontend:release-smoke \
-            --version "${{ needs.version.outputs.version }}"
+            --version "${RELEASE_VERSION}"
 
       - name: Test Single-Image Startup, Web Serving, Upload Limits and Cookie Persistence
+        env:
+          RELEASE_VERSION: ${{ needs.version.outputs.version }}
         run: |
           python3 scripts/smoke-release-containers.py \
             --all-in-one ytmdl:release-smoke \
-            --version "${{ needs.version.outputs.version }}"
+            --version "${RELEASE_VERSION}"
 
       - name: Qualify Official Docker Compose Package
         run: |
@@ -794,17 +819,24 @@ jobs:
 
       - name: Compile Release Binaries & Compute SHA256SUMS
         shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.version.outputs.version }}
         run: |
           mkdir -p dist
-          VERSION="${{ needs.version.outputs.version }}" \
-          COMMIT="${{ github.sha }}" \
+          VERSION="${RELEASE_VERSION}" \
+          COMMIT="${GITHUB_SHA}" \
           OUTPUT_DIR="${PWD}/dist" \
           ./scripts/build-release-artifacts.sh
 
       - name: Generate and Validate release-manifest.json
         shell: bash
+        env:
+          CANDIDATES: ${{ needs.version.outputs.candidates }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+          RELEASE_VERSION: ${{ needs.version.outputs.version }}
+          RELEASE_TAG: ${{ needs.version.outputs.tag }}
         run: |
-          if [ "${{ needs.version.outputs.candidates }}" != "true" ]; then
+          if [ "${CANDIDATES}" != "true" ]; then
             backend_digest="sha256:0000000000000000000000000000000000000000000000000000000000000000"
             backend_amd64="sha256:0000000000000000000000000000000000000000000000000000000000000001"
             backend_arm64="sha256:0000000000000000000000000000000000000000000000000000000000000002"
@@ -824,13 +856,13 @@ jobs:
           # read. Release candidates need v4: it names the source commit and the
           # development channel, and only channel-aware ytmdlctl installs them.
           channel_args=(--manifest-version 3)
-          if [ "${{ needs.version.outputs.prerelease }}" = "true" ]; then
-            channel_args=(--manifest-version 4 --source-commit "${{ github.sha }}" --channel development)
+          if [ "${PRERELEASE}" = "true" ]; then
+            channel_args=(--manifest-version 4 --source-commit "${GITHUB_SHA}" --channel development)
           fi
 
           go run -C backend ./cmd/ytmdlctl manifest-gen \
-            --version "${{ needs.version.outputs.version }}" \
-            --tag "${{ needs.version.outputs.tag }}" \
+            --version "${RELEASE_VERSION}" \
+            --tag "${RELEASE_TAG}" \
             "${channel_args[@]}" \
             --schema 26 \
             --min-upgrade 0.15.0 \
@@ -844,10 +876,12 @@ jobs:
 
       - name: Record Runtime Tools
         shell: bash
+        env:
+          CANDIDATES: ${{ needs.version.outputs.candidates }}
         run: |
           backend="ytmdl-backend:release-smoke"
           frontend="ytmdl-frontend:release-smoke"
-          if [ "${{ needs.version.outputs.candidates }}" = "true" ]; then
+          if [ "${CANDIDATES}" = "true" ]; then
             backend="ghcr.io/der-felix/ytmdl-backend@${{ steps.digests.outputs.backend_amd64 }}"
             frontend="ghcr.io/der-felix/ytmdl-frontend@${{ steps.digests.outputs.frontend_amd64 }}"
           fi
@@ -889,6 +923,10 @@ jobs:
     name: Check Pushed Candidates (${{ matrix.check }})
     needs: [version, images]
     if: needs.version.outputs.candidates == 'true'
+    permissions:
+      contents: read
+      # Pulls the candidates by digest.
+      packages: read
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     strategy:
@@ -1032,6 +1070,11 @@ jobs:
       needs.images.result == 'success' &&
       (needs.version.outputs.candidates != 'true' ||
        (needs.candidate-checks.result == 'success' && needs.upgrade.result == 'success'))
+    permissions:
+      # Creates and publishes the release.
+      contents: write
+      # Gives the qualified images the version and floating tags.
+      packages: write
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
@@ -1063,6 +1106,7 @@ jobs:
         with:
           ref: ${{ github.ref }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@b5ca514318bd6ebac0fb2aedd5d36ec1b5c232a2 # v3.10.0
@@ -1098,13 +1142,15 @@ jobs:
 
       - name: Assemble Release Files
         shell: bash
+        env:
+          CANDIDATES: ${{ needs.version.outputs.candidates }}
         run: |
           set -euo pipefail
           # Artifacts do not keep the executable bit.
           chmod +x dist/ytmdlctl-*
           # The by-digest scans of both architectures replace the native
           # amd64 scans of the local builds, as they did in a single job.
-          if [ "${{ needs.version.outputs.candidates }}" = "true" ]; then
+          if [ "${CANDIDATES}" = "true" ]; then
             cp -f "${RUNNER_TEMP}"/candidate-scans/scan-*.json "${RUNNER_TEMP}"/candidate-scans/sbom-*.spdx.json dist/
           fi
           ls -l dist
@@ -1184,10 +1230,12 @@ jobs:
 
       - name: Smoke Test Native ytmdlctl Binary
         shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.version.outputs.version }}
         run: |
           ./dist/ytmdlctl-linux-amd64 version
           version_out="$(./dist/ytmdlctl-linux-amd64 version)"
-          if ! echo "$version_out" | grep -q "${{ needs.version.outputs.version }}"; then
+          if ! echo "$version_out" | grep -q "${RELEASE_VERSION}"; then
             echo "::error::Compiled binary does not report expected release version" >&2
             exit 1
           fi
@@ -1195,10 +1243,12 @@ jobs:
 
       - name: Generate and Validate Release Notes
         shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.version.outputs.version }}
         run: |
-          echo "Generating canonical release notes for version ${{ needs.version.outputs.version }}..."
+          echo "Generating canonical release notes for version ${RELEASE_VERSION}..."
           ./scripts/generate-release-notes.sh \
-            --version "${{ needs.version.outputs.version }}" \
+            --version "${RELEASE_VERSION}" \
             --output "${PWD}/dist/RELEASE_NOTES.md"
 
           echo "Validating generated release notes qualification gate..."
@@ -1211,15 +1261,18 @@ jobs:
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.version.outputs.tag }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+          RELEASE_CHANNEL: ${{ needs.version.outputs.channel }}
         run: |
-          tag="${{ needs.version.outputs.tag }}"
+          tag="${RELEASE_TAG}"
           # A release candidate is published as a GitHub prerelease and never
           # becomes the repository's latest release.
           kind_args=()
-          if [ "${{ needs.version.outputs.prerelease }}" = "true" ]; then
+          if [ "${PRERELEASE}" = "true" ]; then
             kind_args=(--prerelease --latest=false)
           fi
-          echo "Creating GitHub Release ${tag} (${{ needs.version.outputs.channel }}) with verified release artifacts and canonical notes..."
+          echo "Creating GitHub Release ${tag} (${RELEASE_CHANNEL}) with verified release artifacts and canonical notes..."
 
           gh release create "${tag}" \
             "${kind_args[@]}" \
@@ -1244,6 +1297,9 @@ jobs:
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         id: latest-before
         shell: bash
+        env:
+          MINOR_TAG: ${{ needs.version.outputs.minor_tag }}
+          MAJOR_TAG: ${{ needs.version.outputs.major_tag }}
         run: |
           # A release candidate must leave latest, X.Y and X untouched; the
           # digests are compared again after publishing. A tag that does not
@@ -1251,7 +1307,7 @@ jobs:
           before="${RUNNER_TEMP}/floating-tags-before.txt"
           : > "${before}"
           for repository in ytmdl-backend ytmdl-frontend ytmdl; do
-            for tag in latest "${{ needs.version.outputs.minor_tag }}" "${{ needs.version.outputs.major_tag }}"; do
+            for tag in latest "${MINOR_TAG}" "${MAJOR_TAG}"; do
               ref="ghcr.io/der-felix/${repository}:${tag}"
               digest="$(docker buildx imagetools inspect "${ref}" --format '{{json .Manifest}}' 2>/dev/null | jq -r '.digest' || true)"
               echo "${ref} ${digest:--}" >> "${before}"
@@ -1267,8 +1323,10 @@ jobs:
         # created, and an existing one is never replaced.
         if: needs.version.outputs.candidates == 'true'
         shell: bash
+        env:
+          PROMOTE_TAG: ${{ needs.version.outputs.promote_tag }}
         run: |
-          promote_tag="${{ needs.version.outputs.promote_tag }}"
+          promote_tag="${PROMOTE_TAG}"
           declare -A digest=(
             [ytmdl-backend]="${{ needs.images.outputs.backend }}"
             [ytmdl-frontend]="${{ needs.images.outputs.frontend }}"
@@ -1305,10 +1363,13 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.version.outputs.tag }}
+          RELEASE_VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
-          tag="${{ needs.version.outputs.tag }}"
-          version="${{ needs.version.outputs.version }}"
-          prerelease="${{ needs.version.outputs.prerelease }}"
+          tag="${RELEASE_TAG}"
+          version="${RELEASE_VERSION}"
+          prerelease="${PRERELEASE}"
           check_dir="$(mktemp -d)"
 
           # 1. The GitHub release is published with the intended kind.
@@ -1326,7 +1387,7 @@ jobs:
           m="${check_dir}/assets/release-manifest.json"
           jq -e --arg v "${version}" --arg t "${tag}" '.release_version == $v and .release_tag == $t' "$m" >/dev/null
           if [ "${prerelease}" = "true" ]; then
-            jq -e --arg c "${{ github.sha }}" '.manifest_version == 4 and .channel == "development" and .source_commit == $c' "$m" >/dev/null \
+            jq -e --arg c "${GITHUB_SHA}" '.manifest_version == 4 and .channel == "development" and .source_commit == $c' "$m" >/dev/null \
               || { echo "::error::Release candidate manifest lacks v4 channel/commit" >&2; exit 1; }
           fi
           for component in backend frontend; do
@@ -1369,10 +1430,12 @@ jobs:
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+          RELEASE_TAG: ${{ needs.version.outputs.tag }}
         run: |
           latest=true
-          if [ "${{ needs.version.outputs.prerelease }}" = "true" ]; then latest=false; fi
-          gh release edit "${{ needs.version.outputs.tag }}" --draft=false --latest="${latest}"
+          if [ "${PRERELEASE}" = "true" ]; then latest=false; fi
+          gh release edit "${RELEASE_TAG}" --draft=false --latest="${latest}"
 
       - name: Promote Qualified Images to the Floating Tags
         # latest, X.Y and X are reserved for stable releases, and each moves
@@ -1381,40 +1444,45 @@ jobs:
         # so that an interruption leaves whole tags behind, not a mix.
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && needs.version.outputs.prerelease != 'true' && needs.version.outputs.floating_tags != ''
         shell: bash
+        env:
+          FLOATING_TAGS: ${{ needs.version.outputs.floating_tags }}
         run: |
           declare -A digest=(
             [ytmdl-backend]="${{ needs.images.outputs.backend }}"
             [ytmdl-frontend]="${{ needs.images.outputs.frontend }}"
             [ytmdl]="${{ needs.images.outputs.aio }}"
           )
-          for tag in ${{ needs.version.outputs.floating_tags }}; do
+          for tag in ${FLOATING_TAGS}; do
             echo "Promoting qualified release images to :${tag} using immutable digests..."
             for name in ytmdl-backend ytmdl-frontend ytmdl; do
               repository="ghcr.io/der-felix/${name}"
               docker buildx imagetools create -t "${repository}:${tag}" "${repository}@${digest[${name}]}"
             done
           done
-          echo "Successfully promoted images to: ${{ needs.version.outputs.floating_tags }}."
+          echo "Successfully promoted images to: ${FLOATING_TAGS}."
 
       - name: Verify Public Release and Stable Promotion
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.version.outputs.tag }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+          FLOATING_TAGS: ${{ needs.version.outputs.floating_tags }}
         shell: bash
         run: |
-          tag="${{ needs.version.outputs.tag }}"
+          tag="${RELEASE_TAG}"
           check_dir="$(mktemp -d)"
           gh release view "${tag}" --json isDraft,isPrerelease,tagName | \
-            jq -e --argjson pre '${{ needs.version.outputs.prerelease }}' '.isDraft == false and .isPrerelease == $pre'
+            jq -e --argjson pre "${PRERELEASE}" '.isDraft == false and .isPrerelease == $pre'
           gh release download "${tag}" --dir "${check_dir}"
           (cd "${check_dir}" && sha256sum -c SHA256SUMS)
-          if [ "${{ needs.version.outputs.prerelease }}" != "true" ]; then
+          if [ "${PRERELEASE}" != "true" ]; then
             declare -A expected=(
               [ytmdl-backend]="$(jq -r '.images.backend.digest' dist/release-manifest.json)"
               [ytmdl-frontend]="$(jq -r '.images.frontend.digest' dist/release-manifest.json)"
               [ytmdl]="${{ needs.images.outputs.aio }}"
             )
-            for floating in ${{ needs.version.outputs.floating_tags }}; do
+            for floating in ${FLOATING_TAGS}; do
               for name in ytmdl-backend ytmdl-frontend ytmdl; do
                 actual="$(docker buildx imagetools inspect "ghcr.io/der-felix/${name}:${floating}" --format '{{json .Manifest}}' | jq -r '.digest')"
                 if [ "${actual}" != "${expected[${name}]}" ]; then
@@ -1429,10 +1497,13 @@ jobs:
       - name: Rehearsal Summary
         if: github.event_name == 'workflow_dispatch' && needs.version.outputs.candidates == 'true'
         shell: bash
+        env:
+          CANDIDATE_TAG: ${{ needs.version.outputs.candidate_tag }}
+          PROMOTE_TAG: ${{ needs.version.outputs.promote_tag }}
         run: |
           echo "REHEARSAL SUCCESS: candidates were qualified, upgrades included, and tagged."
           for name in ytmdl-backend ytmdl-frontend ytmdl; do
-            echo "ghcr.io/der-felix/${name}:${{ needs.version.outputs.candidate_tag }} and :${{ needs.version.outputs.promote_tag }}"
+            echo "ghcr.io/der-felix/${name}:${CANDIDATE_TAG} and :${PROMOTE_TAG}"
           done
           echo "backend index ${{ needs.images.outputs.backend }}, frontend index ${{ needs.images.outputs.frontend }}, single-image index ${{ needs.images.outputs.aio }}"
           echo "No version tag, no floating tag (latest, X.Y, X) and no release were touched. The cleanup job deletes these package versions again."
@@ -1460,6 +1531,10 @@ jobs:
     # The script deletes an index only if every tag on it is candidate-* or
     # rehearsal-*, so a promoted, published image is never touched.
     if: always() && needs.version.outputs.candidates == 'true' && (needs.publish.result != 'success' || github.event_name == 'workflow_dispatch')
+    permissions:
+      contents: read
+      # Deletes the candidate package versions.
+      packages: write
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
@@ -1482,16 +1557,19 @@ jobs:
       - name: Images Left by a Failed Run
         if: needs.publish.result != 'success'
         shell: bash
+        env:
+          CANDIDATE_TAG: ${{ needs.version.outputs.candidate_tag }}
+          PROMOTE_TAG: ${{ needs.version.outputs.promote_tag }}
         run: |
           # What a failed run leaves behind decides whether the version can be
           # released by a new run: candidate tags never block one.
           for name in ytmdl-backend ytmdl-frontend ytmdl; do
-            for tag in "${{ needs.version.outputs.candidate_tag }}" "${{ needs.version.outputs.promote_tag }}"; do
+            for tag in "${CANDIDATE_TAG}" "${PROMOTE_TAG}"; do
               ref="ghcr.io/der-felix/${name}:${tag}"
               if docker buildx imagetools inspect "${ref}" >/dev/null 2>&1; then echo "exists: ${ref}"; else echo "absent: ${ref}"; fi
             done
           done
-          echo "candidate-* tags do not block a new run. If the version tag ${{ needs.version.outputs.promote_tag }} exists, it is published and stays as it is."
+          echo "candidate-* tags do not block a new run. If the version tag ${PROMOTE_TAG} exists, it is published and stays as it is."
 
       - name: Delete Unpublished Candidate Images
         # A run that did not publish (it failed before the version tag, or it
@@ -1501,7 +1579,8 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CANDIDATE_TAG: ${{ needs.version.outputs.candidate_tag }}
         run: |
-          bash scripts/delete-candidate-images.sh "${{ github.repository_owner }}" \
-            "${{ needs.version.outputs.candidate_tag }}" ytmdl-backend ytmdl-frontend ytmdl
+          bash scripts/delete-candidate-images.sh "${GITHUB_REPOSITORY_OWNER}" \
+            "${CANDIDATE_TAG}" ytmdl-backend ytmdl-frontend ytmdl
 

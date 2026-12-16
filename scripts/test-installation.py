@@ -2,6 +2,7 @@
 """Safety and packaging checks for the fresh-install boundary."""
 import importlib.util
 from pathlib import Path
+import re
 import subprocess
 import tarfile
 import tempfile
@@ -19,6 +20,104 @@ def load(name, filename):
 install = load("install", "install.py")
 packager = load("packager", "package-installation.py")
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def compose_services(text):
+    """The services of a Compose file as {name: {key: value}}.
+
+    A deliberately small reader for the layout of the shipped files: a value
+    is the text after the key, an inline list ("[A, B]") or a block list of
+    "- item" lines, each returned as a list of strings.
+    """
+    services, current, key, inside = {}, None, None, False
+    for raw in text.splitlines():
+        line = raw.split(" #", 1)[0].rstrip() if not raw.lstrip().startswith("#") else ""
+        if not line.strip():
+            continue
+        indent = len(line) - len(line.lstrip())
+        if indent == 0:
+            inside = line == "services:"
+            continue
+        if not inside:
+            continue
+        if indent == 2 and line.endswith(":"):
+            current = services.setdefault(line.strip()[:-1], {})
+            key = None
+        elif indent == 4 and current is not None and ":" in line:
+            key, _, value = line.strip().partition(":")
+            value = value.strip()
+            if value.startswith("[") and value.endswith("]"):
+                value = [item.strip().strip('"') for item in value[1:-1].split(",") if item.strip()]
+            current[key] = value.strip('"') if isinstance(value, str) else value
+        elif indent == 6 and line.strip().startswith("- ") and key is not None:
+            if not isinstance(current.get(key), list):
+                current[key] = []
+            current[key].append(line.strip()[2:].strip().strip('"'))
+    return services
+
+
+# The writable paths each kind of service needs on a read-only root file
+# system; anything else must stay unwritable.
+TMPFS = {
+    "app": {"/tmp"},
+    "frontend": {"/etc/nginx/conf.d", "/etc/nginx/ytmdl", "/var/cache/nginx", "/run", "/tmp"},
+    "db": {"/var/run/postgresql", "/tmp"},
+}
+# What the official postgres entrypoint needs to hand the data and socket
+# directories to the postgres user before su-exec drops root.
+DB_CAPABILITIES = {"CHOWN", "DAC_READ_SEARCH", "FOWNER", "SETGID", "SETUID"}
+# nginx's master process starts as root, hands its temporary directories to
+# the nginx user and starts the workers as that user.
+FRONTEND_CAPABILITIES = {"CHOWN", "SETGID", "SETUID"}
+CAPABILITIES = {"app": set(), "frontend": FRONTEND_CAPABILITIES, "db": DB_CAPABILITIES}
+KIND = {"backend": "app", "ytmdl": "app", "frontend": "frontend", "db": "db"}
+
+
+def truenas_yaml():
+    text = (ROOT / "docs/single-image.md").read_text()
+    section = text.split("## TrueNAS custom app", 1)[1]
+    return re.search(r"```yaml\n(.*?)```", section, re.S).group(1)
+
+
+class HardeningTests(unittest.TestCase):
+    """Every service of a shipped Compose file keeps its hardening."""
+
+    def check(self, label, services):
+        self.assertTrue(services, label + ": no services found")
+        for name, service in services.items():
+            where = label + ": " + name
+            self.assertIn(name, KIND, where + " is not a known service; give it the hardening and add it here")
+            kind = KIND[name]
+            self.assertEqual(service.get("read_only"), "true", where + " lost read_only: true")
+            self.assertEqual(service.get("cap_drop"), ["ALL"], where + " lost cap_drop: [ALL]")
+            self.assertIn("no-new-privileges:true", service.get("security_opt", []), where + " lost no-new-privileges")
+            self.assertNotIn("privileged", service, where)
+            self.assertEqual(set(service.get("cap_add", [])), CAPABILITIES[kind], where + " has unexpected capabilities")
+            tmpfs = service.get("tmpfs", [])
+            self.assertIsInstance(tmpfs, list, where)
+            self.assertEqual({entry.split(":", 1)[0] for entry in tmpfs}, TMPFS[kind], where + " tmpfs paths")
+            for entry in tmpfs:
+                self.assertRegex(entry, r":(.*,)?size=\d+[kmg]\b", where + " tmpfs without a size limit: " + entry)
+
+    def test_shipped_compose_files_are_hardened(self):
+        for name in ("compose.yaml", "compose.ghcr.yaml", "compose.all-in-one.yaml"):
+            services = compose_services((ROOT / name).read_text())
+            self.check(name, services)
+            self.assertIn("db", services)
+
+    def test_truenas_example_is_hardened(self):
+        self.check("docs/single-image.md (TrueNAS)", compose_services(truenas_yaml()))
+
+    def test_podman_overlay_does_not_weaken(self):
+        services = compose_services((ROOT / "compose.ghcr.podman.yaml").read_text())
+        for name, service in services.items():
+            for key in ("cap_add", "privileged", "read_only", "security_opt", "tmpfs", "user"):
+                self.assertNotIn(key, service, "compose.ghcr.podman.yaml: " + name + " overrides " + key)
+
+    def test_reader_sees_a_lost_setting(self):
+        text = (ROOT / "compose.ghcr.yaml").read_text().replace("    read_only: true\n", "", 1)
+        with self.assertRaises(AssertionError):
+            self.check("modified", compose_services(text))
 
 
 class InstallationTests(unittest.TestCase):
