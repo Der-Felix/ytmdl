@@ -433,3 +433,28 @@ func TestWebDirSetting(t *testing.T) {
 		t.Fatalf("web dir = %q, want an absolute path ending in web", cfg.Server.WebDir)
 	}
 }
+
+func TestMaxWaitingJobsPerUserFromEnvironment(t *testing.T) {
+	clearConfigEnv(t)
+	cfg := Default()
+	if cfg.Downloads.MaxWaitingJobsPerUser != 50 {
+		t.Fatalf("default = %d, want 50", cfg.Downloads.MaxWaitingJobsPerUser)
+	}
+
+	t.Setenv("MUSICDL_MAX_WAITING_JOBS_PER_USER", "0")
+	cfg = Default()
+	if err := cfg.applyEnv(); err != nil {
+		t.Fatalf("apply environment: %v", err)
+	}
+	if cfg.Downloads.MaxWaitingJobsPerUser != 0 {
+		t.Fatalf("environment 0 -> %d, want 0 (no limit)", cfg.Downloads.MaxWaitingJobsPerUser)
+	}
+
+	for _, bad := range []int{-1, 1001} {
+		cfg = Default()
+		cfg.Downloads.MaxWaitingJobsPerUser = bad
+		if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "max_waiting_jobs_per_user") {
+			t.Errorf("Validate with %d: %v, want a max_waiting_jobs_per_user error", bad, err)
+		}
+	}
+}

@@ -167,13 +167,19 @@ func NewRouter(opts RouterOptions) (http.Handler, error) {
 				jobs.Get("/summary", h.JobQueueSummary)
 				jobs.Get("/{id}", h.GetJob)
 
+				// Every job is readable by every account. Changes pass
+				// RequireJobManager: a route with a job id ({id}) is for the
+				// job's creator and administrators, a route without one acts
+				// on the whole queue and is for administrators. A job id must
+				// therefore always be named {id}.
 				jobs.Group(func(mutating chi.Router) {
 					mutating.Use(middleware.CSRF)
+					mutating.Use(h.RequireJobManager)
 					mutating.Patch("/{id}", h.UpdateJob)
 					mutating.Post("/{id}/pause", h.PauseJob)
 					mutating.Post("/{id}/resume", h.ResumeJob)
 					mutating.Post("/{id}/retry-failed", h.RetryFailedJob)
-					mutating.Post("/{job_id}/items/{item_id}/retry", h.RetryJobItem)
+					mutating.Post("/{id}/items/{item_id}/retry", h.RetryJobItem)
 					mutating.Delete("/{id}", h.CancelJob)
 
 					mutating.Group(func(admin chi.Router) {

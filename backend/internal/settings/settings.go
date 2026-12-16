@@ -21,6 +21,7 @@ const (
 	KeySkipExisting              = "downloads.skip_existing"
 	KeyMaxWorkers                = "downloads.max_workers"
 	KeyAutoWorkers               = "downloads.auto_workers"
+	KeyMaxWaitingJobsPerUser     = "downloads.max_waiting_jobs_per_user"
 	KeyRateLimit                 = "downloads.rate_limit"
 	KeyScheduleEnabled           = "downloads.schedule_enabled"
 	KeyScheduleStart             = "downloads.schedule_start"
@@ -73,6 +74,12 @@ type Settings struct {
 	AutoWorkers bool `json:"auto_workers"`
 	// EffectiveWorkers is how many workers run right now. Read only.
 	EffectiveWorkers int `json:"effective_workers"`
+	// MaxWaitingJobsPerUser is how many waiting jobs one plain user may have
+	// (every unfinished job no worker is processing a track of right now, and
+	// every paused unfinished job), 0 to 1000, 0 = no limit. Administrators are
+	// exempt. Until a value is saved, MUSICDL_MAX_WAITING_JOBS_PER_USER
+	// (default 50) applies.
+	MaxWaitingJobsPerUser int `json:"max_waiting_jobs_per_user"`
 
 	RateLimit        string `json:"rate_limit"`
 	ScheduleEnabled  bool   `json:"schedule_enabled"`
@@ -124,6 +131,10 @@ type Update struct {
 	ScheduleStart    *string `json:"schedule_start"`
 	ScheduleEnd      *string `json:"schedule_end"`
 	ScheduleTimezone *string `json:"schedule_timezone"`
+
+	// MaxWaitingJobsPerUser is a pointer like MaxWorkers: absent leaves the
+	// limit alone, 0 turns it off.
+	MaxWaitingJobsPerUser *int `json:"max_waiting_jobs_per_user"`
 
 	SubscriptionAutoDownload       *bool                `json:"subscription_default_auto_download"`
 	SubscriptionPriority           *string              `json:"subscription_default_priority"`
@@ -221,6 +232,11 @@ func (s *Service) Load(ctx context.Context) error {
 		s.manager.SetAutoWorkers(value)
 	} else {
 		s.manager.SetAutoWorkers(defaultAutoWorkers(storedWorkers))
+	}
+	if raw, ok := stored[KeyMaxWaitingJobsPerUser]; ok {
+		if n, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil && n >= 0 && n <= jobs.MaxWaitingJobsLimit {
+			s.manager.SetMaxWaitingJobsPerUser(n)
+		}
 	}
 	if raw, ok := stored[KeyRateLimit]; ok {
 		s.manager.SetRateLimit(strings.TrimSpace(raw))
@@ -346,6 +362,7 @@ func (s *Service) Current() Settings {
 	current.MaxWorkers = s.manager.MaxWorkers()
 	current.AutoWorkers = s.manager.AutoWorkers()
 	current.EffectiveWorkers = s.manager.EffectiveWorkers()
+	current.MaxWaitingJobsPerUser = s.manager.MaxWaitingJobsPerUser()
 	current.RateLimit = s.manager.RateLimit()
 	current.ScheduleEnabled = s.manager.ScheduleEnabled()
 	current.ScheduleStart = s.manager.ScheduleStart()
@@ -392,6 +409,14 @@ func (s *Service) Apply(ctx context.Context, update Update) (Settings, error) {
 	if update.AutoWorkers != nil {
 		s.manager.SetAutoWorkers(*update.AutoWorkers)
 		values[KeyAutoWorkers] = strconv.FormatBool(*update.AutoWorkers)
+	}
+	if update.MaxWaitingJobsPerUser != nil {
+		n := *update.MaxWaitingJobsPerUser
+		if n < 0 || n > jobs.MaxWaitingJobsLimit {
+			return Settings{}, apperr.Newf(apperr.CodeInvalidRequest, "max_waiting_jobs_per_user must be between 0 (no limit) and %d, got %d.", jobs.MaxWaitingJobsLimit, n)
+		}
+		s.manager.SetMaxWaitingJobsPerUser(n)
+		values[KeyMaxWaitingJobsPerUser] = strconv.Itoa(n)
 	}
 	if update.RateLimit != nil {
 		rl := strings.TrimSpace(*update.RateLimit)

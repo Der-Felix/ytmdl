@@ -80,6 +80,15 @@ for the one-time exchange, limits and account permissions.
 | `POST` | `/api/v1/downloads/release` | User | Enqueue download job for a release. |
 | `POST` | `/api/v1/downloads/track` | User | Enqueue download job for a single track. |
 
+A job queued through these endpoints, or through
+`POST /api/v1/library/tracks/{id}/redownload`, belongs to the signed-in account;
+the body cannot name another creator. A plain user may have at most
+`max_waiting_jobs_per_user` jobs waiting (every unfinished job no worker is processing a track of right now, and every paused unfinished job; default 50, `0` = no limit, see [Settings](#system--settings)). An artist
+download counts as one job, whatever it expands to; administrators are exempt.
+At the limit the request is refused with `409 JOB_LIMIT_REACHED` and a German
+message that names the limit; nothing is queued. Resuming and retrying existing
+jobs is never refused by the limit.
+
 ---
 
 ## Subscriptions
@@ -101,6 +110,20 @@ for the one-time exchange, limits and account permissions.
 
 ## Queue & Job Execution
 
+Every account reads every job. Since schema 26 each job in a list, detail,
+change or enqueue answer carries `can_manage` (the caller may change the job)
+and `own` (the caller created it). Administrators also get `created_by_name`,
+the creator's display name; it is absent for jobs without an owner and never
+sent to plain users. The creator's account id is never sent. The live events of
+`GET /api/v1/events` carry none of these fields; a client keeps the flags it
+read over REST when it applies an event.
+
+"Owner" in the table means the job's creator or an administrator. Jobs without
+an owner (subscription jobs, the copies backfill, jobs from before schema 26,
+jobs of deleted accounts) are for administrators only. Anybody else gets
+`403 FORBIDDEN`; an unknown job id stays `404 JOB_NOT_FOUND`. A server before
+schema 26 omits the flags and lets every user change every job.
+
 | Method | Endpoint | Access | Purpose |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/jobs` | User | List jobs with status, priority, and progress. Supports `view=all\|active\|queued\|paused\|done\|failed` together with `status`, `type`, `priority`, `limit` and `offset`. Group filters apply before pagination; `meta.total` counts matching jobs. Paused overlaps queued/active; done includes completed/cancelled. Unknown groups return `INVALID_REQUEST`. |
@@ -108,12 +131,12 @@ for the one-time exchange, limits and account permissions.
 | `POST` | `/api/v1/jobs/provider-pause/probe` | Admin | End a running provider pause now and let a single probe item through. Returns `pause_ended` and the new summary. Session cooldowns are left to the session pool. |
 | `POST` | `/api/v1/jobs/retry-blocked` | Admin | Requeue, across all jobs, every failed item whose error is a provider block (`SESSION_BOT_CHALLENGE`, `SESSION_AUTH_FAILED`, `SESSION_RATE_LIMITED`, `SESSION_UNAVAILABLE`, `PROVIDER_RATE_LIMITED`) or a broken extraction (`TOOL_EXTRACTION_BROKEN`) with fresh attempts. Optional body fields: `"include_zero_score_matches": true` also requeues `MATCH_FAILED` items whose best score was 0.0; `"include_no_audio_formats": true` also requeues `TRACK_NOT_FOUND` items without a usable audio format (stored as *No usable audio format for candidate: …*, *Keine der N passenden Quellen bot eine nutzbare Tonspur.* or *Keine der N passenden Quellen konnte aufgelöst werden.*), never *No media candidates were found*. Returns `items` and `jobs`. Example: [Troubleshooting](troubleshooting.md#the-queue-says-youtube-liefert-keine-tonspuren). |
 | `GET` | `/api/v1/jobs/{id}` | User | Inspect job items, attempts, and error details. An item skipped with `ALREADY_EXISTS` carries the `track_id` of the library track that already holds the recording, as a completed item carries the one it stored. |
-| `PATCH` | `/api/v1/jobs/{id}` | User | Update job priority and/or paused state (`{"priority": "...", "paused": true}`). |
-| `POST` | `/api/v1/jobs/{id}/pause` | User | Pause a specific job. |
-| `POST` | `/api/v1/jobs/{id}/resume` | User | Resume a paused job. |
-| `POST` | `/api/v1/jobs/{id}/retry-failed` | User | Retry all failed items in a job. |
-| `POST` | `/api/v1/jobs/{job_id}/items/{item_id}/retry` | User | Retry a specific failed job item. |
-| `DELETE` | `/api/v1/jobs/{id}` | User | Cancel an active or pending job. |
+| `PATCH` | `/api/v1/jobs/{id}` | Owner | Update job priority and/or paused state (`{"priority": "...", "paused": true}`). |
+| `POST` | `/api/v1/jobs/{id}/pause` | Owner | Pause a specific job. |
+| `POST` | `/api/v1/jobs/{id}/resume` | Owner | Resume a paused job. |
+| `POST` | `/api/v1/jobs/{id}/retry-failed` | Owner | Retry all failed items in a job. |
+| `POST` | `/api/v1/jobs/{id}/items/{item_id}/retry` | Owner | Retry a specific failed job item. |
+| `DELETE` | `/api/v1/jobs/{id}` | Owner | Cancel an active or pending job. |
 | `DELETE` | `/api/v1/jobs/history` | Admin | Clear completed and cancelled job history. |
 | `GET` | `/api/v1/events` | User | Server-Sent Events (SSE) stream for real-time progress. |
 
@@ -220,7 +243,7 @@ them, and every repair or delete action require an Administrator.
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/health` | Public | System health check (application, database, ffmpeg, yt-dlp); `features` lists optional capabilities such as `radio.station` or `history.stats` for clients to check. |
 | `GET` | `/api/v1/settings` | User | Get effective server settings and provider statuses. |
-| `PUT` | `/api/v1/settings` | Admin | Update dynamic server settings (workers: `max_workers` 1–16 and `auto_workers`, which lets the count follow the usable media sessions — the response's read-only `effective_workers` is the running count; lyrics toggles, match score, subscription defaults, `subscription_include_appearances`, `complete_releases`: place copies of recordings the library already holds on further releases of new downloads). |
+| `PUT` | `/api/v1/settings` | Admin | Update dynamic server settings (workers: `max_workers` 1–16 and `auto_workers`, which lets the count follow the usable media sessions — the response's read-only `effective_workers` is the running count; `max_waiting_jobs_per_user` 0–1000, `0` = no limit, how many waiting jobs one plain user may have; lyrics toggles, match score, subscription defaults, `subscription_include_appearances`, `complete_releases`: place copies of recordings the library already holds on further releases of new downloads). |
 | `GET` | `/api/v1/storage/status` | Admin | Inspect storage volume capacity, mount health, and identity guard. |
 | `POST` | `/api/v1/storage/probe` | Admin | Re-probe storage accessibility and guard token. |
 | `POST` | `/api/v1/storage/queue/pause` | Admin | Manually pause queue processing for storage maintenance. |

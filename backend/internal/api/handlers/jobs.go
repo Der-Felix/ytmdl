@@ -56,7 +56,7 @@ func (h *Handlers) ListJobs(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, r, err)
 		return
 	}
-	response.List(w, list, response.Meta{Count: len(list), Total: total, Limit: limit, Offset: offset})
+	response.List(w, h.jobViews(r.Context(), list), response.Meta{Count: len(list), Total: total, Limit: limit, Offset: offset})
 }
 
 // JobQueueSummary answers GET /jobs/summary.
@@ -85,7 +85,7 @@ func (h *Handlers) GetJob(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.Data(w, http.StatusOK, map[string]any{
-		"job":     job,
+		"job":     h.jobViewOf(r.Context(), job),
 		"items":   items,
 		"summary": job.Summary(),
 	})
@@ -135,7 +135,7 @@ func (h *Handlers) UpdateJob(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	response.Data(w, http.StatusOK, job)
+	response.Data(w, http.StatusOK, h.jobViewOf(r.Context(), job))
 }
 
 // PauseJob answers POST /jobs/{id}/pause.
@@ -146,7 +146,7 @@ func (h *Handlers) PauseJob(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, r, err)
 		return
 	}
-	response.Data(w, http.StatusOK, job)
+	response.Data(w, http.StatusOK, h.jobViewOf(r.Context(), job))
 }
 
 // ResumeJob answers POST /jobs/{id}/resume.
@@ -157,7 +157,7 @@ func (h *Handlers) ResumeJob(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, r, err)
 		return
 	}
-	response.Data(w, http.StatusOK, job)
+	response.Data(w, http.StatusOK, h.jobViewOf(r.Context(), job))
 }
 
 // RetryFailedJob answers POST /jobs/{id}/retry-failed.
@@ -169,7 +169,7 @@ func (h *Handlers) RetryFailedJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response.Data(w, http.StatusOK, map[string]any{
-		"job":     job,
+		"job":     h.jobViewOf(r.Context(), job),
 		"retried": retried,
 		"skipped": skipped,
 	})
@@ -223,9 +223,10 @@ func (h *Handlers) ProbeProvider(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// RetryJobItem answers POST /jobs/{job_id}/items/{item_id}/retry.
+// RetryJobItem answers POST /jobs/{id}/items/{item_id}/retry. The job id is
+// named {id} like on every other job route, so that RequireJobManager finds it.
 func (h *Handlers) RetryJobItem(w http.ResponseWriter, r *http.Request) {
-	jobID := chi.URLParam(r, "job_id")
+	jobID := chi.URLParam(r, "id")
 	itemID := chi.URLParam(r, "item_id")
 
 	item, err := h.deps.Jobs.RetryItem(r.Context(), jobID, itemID)
@@ -244,7 +245,7 @@ func (h *Handlers) CancelJob(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, r, err)
 		return
 	}
-	response.Data(w, http.StatusOK, job)
+	response.Data(w, http.StatusOK, h.jobViewOf(r.Context(), job))
 }
 
 // DeleteJobHistoryRequest carries options for DELETE /jobs/history.

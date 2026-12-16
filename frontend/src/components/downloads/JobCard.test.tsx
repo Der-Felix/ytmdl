@@ -539,3 +539,84 @@ describe('checked download causes', () => {
   expect(screen.queryByText(/Veröffentlichung angekündigt/)).toBeNull()
  })
 })
+
+describe('JobCard – jobs of other people', () => {
+  function serveDetail(job: Job, items: JobItem[]) {
+    globalThis.fetch = (async () => {
+      const detail: JobDetail = {
+        job,
+        items,
+        summary: { total: items.length, completed: 0, failed: 1, skipped: 0 },
+      }
+      return new Response(JSON.stringify({ data: detail }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }) as typeof fetch
+  }
+
+  it('shows no change buttons and a quiet note for a job the user may not manage', async () => {
+    const job = mockJob({ status: 'downloading', failed: 1, total: 2, can_manage: false, own: false })
+    serveDetail(job, [mockItem({ status: 'failed', error_code: 'DOWNLOAD_FAILED' })])
+    render(<JobCard job={job} />)
+
+    expect(screen.getByText('Nicht dein Auftrag – nur zur Ansicht.')).toBeDefined()
+    expect(screen.queryByRole('button', { name: /Pausieren|Fortsetzen/ })).toBeNull()
+    expect(screen.queryByLabelText('Priorität ändern')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Abbrechen/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Fehlgeschlagene wiederholen/ })).toBeNull()
+
+    // The details stay readable, the item rows offer no retry.
+    fireEvent.click(screen.getByRole('button', { name: /^Details/ }))
+    await waitFor(() => expect(screen.getByText('In The End')).toBeDefined())
+    expect(screen.queryByRole('button', { name: /erneut versuchen/ })).toBeNull()
+  })
+
+  it('keeps every change button on an own job', async () => {
+    const job = mockJob({ status: 'downloading', failed: 1, total: 2, can_manage: true, own: true })
+    serveDetail(job, [mockItem({ status: 'failed', error_code: 'DOWNLOAD_FAILED' })])
+    render(<JobCard job={job} />)
+
+    expect(screen.queryByText('Nicht dein Auftrag – nur zur Ansicht.')).toBeNull()
+    expect(screen.getByRole('button', { name: /Pausieren/ })).toBeDefined()
+    expect(screen.getByLabelText('Priorität ändern')).toBeDefined()
+    expect(screen.getByRole('button', { name: /Abbrechen/ })).toBeDefined()
+    expect(screen.getByRole('button', { name: /Fehlgeschlagene wiederholen/ })).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: /^Details/ }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /In The End erneut versuchen/ })).toBeDefined())
+  })
+
+  it('treats a job from an older server without the flag as manageable', () => {
+    render(<JobCard job={mockJob()} />)
+    expect(screen.getByRole('button', { name: /Pausieren/ })).toBeDefined()
+  })
+
+  it('names the creator for administrators', () => {
+    render(<JobCard job={mockJob({ can_manage: true, own: false, created_by_name: 'Anna' })} />)
+    expect(screen.getByText(/von Anna/)).toBeDefined()
+  })
+
+  it('an event never drops or fakes the manage flags', () => {
+    const job = mockJob({ can_manage: false, own: false, created_by_name: 'Anna' })
+    const patched = patchJob(job, {
+      type: 'job.paused',
+      job_id: job.id,
+      status: 'queued',
+      paused: true,
+      time: new Date().toISOString(),
+    })
+    expect(patched.paused).toBe(true)
+    expect(patched.can_manage).toBe(false)
+    expect(patched.own).toBe(false)
+    expect(patched.created_by_name).toBe('Anna')
+
+    // Even an event that carried such fields would not be merged.
+    const forged = patchJob(job, {
+      type: 'job.status',
+      job_id: job.id,
+      status: 'downloading',
+      can_manage: true,
+    } as unknown as Parameters<typeof patchJob>[1])
+    expect(forged.can_manage).toBe(false)
+  })
+})

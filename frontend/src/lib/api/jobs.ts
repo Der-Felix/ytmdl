@@ -16,6 +16,12 @@ import type {
 } from '@/types/api'
 import { TERMINAL_JOB_STATUSES } from '@/types/api'
 
+/**
+ * Error code of a new job refused because the user already has as many
+ * waiting jobs as the server allows (409). The message names the limit.
+ */
+export const JOB_LIMIT_REACHED = 'JOB_LIMIT_REACHED'
+
 /** POST /downloads/artist */
 export function downloadArtist(
   body: ArtistDownloadRequest,
@@ -165,7 +171,7 @@ export function retryFailedJob(
   )
 }
 
-/** POST /jobs/{job_id}/items/{item_id}/retry */
+/** POST /jobs/{id}/items/{item_id}/retry */
 export function retryJobItem(
   jobId: string,
   itemId: string,

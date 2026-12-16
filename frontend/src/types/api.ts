@@ -281,6 +281,19 @@ export interface Job {
   updated_at: string
   started_at?: string
   finished_at?: string
+  /**
+   * The signed-in user may pause, resume, reprioritise, retry or cancel the
+   * job: their own job, or any job for an administrator. Absent on servers
+   * before schema 26, which let every user change every job; treat as true.
+   */
+  can_manage?: boolean
+  /** The signed-in user created the job. Absent on servers before schema 26. */
+  own?: boolean
+  /**
+   * Display name of the creator, sent to administrators only. Absent for jobs
+   * without an owner (subscriptions, older jobs) and for plain users.
+   */
+  created_by_name?: string
 }
 
 export interface JobItem {
@@ -493,6 +506,12 @@ export interface Settings {
   auto_workers?: boolean
   /** Workers running right now. Read only; absent on older backends. */
   effective_workers?: number
+  /**
+   * Waiting jobs one plain user may have (every unfinished job no worker is
+   * processing a track of right now, and every paused unfinished job), 0 to 1000;
+   * 0 means no limit. Administrators are exempt. Absent on older backends.
+   */
+  max_waiting_jobs_per_user?: number
   rate_limit: string
   schedule_enabled: boolean
   schedule_start: string
@@ -536,6 +555,7 @@ export interface SettingsUpdate {
 
   max_workers?: number
   auto_workers?: boolean
+  max_waiting_jobs_per_user?: number
   rate_limit?: string
   schedule_enabled?: boolean
   schedule_start?: string

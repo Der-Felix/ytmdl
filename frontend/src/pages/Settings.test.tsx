@@ -11,6 +11,7 @@ const variant: {
   includeAppearances?: boolean
   completeReleases?: boolean
   workers?: { auto_workers: boolean; max_workers: number; effective_workers: number }
+  waitingLimit?: number
   updates: Record<string, unknown>[]
 } = { settingsFail: false, noProviders: false, updates: [] }
 
@@ -52,6 +53,7 @@ mock.module('@/lib/api/settings', () => ({
       complete_releases: variant.completeReleases,
     }),
     ...variant.workers,
+    ...(variant.waitingLimit !== undefined && { max_waiting_jobs_per_user: variant.waitingLimit }),
     }
   },
   listProviders: async () => variant.noProviders ? [] : [
@@ -128,6 +130,7 @@ describe('Settings Page Local Tabs', () => {
     variant.includeAppearances = undefined
     variant.completeReleases = undefined
     variant.workers = undefined
+    variant.waitingLimit = undefined
     variant.updates = []
   })
 
@@ -180,6 +183,35 @@ describe('Settings Page Local Tabs', () => {
     const select = (await screen.findByLabelText('Parallele Download-Worker')) as HTMLSelectElement
     expect(Array.from(select.options).some((o) => o.value === 'auto')).toBe(false)
     expect(select.options.length).toBe(16)
+  })
+
+  it('edits the limit of waiting jobs per user next to the workers', async () => {
+    variant.waitingLimit = 50
+    variant.workers = { auto_workers: true, max_workers: 4, effective_workers: 4 }
+    window.location.hash = '#downloads'
+    render(<Settings />)
+
+    const input = (await screen.findByLabelText('Wartende Aufträge pro Benutzer')) as HTMLInputElement
+    expect(input.value).toBe('50')
+    expect(screen.getByText(/0 = unbegrenzt. Administratoren sind ausgenommen/)).toBeDefined()
+
+    fireEvent.change(input, { target: { value: '1001' } })
+    expect(input.getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByText(/ganze Zahl von 0 bis 1000/)).toBeDefined()
+    expect((screen.getByRole('button', { name: /Speichern/ }) as HTMLButtonElement).disabled).toBe(true)
+
+    fireEvent.change(input, { target: { value: '0' } })
+    fireEvent.click(screen.getByRole('button', { name: /Speichern/ }))
+    await waitFor(() => expect(variant.updates.length).toBe(1))
+    expect(variant.updates[0].max_waiting_jobs_per_user).toBe(0)
+    expect('max_workers' in variant.updates[0]).toBe(false)
+  })
+
+  it('offers no waiting-job limit on an older backend', async () => {
+    window.location.hash = '#downloads'
+    render(<Settings />)
+    await screen.findByLabelText('Parallele Download-Worker')
+    expect(screen.queryByLabelText('Wartende Aufträge pro Benutzer')).toBeNull()
   })
 
   it('shows a stored "off" for complete releases and turns it back on', async () => {

@@ -64,6 +64,8 @@ function JobCard({
 }: JobCardProps) {
   const percent = progressPercent(job)
   const done = isTerminal(job)
+  // Servers before schema 26 send no flag and let everyone change every job.
+  const manageable = job.can_manage !== false
 
   const [expanded, setExpanded] = useState(false)
   const [items, setItems] = useState<JobItem[] | null>(null)
@@ -171,6 +173,7 @@ function JobCard({
           <p className="truncate text-xs text-muted-foreground">
             {JOB_TYPE_LABELS[job.type]}
             {job.created_at && ` · ${formatRelative(job.created_at)}`}
+            {job.created_by_name && ` · von ${job.created_by_name}`}
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -234,7 +237,12 @@ function JobCard({
       {/* Job Actions Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border/40">
         <div className="flex flex-wrap items-center gap-2">
-          {!done && (
+          {!manageable && (
+            <p className="py-1 text-xs text-muted-foreground">
+              Nicht dein Auftrag – nur zur Ansicht.
+            </p>
+          )}
+          {manageable && !done && (
             <>
               <Button
                 variant="outline"
@@ -271,7 +279,7 @@ function JobCard({
             </>
           )}
 
-          {job.failed > 0 && (
+          {manageable && job.failed > 0 && (
             <Button
               variant="outline"
               size="sm"
@@ -309,7 +317,7 @@ function JobCard({
             </Button>
           )}
 
-          {!done && <CancelButton job={job} onCancelled={onCancelled} />}
+          {manageable && !done && <CancelButton job={job} onCancelled={onCancelled} />}
         </div>
       </div>
 
@@ -349,7 +357,7 @@ function JobCard({
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <ItemStatusBadge status={item.status} errorCode={item.error_code} />
-                    {(item.status === 'failed' || (item.status === 'retry_wait' && !isWaitingForProvider(item))) && (
+                    {manageable && (item.status === 'failed' || (item.status === 'retry_wait' && !isWaitingForProvider(item))) && (
                       <Button
                         variant="ghost"
                         size="sm"
