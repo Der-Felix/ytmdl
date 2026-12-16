@@ -25,6 +25,9 @@ const (
 	CodeMediaPremiumRequired Code = "MEDIA_PREMIUM_REQUIRED"
 	CodeMediaUnavailable     Code = "MEDIA_UNAVAILABLE"
 	CodeJobNotFound          Code = "JOB_NOT_FOUND"
+	// CodeJobLimitReached refuses a new job of a plain user who already has
+	// as many waiting jobs as the server allows per user.
+	CodeJobLimitReached      Code = "JOB_LIMIT_REACHED"
 	CodeSubscriptionNotFound Code = "SUBSCRIPTION_NOT_FOUND"
 	CodeFileNotFound         Code = "FILE_NOT_FOUND"
 	CodeMatchFailed          Code = "MATCH_FAILED"
@@ -232,7 +235,7 @@ func HTTPStatus(code Code) int {
 		return http.StatusServiceUnavailable
 	case CodeMatchFailed, CodeMediaVerifyFailed:
 		return http.StatusUnprocessableEntity
-	case CodeJobCancelled:
+	case CodeJobCancelled, CodeJobLimitReached:
 		return http.StatusConflict
 	case CodeTrackTimeout:
 		return http.StatusGatewayTimeout

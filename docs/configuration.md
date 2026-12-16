@@ -35,8 +35,8 @@ valid `MUSICDL_*` configuration fail to start.
 
 ### Dynamic settings (no restart)
 
-A subset of settings — worker concurrency, lyrics toggles, minimum match score,
-the Genius fallback — can also be changed at runtime by an administrator in
+A subset of settings — worker concurrency, the limit of waiting jobs per user,
+lyrics toggles, minimum match score, the Genius fallback — can also be changed at runtime by an administrator in
 **Settings** (`PUT /api/v1/settings`). Runtime changes are stored in the database
 and take precedence over the environment for those specific fields.
 
@@ -114,6 +114,7 @@ frontend and database do not need provider proxy settings.
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `MUSICDL_CONCURRENT_DOWNLOADS` | `2` | Download workers the server starts with (1–16), until a worker count is saved in **Settings → Downloads**. See [Download workers](#download-workers). |
+| `MUSICDL_MAX_WAITING_JOBS_PER_USER` | `50` | How many waiting jobs (every unfinished job no worker is processing a track of right now, and every paused unfinished job) one plain user may have, 0–1000; `0` = no limit. Administrators are exempt; an artist download counts as one job. Applies until a value is saved as *Wartende Aufträge pro Benutzer* in **Settings → Downloads**. See [Limit of waiting jobs per user](/features/downloads#limit-of-waiting-jobs-per-user). |
 | `MUSICDL_MAX_ATTEMPTS` | `5` | Maximum attempts for a job item across protected and unprotected retries. |
 | `YTDM_MAX_RETRIES` | `2` | Ordinary retry budget for transient errors (range 0–10). |
 | `YTDM_RETRY_BACKOFF` | `15s` | Base backoff between ordinary retries. |

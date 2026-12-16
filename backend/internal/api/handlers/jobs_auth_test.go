@@ -6,29 +6,57 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"sort"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/go-chi/chi/v5"
 
 	"ytdm/backend/internal/api"
 	"ytdm/backend/internal/api/handlers"
 	"ytdm/backend/internal/api/middleware"
+	"ytdm/backend/internal/apperr"
 	"ytdm/backend/internal/auth"
 	"ytdm/backend/internal/auth/authtest"
 	"ytdm/backend/internal/database/dbtest"
 	"ytdm/backend/internal/database/repository"
 	"ytdm/backend/internal/jobs"
 	"ytdm/backend/internal/music"
+	"ytdm/backend/internal/provider"
 )
 
 type jobAuthTestEnv struct {
 	router     http.Handler
 	adminToken string
 	userToken  string
+	otherToken string
+	adminID    string
+	userID     string
+	otherID    string
 	csrfToken  string
 	jobID      string
 	jobID2     string
 	itemID     string
 	jobsRepo   *repository.Jobs
+	manager    *jobs.Manager
+}
+
+// jobAuthMetadata is the metadata provider the test enqueues against. The
+// manager is never started, so it is never asked anything.
+type jobAuthMetadata struct{}
+
+func (jobAuthMetadata) Name() string { return "fake" }
+func (jobAuthMetadata) SearchArtists(context.Context, string) ([]music.Artist, error) {
+	return nil, nil
+}
+func (jobAuthMetadata) GetArtist(context.Context, string) (*music.Artist, error) { return nil, nil }
+func (jobAuthMetadata) GetDiscography(context.Context, string) ([]music.Release, error) {
+	return nil, nil
+}
+func (jobAuthMetadata) GetRelease(context.Context, string) (*music.Release, error) { return nil, nil }
+func (jobAuthMetadata) GetReleaseTracks(context.Context, string) ([]music.Track, error) {
+	return nil, nil
 }
 
 func setupJobAuthTestEnv(t *testing.T) *jobAuthTestEnv {
@@ -40,7 +68,9 @@ func setupJobAuthTestEnv(t *testing.T) *jobAuthTestEnv {
 	t.Cleanup(limiter.Close)
 	authService := auth.NewService(usersRepo, sessionsRepo, limiter, nil)
 	jobsRepo := repository.NewJobs(db)
-	mgr := jobs.NewManagerForTest(jobsRepo, nil)
+	registry := provider.NewRegistry()
+	registry.RegisterMetadata(jobAuthMetadata{})
+	mgr := jobs.NewManagerForTestWithRegistry(jobsRepo, nil, registry)
 
 	h := handlers.NewForTest(handlers.Deps{
 		Auth: authService,
@@ -67,24 +97,28 @@ func setupJobAuthTestEnv(t *testing.T) *jobAuthTestEnv {
 		t.Fatalf("setup admin: %v", err)
 	}
 
-	// 2. Create Standard User
-	_, err = authService.CreateUser(ctx, auth.CreateUserRequest{
-		Username:    "standard_user",
-		DisplayName: "Standard User",
-		Password:    "password123!",
-		Role:        auth.RoleUser,
-	})
-	if err != nil {
-		t.Fatalf("create user: %v", err)
+	// 2. Create two standard users: the owner of the test jobs and somebody else.
+	signIn := func(username, display string) (string, string) {
+		user, err := authService.CreateUser(ctx, auth.CreateUserRequest{
+			Username:    username,
+			DisplayName: display,
+			Password:    "password123!",
+			Role:        auth.RoleUser,
+		})
+		if err != nil {
+			t.Fatalf("create user %s: %v", username, err)
+		}
+		res, err := authService.Login(ctx, auth.LoginRequest{
+			Username: username,
+			Password: "password123!",
+		}, "127.0.0.1", "test")
+		if err != nil {
+			t.Fatalf("login %s: %v", username, err)
+		}
+		return user.ID, res.SessionToken
 	}
-
-	loginRes, err := authService.Login(ctx, auth.LoginRequest{
-		Username: "standard_user",
-		Password: "password123!",
-	}, "127.0.0.1", "test")
-	if err != nil {
-		t.Fatalf("login standard user: %v", err)
-	}
+	userID, userToken := signIn("standard_user", "Standard User")
+	otherID, otherToken := signIn("other_user", "Other Person")
 
 	// 3. Create a test job and item
 	testJob := &jobs.Job{
@@ -161,135 +195,441 @@ func setupJobAuthTestEnv(t *testing.T) *jobAuthTestEnv {
 	return &jobAuthTestEnv{
 		router:     router,
 		adminToken: setupRes.SessionToken,
-		userToken:  loginRes.SessionToken,
+		userToken:  userToken,
+		otherToken: otherToken,
+		adminID:    setupRes.User.ID,
+		userID:     userID,
+		otherID:    otherID,
 		csrfToken:  csrfToken,
 		jobID:      testJob.ID,
 		jobID2:     testJob2.ID,
 		itemID:     testItem2ID,
 		jobsRepo:   jobsRepo,
+		manager:    mgr,
 	}
 }
 
+// newJob stores a job of owner ("" for none) in the given state with one
+// failed item, so that every job route has something to act on.
+func (env *jobAuthTestEnv) newJob(t *testing.T, owner string, status jobs.Status) (string, string) {
+	t.Helper()
+	ctx := context.Background()
+	job := &jobs.Job{
+		Type: jobs.TypeTrack, Status: status, Priority: jobs.PriorityNormal, Label: "Test job",
+		MetadataProvider: "spotify", MediaProvider: "youtube", TargetID: music.NewID(),
+		Options: jobs.DefaultOptions(), Total: 1, Failed: 1, CreatedBy: owner,
+	}
+	if err := env.jobsRepo.Create(ctx, job); err != nil {
+		t.Fatalf("create job: %v", err)
+	}
+	itemID := music.NewID()
+	if err := env.jobsRepo.AddItems(ctx, job.ID, []jobs.Item{{
+		ID: itemID, JobID: job.ID, Position: 1, Status: jobs.ItemFailed, Label: "Item",
+		Attempts: 3, MaxAttempts: 3, ErrorCode: "DOWNLOAD_FAILED",
+	}}); err != nil {
+		t.Fatalf("add item: %v", err)
+	}
+	return job.ID, itemID
+}
+
+// send makes an authenticated request with a valid CSRF token and returns the
+// status, the error code and the raw body.
+func (env *jobAuthTestEnv) send(t *testing.T, token, method, path string, body []byte) (int, string, string) {
+	t.Helper()
+	req := httptest.NewRequest(method, path, bytes.NewReader(body))
+	req.AddCookie(&http.Cookie{Name: middleware.SessionCookieName, Value: token})
+	req.AddCookie(&http.Cookie{Name: middleware.CSRFCookieName, Value: env.csrfToken})
+	req.Header.Set(middleware.CSRFHeaderName, env.csrfToken)
+	if len(body) > 0 {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	rec := httptest.NewRecorder()
+	env.router.ServeHTTP(rec, req)
+	var envelope struct {
+		Error struct {
+			Code string `json:"code"`
+		} `json:"error"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &envelope)
+	return rec.Code, envelope.Error.Code, rec.Body.String()
+}
+
+// jobRoute is one mutating route on a single job.
+type jobRoute struct {
+	name    string
+	method  string
+	pattern string // as registered, for the route walk
+	path    func(jobID, itemID string) string
+	body    []byte
+	// status is the job state the route can act on.
+	status jobs.Status
+}
+
+var jobRoutes = []jobRoute{
+	{"PATCH priority", http.MethodPatch, "/api/v1/jobs/{id}",
+		func(j, _ string) string { return "/api/v1/jobs/" + j }, []byte(`{"priority":"high"}`), jobs.StatusFailed},
+	{"PATCH paused", http.MethodPatch, "/api/v1/jobs/{id}",
+		func(j, _ string) string { return "/api/v1/jobs/" + j }, []byte(`{"paused":true}`), jobs.StatusQueued},
+	{"POST pause", http.MethodPost, "/api/v1/jobs/{id}/pause",
+		func(j, _ string) string { return "/api/v1/jobs/" + j + "/pause" }, nil, jobs.StatusQueued},
+	{"POST resume", http.MethodPost, "/api/v1/jobs/{id}/resume",
+		func(j, _ string) string { return "/api/v1/jobs/" + j + "/resume" }, nil, jobs.StatusQueued},
+	{"POST retry-failed", http.MethodPost, "/api/v1/jobs/{id}/retry-failed",
+		func(j, _ string) string { return "/api/v1/jobs/" + j + "/retry-failed" }, nil, jobs.StatusFailed},
+	{"POST item retry", http.MethodPost, "/api/v1/jobs/{id}/items/{item_id}/retry",
+		func(j, i string) string { return "/api/v1/jobs/" + j + "/items/" + i + "/retry" }, nil, jobs.StatusFailed},
+	{"DELETE cancel", http.MethodDelete, "/api/v1/jobs/{id}",
+		func(j, _ string) string { return "/api/v1/jobs/" + j }, nil, jobs.StatusQueued},
+}
+
+// adminRoutes act on the whole queue and stay administrator-only.
+var adminRoutes = []struct {
+	name, method, path string
+	body               []byte
+}{
+	{"DELETE history", http.MethodDelete, "/api/v1/jobs/history?older_than_days=30", nil},
+	{"POST retry-blocked", http.MethodPost, "/api/v1/jobs/retry-blocked", nil},
+	{"POST provider probe", http.MethodPost, "/api/v1/jobs/provider-pause/probe", nil},
+	{"POST global pause", http.MethodPost, "/api/v1/storage/queue/pause", nil},
+	{"POST global resume", http.MethodPost, "/api/v1/storage/queue/resume", nil},
+}
+
+// TestJobControlAuthMatrix: plain users change only their own jobs. Other
+// people's jobs and jobs without an owner are for administrators, and so is
+// the queue as a whole. Every request acts on a fresh job.
 func TestJobControlAuthMatrix(t *testing.T) {
 	env := setupJobAuthTestEnv(t)
 
-	type testCase struct {
-		name      string
-		method    string
-		path      string
-		body      []byte
-		adminOnly bool
-	}
-
-	cases := []testCase{
-		{
-			name:   "PATCH Priority",
-			method: http.MethodPatch,
-			path:   "/api/v1/jobs/" + env.jobID,
-			body:   []byte(`{"priority":"high"}`),
-		},
-		{
-			name:   "POST Pause",
-			method: http.MethodPost,
-			path:   "/api/v1/jobs/" + env.jobID + "/pause",
-			body:   nil,
-		},
-		{
-			name:   "POST Resume",
-			method: http.MethodPost,
-			path:   "/api/v1/jobs/" + env.jobID + "/resume",
-			body:   nil,
-		},
-		{
-			name:   "POST Retry Failed",
-			method: http.MethodPost,
-			path:   "/api/v1/jobs/" + env.jobID + "/retry-failed",
-			body:   nil,
-		},
-		{
-			name:   "POST Retry Item",
-			method: http.MethodPost,
-			path:   "/api/v1/jobs/" + env.jobID2 + "/items/" + env.itemID + "/retry",
-			body:   nil,
-		},
-
-		{
-			name:   "DELETE Cancel",
-			method: http.MethodDelete,
-			path:   "/api/v1/jobs/" + env.jobID,
-			body:   nil,
-		},
-		{
-			name:      "DELETE History (Admin only)",
-			method:    http.MethodDelete,
-			path:      "/api/v1/jobs/history?older_than_days=30",
-			body:      nil,
-			adminOnly: true,
-		},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			// 1. Unauthenticated -> 401
-			reqUnauth := httptest.NewRequest(tc.method, tc.path, bytes.NewReader(tc.body))
-			if len(tc.body) > 0 {
-				reqUnauth.Header.Set("Content-Type", "application/json")
+	for _, route := range jobRoutes {
+		t.Run(route.name, func(t *testing.T) {
+			// Unauthenticated -> 401, without CSRF -> 403 before anything else.
+			jobID, itemID := env.newJob(t, env.userID, route.status)
+			req := httptest.NewRequest(route.method, route.path(jobID, itemID), bytes.NewReader(route.body))
+			rec := httptest.NewRecorder()
+			env.router.ServeHTTP(rec, req)
+			if rec.Code != http.StatusUnauthorized {
+				t.Errorf("unauthenticated: got %d, want 401", rec.Code)
 			}
-			recUnauth := httptest.NewRecorder()
-			env.router.ServeHTTP(recUnauth, reqUnauth)
-			if recUnauth.Code != http.StatusUnauthorized {
-				t.Errorf("[%s] unauthenticated: got %d, want 401", tc.name, recUnauth.Code)
+			req = httptest.NewRequest(route.method, route.path(jobID, itemID), bytes.NewReader(route.body))
+			req.AddCookie(&http.Cookie{Name: middleware.SessionCookieName, Value: env.userToken})
+			rec = httptest.NewRecorder()
+			env.router.ServeHTTP(rec, req)
+			if rec.Code != http.StatusForbidden {
+				t.Errorf("without CSRF: got %d, want 403", rec.Code)
 			}
 
-			// 2. Authenticated with User session but NO CSRF token -> 403
-			reqNoCSRF := httptest.NewRequest(tc.method, tc.path, bytes.NewReader(tc.body))
-			reqNoCSRF.AddCookie(&http.Cookie{Name: middleware.SessionCookieName, Value: env.userToken})
-			if len(tc.body) > 0 {
-				reqNoCSRF.Header.Set("Content-Type", "application/json")
+			cases := []struct {
+				actor, token, owner string
+				want                int
+			}{
+				{"owner on own job", env.userToken, env.userID, http.StatusOK},
+				{"other user on owner's job", env.otherToken, env.userID, http.StatusForbidden},
+				{"administrator on owner's job", env.adminToken, env.userID, http.StatusOK},
+				{"user on ownerless job", env.userToken, "", http.StatusForbidden},
+				{"administrator on ownerless job", env.adminToken, "", http.StatusOK},
 			}
-			recNoCSRF := httptest.NewRecorder()
-			env.router.ServeHTTP(recNoCSRF, reqNoCSRF)
-			if recNoCSRF.Code != http.StatusForbidden {
-				t.Errorf("[%s] authenticated without CSRF: got %d, want 403", tc.name, recNoCSRF.Code)
-			}
-
-			// 3. Authenticated User with valid CSRF cookie and header
-			reqUserValid := httptest.NewRequest(tc.method, tc.path, bytes.NewReader(tc.body))
-			reqUserValid.AddCookie(&http.Cookie{Name: middleware.SessionCookieName, Value: env.userToken})
-			reqUserValid.AddCookie(&http.Cookie{Name: middleware.CSRFCookieName, Value: env.csrfToken})
-			reqUserValid.Header.Set(middleware.CSRFHeaderName, env.csrfToken)
-			if len(tc.body) > 0 {
-				reqUserValid.Header.Set("Content-Type", "application/json")
-			}
-			recUserValid := httptest.NewRecorder()
-			env.router.ServeHTTP(recUserValid, reqUserValid)
-
-			if tc.adminOnly {
-				// Standard user must be forbidden (403) for admin-only routes
-				if recUserValid.Code != http.StatusForbidden {
-					t.Errorf("[%s] standard user on admin route: got %d, want 403", tc.name, recUserValid.Code)
+			for _, c := range cases {
+				jobID, itemID := env.newJob(t, c.owner, route.status)
+				if route.name == "POST resume" {
+					if err := env.jobsRepo.SetPaused(context.Background(), jobID, true); err != nil {
+						t.Fatal(err)
+					}
 				}
+				status, code, body := env.send(t, c.token, route.method, route.path(jobID, itemID), route.body)
+				if status != c.want {
+					t.Errorf("%s: got %d %s, want %d (%s)", c.actor, status, code, c.want, body)
+				}
+				if c.want == http.StatusForbidden && code != string(apperr.CodeForbidden) {
+					t.Errorf("%s: code %q, want %s", c.actor, code, apperr.CodeForbidden)
+				}
+				if c.want == http.StatusForbidden {
+					// A refused request changes nothing.
+					job, err := env.jobsRepo.Get(context.Background(), jobID)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if job.Status != route.status || job.Priority != jobs.PriorityNormal || (job.Paused != (route.name == "POST resume")) {
+						t.Errorf("%s: refused request changed the job: %+v", c.actor, job)
+					}
+				}
+			}
 
-				// Admin with valid CSRF must succeed (200)
-				reqAdminValid := httptest.NewRequest(tc.method, tc.path, bytes.NewReader(tc.body))
-				reqAdminValid.AddCookie(&http.Cookie{Name: middleware.SessionCookieName, Value: env.adminToken})
-				reqAdminValid.AddCookie(&http.Cookie{Name: middleware.CSRFCookieName, Value: env.csrfToken})
-				reqAdminValid.Header.Set(middleware.CSRFHeaderName, env.csrfToken)
-				if len(tc.body) > 0 {
-					reqAdminValid.Header.Set("Content-Type", "application/json")
-				}
-				recAdminValid := httptest.NewRecorder()
-				env.router.ServeHTTP(recAdminValid, reqAdminValid)
-				if recAdminValid.Code != http.StatusOK {
-					t.Errorf("[%s] admin with CSRF: got %d, want 200 (%s)", tc.name, recAdminValid.Code, recAdminValid.Body.String())
-				}
-			} else {
-				// Standard user must succeed (200)
-				if recUserValid.Code != http.StatusOK {
-					t.Errorf("[%s] standard user with CSRF: got %d, want 200 (%s)", tc.name, recUserValid.Code, recUserValid.Body.String())
-				}
+			status, code, _ := env.send(t, env.userToken, route.method, route.path("no-such-job", "no-such-item"), route.body)
+			if status != http.StatusNotFound || code != string(apperr.CodeJobNotFound) {
+				t.Errorf("unknown job: got %d %s, want 404 %s", status, code, apperr.CodeJobNotFound)
 			}
 		})
+	}
+
+	for _, route := range adminRoutes {
+		t.Run(route.name, func(t *testing.T) {
+			for _, token := range []string{env.userToken, env.otherToken} {
+				status, code, _ := env.send(t, token, route.method, route.path, route.body)
+				if status != http.StatusForbidden || code != string(apperr.CodeForbidden) {
+					t.Errorf("user: got %d %s, want 403 %s", status, code, apperr.CodeForbidden)
+				}
+			}
+			status, code, body := env.send(t, env.adminToken, route.method, route.path, route.body)
+			if status != http.StatusOK {
+				t.Errorf("administrator: got %d %s, want 200 (%s)", status, code, body)
+			}
+		})
+	}
+}
+
+// TestEveryJobChangeIsInTheMatrix walks the router: a new mutating route under
+// /jobs must be added to the matrix above, so that its guard is tested.
+func TestEveryJobChangeIsInTheMatrix(t *testing.T) {
+	env := setupJobAuthTestEnv(t)
+	routes, ok := env.router.(chi.Routes)
+	if !ok {
+		t.Fatalf("router is %T, not a chi router", env.router)
+	}
+	known := map[string]bool{}
+	for _, r := range jobRoutes {
+		known[r.method+" "+r.pattern] = true
+	}
+	for _, r := range adminRoutes {
+		known[r.method+" "+strings.SplitN(r.path, "?", 2)[0]] = true
+	}
+	var missing []string
+	err := chi.Walk(routes, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
+		if method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions {
+			return nil
+		}
+		if !strings.HasPrefix(route, "/api/v1/jobs") {
+			return nil
+		}
+		if !known[method+" "+route] {
+			missing = append(missing, method+" "+route)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sort.Strings(missing)
+	if len(missing) > 0 {
+		t.Fatalf("job routes missing from the authorisation matrix: %v", missing)
+	}
+}
+
+type jobViewJSON struct {
+	ID            string  `json:"id"`
+	CanManage     *bool   `json:"can_manage"`
+	Own           *bool   `json:"own"`
+	CreatedByName *string `json:"created_by_name"`
+}
+
+// TestJobVisibilityAndManageFlags: everybody reads every job; the payload says
+// whether the caller may change it and whether it is theirs, and only an
+// administrator learns who created it.
+func TestJobVisibilityAndManageFlags(t *testing.T) {
+	env := setupJobAuthTestEnv(t)
+	own, _ := env.newJob(t, env.userID, jobs.StatusQueued)
+	foreign, _ := env.newJob(t, env.otherID, jobs.StatusQueued)
+	ownerless, _ := env.newJob(t, "", jobs.StatusQueued)
+
+	list := func(token string) map[string]jobViewJSON {
+		t.Helper()
+		status, _, body := env.send(t, token, http.MethodGet, "/api/v1/jobs?limit=50", nil)
+		if status != http.StatusOK {
+			t.Fatalf("list: %d %s", status, body)
+		}
+		var resp struct {
+			Data []jobViewJSON `json:"data"`
+		}
+		if err := json.Unmarshal([]byte(body), &resp); err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]jobViewJSON{}
+		for _, j := range resp.Data {
+			out[j.ID] = j
+		}
+		return out
+	}
+
+	userView := list(env.userToken)
+	for id, want := range map[string][2]bool{own: {true, true}, foreign: {false, false}, ownerless: {false, false}} {
+		got := userView[id]
+		if got.CanManage == nil || got.Own == nil || *got.CanManage != want[0] || *got.Own != want[1] {
+			t.Errorf("user view of %s: can_manage %v own %v, want %v", id, got.CanManage, got.Own, want)
+		}
+		if got.CreatedByName != nil {
+			t.Errorf("user view of %s carries the creator's name %q", id, *got.CreatedByName)
+		}
+	}
+
+	adminView := list(env.adminToken)
+	for id, wantName := range map[string]string{own: "Standard User", foreign: "Other Person", ownerless: ""} {
+		got := adminView[id]
+		if got.CanManage == nil || !*got.CanManage || got.Own == nil || *got.Own {
+			t.Errorf("admin view of %s: can_manage %v own %v", id, got.CanManage, got.Own)
+		}
+		name := ""
+		if got.CreatedByName != nil {
+			name = *got.CreatedByName
+		}
+		if name != wantName {
+			t.Errorf("admin view of %s: creator %q, want %q", id, name, wantName)
+		}
+	}
+
+	// No endpoint a plain user reads carries a creator's name or id.
+	for _, path := range []string{
+		"/api/v1/jobs?limit=50", "/api/v1/jobs/" + foreign, "/api/v1/jobs/summary",
+	} {
+		status, _, body := env.send(t, env.userToken, http.MethodGet, path, nil)
+		if status != http.StatusOK {
+			t.Fatalf("%s: %d %s", path, status, body)
+		}
+		for _, secret := range []string{"Other Person", env.otherID, "created_by"} {
+			if strings.Contains(body, secret) {
+				t.Errorf("%s leaks %q to a plain user: %s", path, secret, body)
+			}
+		}
+	}
+
+	// Detail and change answers carry the flags as well.
+	status, _, body := env.send(t, env.userToken, http.MethodGet, "/api/v1/jobs/"+foreign, nil)
+	if status != http.StatusOK || !strings.Contains(body, `"can_manage":false`) || !strings.Contains(body, `"own":false`) {
+		t.Errorf("detail of a foreign job: %d %s", status, body)
+	}
+	status, _, body = env.send(t, env.userToken, http.MethodPost, "/api/v1/jobs/"+own+"/pause", nil)
+	if status != http.StatusOK || !strings.Contains(body, `"can_manage":true`) || !strings.Contains(body, `"own":true`) {
+		t.Errorf("pause answer of an own job: %d %s", status, body)
+	}
+}
+
+// TestJobEventsCarryNoCreator: the live events everybody receives say nothing
+// about who created a job.
+func TestJobEventsCarryNoCreator(t *testing.T) {
+	env := setupJobAuthTestEnv(t)
+	events, unsubscribe := env.manager.Broker().Subscribe()
+	defer unsubscribe()
+
+	status, _, body := env.send(t, env.otherToken, http.MethodPost, "/api/v1/downloads/track",
+		[]byte(`{"track_id":"t-events","provider":"fake"}`))
+	if status != http.StatusAccepted {
+		t.Fatalf("enqueue: %d %s", status, body)
+	}
+	jobID := gjsonID(t, body)
+	if status, _, body := env.send(t, env.otherToken, http.MethodPost, "/api/v1/jobs/"+jobID+"/pause", nil); status != http.StatusOK {
+		t.Fatalf("pause: %d %s", status, body)
+	}
+
+	deadline := time.After(2 * time.Second)
+	seen := 0
+	for seen < 2 {
+		select {
+		case ev := <-events:
+			raw, err := json.Marshal(ev)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, secret := range []string{"Other Person", "other_user", env.otherID, "created_by", "can_manage"} {
+				if strings.Contains(string(raw), secret) {
+					t.Errorf("event %s carries %q", raw, secret)
+				}
+			}
+			seen++
+		case <-deadline:
+			t.Fatalf("saw %d events, want 2", seen)
+		}
+	}
+}
+
+func gjsonID(t *testing.T, body string) string {
+	t.Helper()
+	var resp struct {
+		Data struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(body), &resp); err != nil || resp.Data.ID == "" {
+		t.Fatalf("no job id in %s: %v", body, err)
+	}
+	return resp.Data.ID
+}
+
+// TestEnqueueTakesTheCreatorFromTheSession: the job belongs to whoever is
+// signed in. A body that tries to name a creator is refused like any unknown
+// field.
+func TestEnqueueTakesTheCreatorFromTheSession(t *testing.T) {
+	env := setupJobAuthTestEnv(t)
+	forged := []byte(`{"track_id":"t-1","provider":"fake","created_by":"` + env.otherID + `"}`)
+	if status, code, resp := env.send(t, env.userToken, http.MethodPost, "/api/v1/downloads/track", forged); status != http.StatusBadRequest {
+		t.Fatalf("body with created_by: %d %s (%s), want 400", status, code, resp)
+	}
+
+	status, _, resp := env.send(t, env.userToken, http.MethodPost, "/api/v1/downloads/track",
+		[]byte(`{"track_id":"t-1","provider":"fake"}`))
+	if status != http.StatusAccepted {
+		t.Fatalf("enqueue: %d %s", status, resp)
+	}
+	if !strings.Contains(resp, `"own":true`) || !strings.Contains(resp, `"can_manage":true`) {
+		t.Errorf("enqueue answer lacks the flags: %s", resp)
+	}
+	job, err := env.jobsRepo.Get(context.Background(), gjsonID(t, resp))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if job.CreatedBy != env.userID {
+		t.Fatalf("job belongs to %q, want the signed-in user %q", job.CreatedBy, env.userID)
+	}
+}
+
+// TestEnqueueLimitPerUser: at the limit a plain user gets JOB_LIMIT_REACHED
+// with 409 and a message naming the limit; administrators are exempt, and
+// resuming or retrying existing jobs is never refused.
+func TestEnqueueLimitPerUser(t *testing.T) {
+	env := setupJobAuthTestEnv(t)
+	env.manager.SetMaxWaitingJobsPerUser(2)
+
+	enqueue := func(token, target string) (int, string, string) {
+		return env.send(t, token, http.MethodPost, "/api/v1/downloads/artist",
+			[]byte(`{"artist_id":"`+target+`","provider":"fake"}`))
+	}
+	for _, target := range []string{"a1", "a2"} {
+		if status, _, body := enqueue(env.userToken, target); status != http.StatusAccepted {
+			t.Fatalf("enqueue %s: %d %s", target, status, body)
+		}
+	}
+	status, code, body := enqueue(env.userToken, "a3")
+	if status != http.StatusConflict || code != string(apperr.CodeJobLimitReached) {
+		t.Fatalf("third job: %d %s, want 409 %s (%s)", status, code, apperr.CodeJobLimitReached, body)
+	}
+	if !strings.Contains(body, "2 wartende Aufträge") {
+		t.Errorf("message does not name the limit: %s", body)
+	}
+
+	// Another user and an administrator are not affected.
+	if status, _, body := enqueue(env.otherToken, "b1"); status != http.StatusAccepted {
+		t.Fatalf("other user: %d %s", status, body)
+	}
+	for _, target := range []string{"c1", "c2", "c3"} {
+		if status, _, body := enqueue(env.adminToken, target); status != http.StatusAccepted {
+			t.Fatalf("administrator %s: %d %s", target, status, body)
+		}
+	}
+
+	// At the limit the user may still resume and retry what exists.
+	paused, _ := env.newJob(t, env.userID, jobs.StatusQueued)
+	if err := env.jobsRepo.SetPaused(context.Background(), paused, true); err != nil {
+		t.Fatal(err)
+	}
+	if status, _, body := env.send(t, env.userToken, http.MethodPost, "/api/v1/jobs/"+paused+"/resume", nil); status != http.StatusOK {
+		t.Errorf("resume at the limit: %d %s", status, body)
+	}
+	failed, itemID := env.newJob(t, env.userID, jobs.StatusFailed)
+	if status, _, body := env.send(t, env.userToken, http.MethodPost, "/api/v1/jobs/"+failed+"/items/"+itemID+"/retry", nil); status != http.StatusOK {
+		t.Errorf("item retry at the limit: %d %s", status, body)
+	}
+
+	// 0 turns the limit off.
+	env.manager.SetMaxWaitingJobsPerUser(0)
+	if status, _, body := enqueue(env.userToken, "a4"); status != http.StatusAccepted {
+		t.Fatalf("no limit: %d %s", status, body)
 	}
 }
 

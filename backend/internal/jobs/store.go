@@ -24,6 +24,19 @@ type ItemBatchLister interface {
 
 type Store interface {
 	Create(ctx context.Context, job *Job) error
+	// CreateOwned stores a job that job.CreatedBy queued. In one transaction
+	// it locks that account, reads its current role and, for a plain user,
+	// refuses the job with CodeJobLimitReached when maxWaiting (> 0) of the
+	// user's jobs are already waiting (see WaitingLimitError). Administrators
+	// are exempt. Requests of different users do not wait for each other.
+	CreateOwned(ctx context.Context, job *Job, maxWaiting int) error
+	// Access answers what the account userID may do with the job, from the
+	// current owner and role in the database. An unknown job is
+	// CodeJobNotFound.
+	Access(ctx context.Context, jobID, userID string) (Access, error)
+	// CreatorNames maps account ids to the name an administrator sees for
+	// them. Unknown ids are left out.
+	CreatorNames(ctx context.Context, userIDs []string) (map[string]string, error)
 	Get(ctx context.Context, id string) (*Job, error)
 	List(ctx context.Context, filter ListFilter) ([]Job, int, error)
 	ListUnfinished(ctx context.Context) ([]Job, error)

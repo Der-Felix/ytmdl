@@ -648,7 +648,9 @@ func (s *Service) Stats(ctx context.Context) (*StorageStats, error) {
 }
 
 // RedownloadTrack enqueues a redownload job for a known track using the existing jobs manager.
-func (s *Service) RedownloadTrack(ctx context.Context, trackID string) (*jobs.Job, error) {
+// createdBy is the signed-in account that asks for it; the job counts against
+// that account's waiting jobs and belongs to it.
+func (s *Service) RedownloadTrack(ctx context.Context, trackID, createdBy string) (*jobs.Job, error) {
 	trackID = strings.TrimSpace(trackID)
 	if trackID == "" {
 		return nil, apperr.New(apperr.CodeInvalidRequest, "track_id is required.")
@@ -702,6 +704,7 @@ func (s *Service) RedownloadTrack(ctx context.Context, trackID string) (*jobs.Jo
 			Options: jobs.RequestOptions{
 				Origin: &manualOrigin,
 			},
+			CreatedBy: createdBy,
 		})
 	}
 

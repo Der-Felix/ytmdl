@@ -434,6 +434,15 @@ func sqlLike(pattern, s string) bool {
 
 // Unused methods to satisfy Store interface
 func (s *memorySchedulerStore) Create(context.Context, *Job) error { return nil }
+func (s *memorySchedulerStore) CreateOwned(context.Context, *Job, int) error {
+	return nil
+}
+func (s *memorySchedulerStore) Access(context.Context, string, string) (Access, error) {
+	return Access{}, nil
+}
+func (s *memorySchedulerStore) CreatorNames(context.Context, []string) (map[string]string, error) {
+	return map[string]string{}, nil
+}
 func (s *memorySchedulerStore) Get(_ context.Context, id string) (*Job, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

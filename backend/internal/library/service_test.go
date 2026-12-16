@@ -484,14 +484,14 @@ func TestRedownloadTrackConflictAndEnqueue(t *testing.T) {
 
 	// 1. Conflict test: active job in progress
 	jobsMock.unfinishedMap["12345"] = true
-	_, err := svc.RedownloadTrack(ctx, track.ID)
+	_, err := svc.RedownloadTrack(ctx, track.ID, "")
 	if code := apperr.CodeOf(err); code != apperr.CodeAlreadyExists {
 		t.Fatalf("expected conflict CodeAlreadyExists, got: %v", err)
 	}
 
 	// 2. Normal redownload
 	jobsMock.unfinishedMap["12345"] = false
-	job, err := svc.RedownloadTrack(ctx, track.ID)
+	job, err := svc.RedownloadTrack(ctx, track.ID, "")
 	if err != nil {
 		t.Fatalf("RedownloadTrack failed: %v", err)
 	}

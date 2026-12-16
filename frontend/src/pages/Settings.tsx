@@ -55,6 +55,9 @@ interface SettingsTab {
   icon: React.ComponentType<{ className?: string }>
 }
 
+/** Highest limit of waiting jobs per user the server accepts (jobs.MaxWaitingJobsLimit). */
+const MAX_WAITING_JOBS_LIMIT = 1000
+
 const SETTINGS_TABS: SettingsTab[] = [
   {
     id: 'general',
@@ -364,6 +367,20 @@ function SettingsForm({
   // An older backend without the field runs a fixed worker count.
   const initialAutoWorkers = initialSettings.auto_workers ?? false
   const [autoWorkers, setAutoWorkers] = useState<boolean>(initialAutoWorkers)
+  // Absent on backends before schema 26, which have no such limit.
+  const initialWaitingLimit = initialSettings.max_waiting_jobs_per_user
+  const [waitingLimit, setWaitingLimit] = useState<string>(
+    initialWaitingLimit === undefined ? '' : String(initialWaitingLimit),
+  )
+  const waitingLimitValue = Number(waitingLimit)
+  const waitingLimitValid =
+    initialWaitingLimit === undefined ||
+    (waitingLimit.trim() !== '' &&
+      Number.isInteger(waitingLimitValue) &&
+      waitingLimitValue >= 0 &&
+      waitingLimitValue <= MAX_WAITING_JOBS_LIMIT)
+  const waitingLimitChanged =
+    initialWaitingLimit !== undefined && waitingLimitValid && waitingLimitValue !== initialWaitingLimit
   const [rateLimit, setRateLimit] = useState<string>(initialSettings.rate_limit || '')
   const [scheduleEnabled, setScheduleEnabled] = useState<boolean>(
     initialSettings.schedule_enabled || false,
@@ -417,6 +434,7 @@ function SettingsForm({
     lyricsGeniusEnabled !== (initialSettings.lyrics_genius_enabled || false) ||
     maxWorkers !== (initialSettings.max_workers || 2) ||
     autoWorkers !== initialAutoWorkers ||
+    waitingLimitChanged ||
     rateLimit !== (initialSettings.rate_limit || '') ||
     scheduleEnabled !== (initialSettings.schedule_enabled || false) ||
     scheduleStart !== (initialSettings.schedule_start || '23:00') ||
@@ -439,7 +457,7 @@ function SettingsForm({
       )
 
   async function handleSave() {
-    if (!isDirty || saving) return
+    if (!isDirty || saving || !waitingLimitValid) return
     setSaving(true)
     setError(null)
     setSaved(false)
@@ -462,6 +480,7 @@ function SettingsForm({
         }),
         ...(maxWorkers !== initialSettings.max_workers && { max_workers: maxWorkers }),
         ...(autoWorkers !== initialAutoWorkers && { auto_workers: autoWorkers }),
+        ...(waitingLimitChanged && { max_waiting_jobs_per_user: waitingLimitValue }),
         ...(rateLimit !== (initialSettings.rate_limit || '') && { rate_limit: rateLimit }),
         ...(scheduleEnabled !== initialSettings.schedule_enabled && {
           schedule_enabled: scheduleEnabled,
@@ -561,6 +580,38 @@ function SettingsForm({
               )}
             </p>
           </div>
+
+          {initialWaitingLimit !== undefined && (
+            <div className="space-y-1.5">
+              <label htmlFor="max-waiting-jobs" className="text-xs font-medium text-foreground">
+                Wartende Aufträge pro Benutzer
+              </label>
+              <Input
+                id="max-waiting-jobs"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={MAX_WAITING_JOBS_LIMIT}
+                step={1}
+                value={waitingLimit}
+                onChange={(e) => setWaitingLimit(e.target.value)}
+                aria-invalid={!waitingLimitValid}
+                aria-describedby="max-waiting-jobs-hint"
+                className="text-sm tabular-nums"
+              />
+              <p
+                id="max-waiting-jobs-hint"
+                className={cn(
+                  'text-[0.6875rem]',
+                  waitingLimitValid ? 'text-muted-foreground' : 'text-destructive',
+                )}
+              >
+                {waitingLimitValid
+                  ? 'Wie viele wartende Aufträge ein Benutzer haben darf: jeder nicht abgeschlossene Auftrag, an dem gerade kein Download läuft, und jeder pausierte. 0 = unbegrenzt. Administratoren sind ausgenommen.'
+                  : `Eine ganze Zahl von 0 bis ${MAX_WAITING_JOBS_LIMIT} eingeben (0 = unbegrenzt).`}
+              </p>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <label htmlFor="rate-limit" className="text-xs font-medium text-foreground">
@@ -839,7 +890,7 @@ function SettingsForm({
         <span role="status" className="text-xs text-success">
           {saved ? 'Gespeichert.' : ''}
         </span>
-        <Button variant="default" onClick={handleSave} disabled={!isDirty || saving}>
+        <Button variant="default" onClick={handleSave} disabled={!isDirty || saving || !waitingLimitValid}>
           <SaveIcon />
           {saving ? 'Speichert …' : 'Speichern'}
         </Button>

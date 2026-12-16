@@ -64,6 +64,10 @@ type ManagerOptions struct {
 	// sessions can serve at once and whether any session is configured. The
 	// automatic worker mode follows it; see EffectiveWorkers.
 	WorkerCapacity func() (capacity int, configured bool)
+	// MaxWaitingJobsPerUser is how many waiting jobs one plain user may have
+	// until the persisted settings are loaded (0 to MaxWaitingJobsLimit, 0 =
+	// no limit).
+	MaxWaitingJobsPerUser int
 
 	MaxRetries          int
 	RetryBackoff        time.Duration
@@ -135,6 +139,7 @@ type Manager struct {
 	stopping            atomic.Bool
 	admissionMu         sync.RWMutex
 	enqueueTargetMu     sync.Mutex
+	waitingLimit        waitingLimit
 
 	maxWorkers       atomic.Int32
 	autoWorkers      atomic.Bool
@@ -274,6 +279,7 @@ func NewManager(opts ManagerOptions) (*Manager, error) {
 	}
 	m.maxWorkers.Store(int32(concurrency))
 	m.workerCapacity = opts.WorkerCapacity
+	m.waitingLimit.set(opts.MaxWaitingJobsPerUser)
 	defStart := "22:00"
 	defEnd := "06:00"
 	emptyStr := ""
@@ -310,6 +316,7 @@ func NewManagerForTest(store Store, broker *Broker) *Manager {
 		workers:      NewWorkerTracker(),
 	}
 	m.maxWorkers.Store(2)
+	m.waitingLimit.set(DefaultMaxWaitingJobsPerUser)
 	defStart := "22:00"
 	defEnd := "06:00"
 	emptyStr := ""
@@ -318,6 +325,15 @@ func NewManagerForTest(store Store, broker *Broker) *Manager {
 	m.scheduleTimezone.Store(&emptyStr)
 	m.rateLimit.Store(&emptyStr)
 	m.accepting.Store(true)
+	return m
+}
+
+// NewManagerForTestWithRegistry is NewManagerForTest with a provider registry,
+// for handler tests that queue jobs. Nothing is resolved or downloaded: the
+// manager is never started.
+func NewManagerForTestWithRegistry(store Store, broker *Broker, registry *provider.Registry) *Manager {
+	m := NewManagerForTest(store, broker)
+	m.registry = registry
 	return m
 }
 
@@ -434,6 +450,11 @@ type Request struct {
 	ReleaseID        string
 	Label            string
 	Options          RequestOptions
+	// CreatedBy is the id of the signed-in account that asks for the job. It
+	// is taken from the session, never from a request body, and empty for
+	// work the server queues itself (subscriptions, the copies backfill). A
+	// job with a creator is subject to the limit of waiting jobs per user.
+	CreatedBy string
 }
 
 // RequestOptions are the optional per request settings. A nil field means the
@@ -515,13 +536,22 @@ func (m *Manager) Enqueue(ctx context.Context, req Request) (*Job, error) {
 		MediaProvider:    mediaProvider,
 		TargetID:         strings.TrimSpace(req.TargetID),
 		Options:          options,
+		CreatedBy:        strings.TrimSpace(req.CreatedBy),
 	}
 
 	if job.Label == "" {
 		job.Label = string(req.Type) + " " + job.TargetID
 	}
 
-	if err := m.store.Create(ctx, job); err != nil {
+	// A job a user asks for is counted against that user's waiting jobs in
+	// the same transaction that stores it, so two requests cannot both take
+	// the last place. An artist job counts once, whatever it expands to.
+	if job.CreatedBy != "" {
+		err = m.store.CreateOwned(ctx, job, m.MaxWaitingJobsPerUser())
+	} else {
+		err = m.store.Create(ctx, job)
+	}
+	if err != nil {
 		return nil, err
 	}
 

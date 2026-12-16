@@ -25,7 +25,7 @@ func NewJobs(db *database.DB) *Jobs { return &Jobs{db: db} }
 
 const jobColumns = `id, type, status, label, metadata_provider, media_provider, target_id,
 	options_json, total, completed, failed, skipped, error_code, error_message,
-	created_at, updated_at, started_at, finished_at, priority, paused`
+	created_at, updated_at, started_at, finished_at, priority, paused, created_by`
 
 func scanJob(scan func(dest ...any) error) (jobs.Job, error) {
 	var (
@@ -37,14 +37,16 @@ func scanJob(scan func(dest ...any) error) (jobs.Job, error) {
 		finishedAt   sql.NullTime
 		priorityRank int
 		paused       bool
+		createdBy    sql.NullString
 	)
 	err := scan(&j.ID, &jobType, &status, &j.Label, &j.MetadataProvider, &j.MediaProvider,
 		&j.TargetID, &optionsJSON, &j.Total, &j.Completed, &j.Failed, &j.Skipped,
 		&j.ErrorCode, &j.ErrorMessage, &j.CreatedAt, &j.UpdatedAt, &startedAt, &finishedAt,
-		&priorityRank, &paused)
+		&priorityRank, &paused, &createdBy)
 	if err != nil {
 		return jobs.Job{}, err
 	}
+	j.CreatedBy = createdBy.String
 	j.Type = jobs.Type(jobType)
 	j.Status = jobs.Status(status)
 	j.Priority = jobs.PriorityFromRank(priorityRank)
@@ -61,6 +63,70 @@ func scanJob(scan func(dest ...any) error) (jobs.Job, error) {
 
 // Create stores a new job.
 func (r *Jobs) Create(ctx context.Context, job *jobs.Job) error {
+	return insertJob(ctx, r.db, job)
+}
+
+// CreateOwned stores a job that job.CreatedBy queued and enforces the limit of
+// waiting jobs per user (see jobs.Store). The account row is locked FOR NO KEY
+// UPDATE for the count and the insert: two requests of the same user queue up
+// behind each other, requests of different users do not, and the foreign key
+// checks of other writes (which take FOR KEY SHARE) are not blocked. The role
+// is read under the same lock, so a user made administrator or plain user a
+// moment ago is counted by the role they have now.
+func (r *Jobs) CreateOwned(ctx context.Context, job *jobs.Job, maxWaiting int) error {
+	if job.CreatedBy == "" {
+		return r.Create(ctx, job)
+	}
+	return r.db.WithTx(ctx, func(tx *sql.Tx) error {
+		var role string
+		err := tx.QueryRowContext(ctx,
+			`SELECT role FROM users WHERE id = $1 AND enabled FOR NO KEY UPDATE`, job.CreatedBy).Scan(&role)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return apperr.New(apperr.CodeUnauthenticated, "Authentifizierung erforderlich.")
+			}
+			return wrapDB("lock job creator", err)
+		}
+		if role != roleAdmin && maxWaiting > 0 {
+			var waiting int
+			if err := tx.QueryRowContext(ctx, countWaitingJobsSQL, job.CreatedBy).Scan(&waiting); err != nil {
+				return wrapDB("count waiting jobs", err)
+			}
+			if waiting >= maxWaiting {
+				return jobs.WaitingLimitError(maxWaiting)
+			}
+		}
+		return insertJob(ctx, tx, job)
+	})
+}
+
+// countWaitingJobsSQL counts a user's waiting jobs for the limit per user.
+//
+// It is written as an exclusion, so that a waiting state added later counts by
+// default. Not counted are finished jobs and jobs a worker is on right now: a
+// job with a track in one of the item states a worker or the finaliser holds
+// while it processes it (matching, downloading, tagging, finalizing). The job's
+// own status is not used for that: it is derived from its items only when the
+// dispatcher looks at the job, and right after resolving it reads "matching"
+// although no track has started. Items left in such a state by a crash are
+// reset on start-up, so the jobs left out are bounded by the workers and the
+// single finalisation slot. A paused job counts even while a track still runs.
+//
+// The literal states keep the partial index idx_jobs_created_by_unfinished
+// usable; idx_job_items_job_status serves the item check.
+const countWaitingJobsSQL = `
+	SELECT count(*) FROM jobs j
+	WHERE j.created_by = $1
+	  AND j.status NOT IN ('completed', 'failed', 'cancelled')
+	  AND (j.paused OR NOT EXISTS (
+		SELECT 1 FROM job_items i
+		WHERE i.job_id = j.id
+		  AND i.status IN ('matching', 'downloading', 'tagging', 'finalizing')))`
+
+// roleAdmin is the stored role of an administrator (auth.RoleAdmin).
+const roleAdmin = "admin"
+
+func insertJob(ctx context.Context, db executor, job *jobs.Job) error {
 	if job.ID == "" {
 		job.ID = music.NewID()
 	}
@@ -75,20 +141,68 @@ func (r *Jobs) Create(ctx context.Context, job *jobs.Job) error {
 		return apperr.Wrap(apperr.CodeInternal, "The job options could not be encoded.", err)
 	}
 
-	_, err = r.db.ExecContext(ctx, `
+	_, err = db.ExecContext(ctx, `
 		INSERT INTO jobs (id, type, status, label, metadata_provider, media_provider, target_id,
 			options_json, total, completed, failed, skipped, error_code, error_message,
-			created_at, updated_at, started_at, finished_at, priority, paused)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15, $16, $17, $18, $19)`,
+			created_at, updated_at, started_at, finished_at, priority, paused, created_by)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15, $16, $17, $18, $19, $20)`,
 		job.ID, string(job.Type), string(job.Status), job.Label, job.MetadataProvider,
 		job.MediaProvider, job.TargetID, string(options), job.Total, job.Completed,
 		job.Failed, job.Skipped, job.ErrorCode, job.ErrorMessage,
 		now, nullTime(job.StartedAt), nullTime(job.FinishedAt),
-		job.Priority.Rank(), job.Paused)
+		job.Priority.Rank(), job.Paused, nullString(job.CreatedBy))
 	if err != nil {
 		return wrapDB("create job", err)
 	}
 	return nil
+}
+
+// Access answers what the account userID may do with the job. Owner and role
+// are read in one statement from the rows as they are now. A disabled or
+// deleted account may do nothing.
+func (r *Jobs) Access(ctx context.Context, jobID, userID string) (jobs.Access, error) {
+	var access jobs.Access
+	err := r.db.QueryRowContext(ctx, `
+		SELECT
+			COALESCE(u.id IS NOT NULL AND j.created_by = u.id, false),
+			COALESCE(u.role = $3, false)
+		FROM jobs j
+		LEFT JOIN users u ON u.id = $2 AND u.enabled
+		WHERE j.id = $1`, jobID, userID, roleAdmin).Scan(&access.Owner, &access.Admin)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return jobs.Access{}, apperr.Newf(apperr.CodeJobNotFound, "Job %q does not exist.", jobID)
+		}
+		return jobs.Access{}, wrapDB("read job access", err)
+	}
+	return access, nil
+}
+
+// CreatorNames maps account ids to their display name, or the username where
+// none is set.
+func (r *Jobs) CreatorNames(ctx context.Context, userIDs []string) (map[string]string, error) {
+	names := make(map[string]string, len(userIDs))
+	if len(userIDs) == 0 {
+		return names, nil
+	}
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT id, COALESCE(NULLIF(display_name, ''), username)
+		FROM users WHERE id = ANY($1)`, userIDs)
+	if err != nil {
+		return nil, wrapDB("read job creators", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, wrapDB("scan job creator", err)
+		}
+		names[id] = name
+	}
+	if err := rows.Err(); err != nil {
+		return nil, wrapDB("read job creators", err)
+	}
+	return names, nil
 }
 
 // Get loads a job by id, deriving live progress counters from job_items if present.
@@ -102,7 +216,7 @@ func (r *Jobs) Get(ctx context.Context, id string) (*jobs.Job, error) {
 			COALESCE(counts.failed_count, j.failed),
 			COALESCE(counts.skipped_count, j.skipped),
 			j.error_code, j.error_message,
-			j.created_at, j.updated_at, j.started_at, j.finished_at, j.priority, j.paused
+			j.created_at, j.updated_at, j.started_at, j.finished_at, j.priority, j.paused, j.created_by
 		FROM jobs j
 		LEFT JOIN (
 			SELECT
@@ -203,7 +317,7 @@ func (r *Jobs) List(ctx context.Context, filter jobs.ListFilter) ([]jobs.Job, in
 			COALESCE(counts.failed_count, j.failed),
 			COALESCE(counts.skipped_count, j.skipped),
 			j.error_code, j.error_message,
-			j.created_at, j.updated_at, j.started_at, j.finished_at, j.priority, j.paused
+			j.created_at, j.updated_at, j.started_at, j.finished_at, j.priority, j.paused, j.created_by
 		FROM paged_jobs j
 		LEFT JOIN (
 			SELECT

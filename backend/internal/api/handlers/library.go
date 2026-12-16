@@ -270,12 +270,12 @@ func (h *Handlers) RedownloadLibraryTrack(w http.ResponseWriter, r *http.Request
 		response.Fail(w, r, apperr.CodeInternal, "Library service is unavailable.")
 		return
 	}
-	job, err := h.deps.LibraryService.RedownloadTrack(r.Context(), id)
+	job, err := h.deps.LibraryService.RedownloadTrack(r.Context(), id, requestCreator(r))
 	if err != nil {
 		response.Error(w, r, err)
 		return
 	}
-	response.Data(w, http.StatusOK, job)
+	response.Data(w, http.StatusOK, h.jobViewOf(r.Context(), job))
 }
 
 // RetagLibraryTrack answers POST /library/tracks/{id}/retag.

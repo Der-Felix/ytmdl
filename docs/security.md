@@ -12,8 +12,10 @@ YTMDL is designed for multi-user self-hosting environments with strict authentic
 
 ## Role-Based Access Control (RBAC)
 
-- **Administrator:** Full management access, including user creation, global settings, storage mount controls, audit repairs, update checks, and artist subscriptions (subscribe, change, remove, check now, import).
-- **User:** Personal library browsing, search, track streaming, and individual download requests. A user can read and export the subscription list but not change it; the server answers such a request with `403 FORBIDDEN`.
+- **Administrator:** Full management access, including user creation, global settings, storage mount controls, audit repairs, update checks, artist subscriptions (subscribe, change, remove, check now, import) and the whole download queue: every job, global pause, history cleanup, retrying blocked failures and the provider probe. Administrators see who created a job and are not bound by the limit of waiting jobs.
+- **User:** Personal library browsing, search, track streaming, and individual download requests. A user can read and export the subscription list but not change it; the server answers such a request with `403 FORBIDDEN`. A user sees every download job, read-only, but may pause, resume, reprioritise, retry and cancel only the jobs they created. Jobs of other users and jobs without an owner (subscriptions, the copies backfill, jobs queued before the update to schema 26) answer a change with `403 FORBIDDEN`. Which account created a job is not shown to users. A user may have at most `max_waiting_jobs_per_user` waiting jobs (default 50); see [Downloads](/features/downloads#who-may-change-a-job).
+
+The job check reads the job's creator and the account's current role from the database in one statement for every change, so a role change takes effect with the next request. A job's creator is set by the server from the session when the job is queued and never changes; deleting an account leaves its jobs without an owner.
 
 ## Security Vulnerability Reporting
 

@@ -148,6 +148,11 @@ type DownloadsConfig struct {
 	StagingMaxBytes     int64         `yaml:"staging_max_bytes"`
 	AllowOfflineStaging bool          `yaml:"allow_offline_staging"`
 	SkipExisting        bool          `yaml:"skip_existing"`
+	// MaxWaitingJobsPerUser is how many waiting jobs one plain user may have
+	// (every unfinished job no worker is processing a track of right now, and
+	// every paused unfinished job), 0 to 1000, 0 = no limit. It applies until a value
+	// is saved in the settings, like Concurrent for the worker count.
+	MaxWaitingJobsPerUser int `yaml:"max_waiting_jobs_per_user"`
 
 	// CombinedAudioFallback permits acquiring a track from a combined
 	// audio/video stream when the platform offers no audio only stream. The
@@ -338,6 +343,8 @@ func Default() Config {
 			StagingMaxBytes:     0,
 			AllowOfflineStaging: false,
 			SkipExisting:        true,
+
+			MaxWaitingJobsPerUser: 50,
 
 			// Off, and bounded by the downloader's own defaults, until an
 			// operator switches it on deliberately.
@@ -660,6 +667,7 @@ func (c *Config) applyEnv() error {
 	boolean("MUSICDL_ALLOW_OFFLINE_STAGING", &c.Downloads.AllowOfflineStaging)
 	num("MUSICDL_MAX_ATTEMPTS", &c.Downloads.MaxAttempts)
 	num("MUSICDL_CONCURRENT_DOWNLOADS", &c.Downloads.Concurrent)
+	num("MUSICDL_MAX_WAITING_JOBS_PER_USER", &c.Downloads.MaxWaitingJobsPerUser)
 	str("MUSICDL_YTDLP", &c.Tools.YTDLPPath)
 	str("MUSICDL_FFMPEG", &c.Tools.FFmpegPath)
 	str("MUSICDL_FFPROBE", &c.Tools.FFprobePath)
@@ -896,6 +904,10 @@ func (c *Config) Validate() error {
 	}
 	if c.Downloads.Concurrent < 1 || c.Downloads.Concurrent > 16 {
 		errs = append(errs, fmt.Errorf("downloads.concurrent must be between 1 and 16, got %d", c.Downloads.Concurrent))
+	}
+	// 1000 is jobs.MaxWaitingJobsLimit; config does not import the job package.
+	if c.Downloads.MaxWaitingJobsPerUser < 0 || c.Downloads.MaxWaitingJobsPerUser > 1000 {
+		errs = append(errs, fmt.Errorf("downloads.max_waiting_jobs_per_user must be between 0 (no limit) and 1000, got %d", c.Downloads.MaxWaitingJobsPerUser))
 	}
 	if c.Downloads.MaxRetries < 0 || c.Downloads.MaxRetries > 10 {
 		errs = append(errs, fmt.Errorf("downloads.max_retries must be between 0 and 10, got %d", c.Downloads.MaxRetries))
