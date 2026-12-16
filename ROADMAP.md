@@ -45,9 +45,7 @@ Agreed work that starts when the items above are done.
 - **Security hardening from the December 2026 review.**
   - `main` and the release tags have no protection, releases are not signed,
     and installations that follow `latest` take whatever is published.
-  - Smaller items: the permissions of the CI token, Dependabot and
-    `govulncheck`, container hardening (read-only root file system, dropped
-    capabilities), allow-lists for ffmpeg protocols, symlinks in the library,
+  - Smaller items: allow-lists for ffmpeg protocols, symlinks in the library,
     limits on Genius lyrics requests, and the web app's offline page.
 
 ## Later

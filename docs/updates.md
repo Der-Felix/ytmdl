@@ -34,6 +34,28 @@ On macOS, `ytmdlctl` runs natively on Darwin (`darwin/arm64` or `darwin/amd64`) 
 
 The check is read-only. It never installs, restarts or downgrades anything; installing is always done with `ytmdlctl` on the host.
 
+## Container hardening (next release)
+
+The Compose files of the next release run every container with a read-only root
+file system, all capabilities dropped (PostgreSQL and nginx keep the few their
+entrypoints need) and `no-new-privileges`. `ytmdlctl update` never rewrites your
+Compose files and never recreates the database container, so an installation
+that keeps its own files does not change. If you copy the new `compose.ghcr.yaml`
+into the project as part of the update, `ytmdlctl update` recreates `backend`
+and `frontend` with the hardening; `db` keeps running as before until you
+recreate it once by hand. The database volume is kept either way.
+
+To adopt it completely: take a backup, use the new `compose.ghcr.yaml` or put the
+settings into `compose.ghcr.override.yaml`, then run
+`podman compose -f compose.ghcr.yaml -f compose.ghcr.podman.yaml up -d` (Docker:
+`docker compose -f compose.ghcr.yaml up -d`, plus the override file if you use
+one) and check that every service is healthy. If you set `MUSICDL_STAGING_DIR`
+or `YTDM_TEMP_DIR` to a path under `/tmp`, move it below `/data` first: `/tmp`
+becomes a 256 MiB tmpfs. The complete settings and the reasons for each
+capability are in [Deployment → Container hardening](/deployment#container-hartung);
+the single image and the TrueNAS app are covered in
+[Single-image deployment](/single-image#truenas-custom-app).
+
 ## Upgrade to v1.14.1
 
 Use the checksum-verified **v1.14.1** CLI from the

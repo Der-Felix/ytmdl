@@ -257,6 +257,13 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_READ_SEARCH, FOWNER, SETGID, SETUID]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /var/run/postgresql:size=1m,mode=1777
+      - /tmp:size=64m,mode=1777
     restart: unless-stopped
     stop_grace_period: 30s
 
@@ -282,13 +289,29 @@ services:
       - /mnt/<pool>/<music-dataset>:/music
     ports:
       - "8080:8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:size=256m,mode=1777
     restart: unless-stopped
     stop_grace_period: 40s
 ```
 
 The `data` and music datasets must be writable by UID/GID 10001 (dataset
 permissions or ACL); the PostgreSQL directory is managed by the database
-container. The image's own healthcheck reports the app as healthy once the API,
+container. Create it empty and owned by root, as TrueNAS does; an existing cluster
+from an earlier version of this YAML keeps working.
+
+Both services are hardened as in `compose.all-in-one.yaml`: a read-only root
+file system, all capabilities dropped and `no-new-privileges`. The app writes
+only `/data`, `/music` and a `/tmp` tmpfs (caches of a few MB; downloads work in
+`/data/staging`). PostgreSQL keeps the five capabilities its entrypoint needs to
+hand the data directory to the `postgres` user, and the server itself runs
+without any. The tmpfs limits are upper bounds and use RAM only for what they
+hold. An app installed with an earlier version of this YAML stays as it is until
+you redeploy it with the complete YAML above; the database directory is kept.
+Details: [Deployment → Container hardening](/deployment#container-hartung). The image's own healthcheck reports the app as healthy once the API,
 the database connection and the web application answer.
 
 The setup page asks for the setup token the server writes to its log on its

@@ -18,7 +18,7 @@ A development PR does not invoke the release or documentation deployment jobs.
 
 ## Prerequisites
 
-- **Go:** the version required by `backend/go.mod` (currently 1.26.6)
+- **Go:** the version required by `backend/go.mod` (currently 1.26.12)
 - **Node.js / Bun:** Bun 1.1+ (or Node 20+ with npm)
 - **Container Runtime:** Podman or Docker with Compose
 - **PostgreSQL:** 18 server and client tools (for running integration tests)
@@ -58,6 +58,40 @@ go test -count=1 ./...
 # Race condition detection
 go test -race ./...
 ```
+
+### Dependencies: Dependabot and govulncheck
+
+**govulncheck** reports known vulnerabilities in the Go modules and the
+standard library that the backend actually calls. CI runs it as the job
+`govulncheck` whenever the backend job runs, and `govulncheck.yml` runs the same
+scan every Monday from the default branch, so a new advisory is noticed without
+a pull request. It fails only on vulnerabilities in code that is reached;
+findings in imported but uncalled code are listed and do not fail. Run it
+locally with the version pinned in both workflows:
+
+```sh
+cd backend
+go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+```
+
+A standard library finding is fixed by raising the patch version in the `go`
+line of `backend/go.mod` (CI, release and upgrade qualification install exactly
+that version) and the `golang:1.26-alpine` digest in `Containerfile` and
+`Containerfile.all-in-one` to a build of the same or a newer patch release. A
+module finding is fixed with `go get <module>@<smallest fixed version>` and
+`go mod tidy`.
+
+**Dependabot** (`.github/dependabot.yml`) checks once a week, on Mondays, and
+opens grouped pull requests against `dev`: Go modules, the Bun projects
+(`frontend`, `docs`, `scripts/browser`), the GitHub Actions, the base images of
+the three Containerfiles (digest updates; new Go, Alpine and nginx minor
+versions are raised by hand) and the PostgreSQL image in the Compose files
+(major 18 only). It does not see yt-dlp, which the Containerfiles install from
+PyPI with a pinned version and wheel hash; raise `YTDLP_VERSION` and
+`YTDLP_SHA256` by hand in both files together. Security updates ignore
+`target-branch`: GitHub opens them against the default branch (`main`), so
+bring such a change into `dev` as well. The Apple package has no external
+dependencies and is not configured.
 
 ### 2. Frontend
 

@@ -38,6 +38,17 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+    # Hardening (docs/deployment.md, "Container-Härtung"): read-only root
+    # file system, no capabilities but the five the postgres entrypoint needs
+    # to hand the data directory and the socket directory to the postgres user
+    # before it drops root with su-exec.
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_READ_SEARCH, FOWNER, SETGID, SETUID]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /var/run/postgresql:size=1m,mode=1777
+      - /tmp:size=64m,mode=1777
     restart: unless-stopped
     stop_grace_period: 30s
 
@@ -75,6 +86,15 @@ services:
       timeout: 5s
       start_period: 15s
       retries: 3
+    # Hardening (docs/deployment.md, "Container-Härtung"): read-only root
+    # file system, no capabilities, no privilege gain. The only writable paths
+    # are /data, /music and /tmp. /tmp holds HOME and the yt-dlp and Deno caches
+    # (/tmp/musicdl), a few MB; downloads work in /data/staging, never in /tmp.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:size=256m,mode=1777
     restart: unless-stopped
     stop_grace_period: 40s
 

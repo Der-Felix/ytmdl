@@ -202,6 +202,115 @@ dessen Eigentümer Podman im Benutzer-Namespace verwaltet. Für vorhandene
 NAS-Mounts gelten die [Storage-Anleitungen](/storage/). Prüfe Rechte und Marker
 im tatsächlichen Container-Mount, bevor du ein Update startest.
 
+## Container-Härtung
+
+Ab dieser Version härten die mitgelieferten Compose-Dateien (`compose.yaml`,
+`compose.ghcr.yaml`, `compose.all-in-one.yaml`) und das TrueNAS-Beispiel in
+[Ein Image](/single-image) jeden Dienst:
+
+| Dienst | Root-Dateisystem | Capabilities | Beschreibbar (tmpfs) |
+| --- | --- | --- | --- |
+| `backend` / `ytmdl` | nur lesbar | keine | `/tmp` (256 MiB) |
+| `frontend` | nur lesbar | `CHOWN`, `SETGID`, `SETUID` | `/etc/nginx/conf.d`, `/etc/nginx/ytmdl` (je 1 MiB), `/var/cache/nginx` (128 MiB), `/run` (1 MiB), `/tmp` (16 MiB) |
+| `db` | nur lesbar | `CHOWN`, `DAC_READ_SEARCH`, `FOWNER`, `SETGID`, `SETUID` | `/var/run/postgresql` (1 MiB), `/tmp` (64 MiB) |
+
+Alle Dienste laufen mit `cap_drop: [ALL]` und
+`security_opt: [no-new-privileges:true]`; ein Prozess kann sich also auch über
+ein setuid-Programm keine Rechte verschaffen. Daneben bleiben nur die Volumes
+und Bind-Mounts beschreibbar: `/data` und `/music` beim Backend, das
+Datenbank-Volume bei PostgreSQL.
+
+- **Backend:** läuft als UID 10001 und braucht keine Capability. In `/tmp`
+  liegen `HOME`, der yt-dlp-Cache und der Deno-Cache (`/tmp/musicdl`), zusammen
+  wenige MB. Downloads, Umwandlung und Tagging arbeiten im Staging unter
+  `/data/staging`, nie in `/tmp` — auch mit 16 Workern landet dort keine
+  Audiodatei. Ein tmpfs belegt RAM nur für seinen Inhalt; die Grenze von
+  256 MiB ist eine Obergrenze, keine Reservierung. Wer `MUSICDL_STAGING_DIR`
+  oder `YTDM_TEMP_DIR` auf einen Pfad unter `/tmp` gesetzt hat, muss sie auf
+  einen Pfad unter `/data` umstellen, sonst bricht der Download am Limit ab.
+- **Frontend:** Der nginx-Masterprozess startet als root, übergibt seine
+  Temp-Verzeichnisse dem Benutzer `nginx` und startet die Worker als dieser
+  Benutzer; dafür braucht er genau `CHOWN`, `SETGID` und `SETUID`. Ohne sie
+  bricht nginx beim Start ab. `/var/cache/nginx` nimmt gepufferte Uploads auf
+  (bis 26 MiB je Anfrage); die API-Antworten puffert nginx nicht.
+- **PostgreSQL:** Der Entrypoint des offiziellen Images läuft als root, legt
+  `/var/run/postgresql` an, übergibt Datenverzeichnis und Socket-Verzeichnis
+  dem Benutzer `postgres` und wechselt dann mit `su-exec` zu ihm. Dafür
+  braucht er die fünf genannten Capabilities; der Datenbankserver selbst läuft
+  danach ohne jede Capability. Ein neues leeres Bind-Mount-Verzeichnis für
+  `/var/lib/postgresql` muss root gehören (so legt es Docker oder TrueNAS
+  an); ein bestehender Cluster funktioniert unverändert.
+
+`ytmdlctl backup`, Restore mit `pg_restore`/`psql` über `compose exec`, die
+Healthchecks und `userns_mode: keep-id` unter rootless Podman funktionieren mit
+der Härtung wie zuvor.
+
+### Härtung für bestehende Installationen übernehmen
+
+Bestehende Installationen behalten ihre eigenen Compose-Dateien:
+`ytmdlctl update` schreibt sie nie um und erstellt `db` nie neu. Solange die
+eigenen Dateien bleiben, ändert sich deshalb nichts. Wer beim Update die
+`compose.ghcr.yaml` des neuen Releases übernimmt, bekommt die Härtung für
+`backend` und `frontend` mit dem nächsten `ytmdlctl update`, das diese beiden
+Container neu erstellt; `db` läuft weiter wie bisher, bis Schritt 3 ihn einmal
+neu erstellt. Vollständig übernehmen lässt sich die Härtung so:
+
+1. Ein Backup anlegen: `ytmdlctl backup`.
+2. Die Einstellungen ergänzen, entweder durch die `compose.ghcr.yaml` dieses
+   Releases (eigene Änderungen daran vorher übertragen) oder, ohne die Datei
+   anzufassen, mit einer `compose.ghcr.override.yaml` (siehe unten), die
+   `ytmdlctl` automatisch einbindet:
+
+   ```yaml
+   services:
+     db:
+       read_only: true
+       cap_drop: [ALL]
+       cap_add: [CHOWN, DAC_READ_SEARCH, FOWNER, SETGID, SETUID]
+       security_opt: [no-new-privileges:true]
+       tmpfs:
+         - /var/run/postgresql:size=1m,mode=1777
+         - /tmp:size=64m,mode=1777
+     backend:
+       read_only: true
+       cap_drop: [ALL]
+       security_opt: [no-new-privileges:true]
+       tmpfs:
+         - /tmp:size=256m,mode=1777
+     frontend:
+       read_only: true
+       cap_drop: [ALL]
+       cap_add: [CHOWN, SETGID, SETUID]
+       security_opt: [no-new-privileges:true]
+       tmpfs:
+         - /etc/nginx/conf.d:size=1m,mode=1777
+         - /etc/nginx/ytmdl:size=1m,mode=1777
+         - /var/cache/nginx:size=128m,mode=1777
+         - /run:size=1m,mode=1777
+         - /tmp:size=16m,mode=1777
+   ```
+
+3. Alle drei Container einmal neu erstellen; das Datenbank-Volume bleibt dabei
+   erhalten:
+
+   ```sh
+   podman compose -f compose.ghcr.yaml -f compose.ghcr.podman.yaml -f compose.ghcr.override.yaml up -d
+   # oder: docker compose -f compose.ghcr.yaml -f compose.ghcr.override.yaml up -d
+   ```
+
+4. Prüfen, dass alle Dienste `healthy` sind, und die Capabilities ansehen:
+
+   ```sh
+   podman exec ytmdl-backend grep -E 'CapEff|NoNewPrivs' /proc/1/status
+   # CapEff: 0000000000000000, NoNewPrivs: 1
+   ```
+
+Für das Einzel-Image gelten dieselben Blöcke für `db` und `ytmdl` (Dienst
+`ytmdl` statt `backend`, ohne `frontend`) in `compose.all-in-one.yaml`; die
+TrueNAS-App wird mit dem vollständigen YAML aus [Ein Image](/single-image)
+neu bereitgestellt. Wer eine Einstellung zurücknehmen muss, entfernt den
+Block wieder und erstellt die Container erneut.
+
 ## Healthchecks
 
 ```sh
@@ -296,6 +405,17 @@ Workflows unter `.github/workflows/`:
 | `upgrade-qualification.yml` | Manueller Lauf | Upgrade-Qualifikation gegen veröffentlichte Images; veröffentlicht nichts |
 | `qualify-upgrades.yml` | Aufruf durch `release.yml` und `upgrade-qualification.yml` | Ein paralleler Upgrade-Lauf je Quellversion aus `scripts/upgrade-sources.json` |
 | `pages.yml` | Push auf `main`, manueller Lauf | Dokumentations-Deployment |
+| `govulncheck.yml` | Wöchentlich (vom Standard-Branch), manueller Lauf | `govulncheck` gegen das Backend, wie der gleichnamige Job in `ci.yml` |
+
+Der `GITHUB_TOKEN` jedes Workflows ist standardmäßig nur lesend
+(`contents: read`). Schreibrechte bekommt nur der Job, der sie braucht: in
+`release.yml` `images` (Kandidaten-Images pushen), `publish` (Release anlegen,
+Version und `latest` taggen) und `cleanup` (Kandidaten löschen); `version`
+hat `contents: write` nur, weil GitHub Entwurfs-Releases nur Tokens mit
+Schreibrecht zeigt. In `pages.yml` darf nur der Deploy-Job Pages schreiben.
+Checkouts behalten keine Git-Zugangsdaten, außer wo ein Schritt danach
+`git fetch` ausführt. Dependabot und `govulncheck` beschreibt
+[Development](/development#dependencies-dependabot-and-govulncheck).
 
 CI und Release-Qualifikation starten PostgreSQL 18 als isolierten Test-Service
 und setzen `MUSICDL_TEST_DATABASE_URL`. Die Test-Zugangsdaten gelten ausschließlich
