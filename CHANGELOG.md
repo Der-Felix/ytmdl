@@ -6,6 +6,7 @@ Second release candidate for the development channel: a library of 250,000 track
 
 ### Changes
 
+- **Database Schema:** The database moves to schema 29. Migrations 27 to 29 add tables, triggers, indexes and the extension `pg_trgm`; no existing row is rewritten. Keep a verified backup before the update.
 - **One command for the full test run:** `python3 scripts/full-test.py` runs every web app and backend check with a throwaway PostgreSQL, in a container with exactly the Go version of `backend/go.mod`. It fails when a part did not run at all, when a Go package has no result, or when a test skips itself that is not listed as doing so (docs/development.md, "The full test run").
 - **Response times at the target size:** a test builds a synthetic library of 250,000 tracks, 30,000 releases and 2,500 artists, sends the requests of the library pages to the real handlers and prints the server time of each. The ordinary test run uses the same test with 10,000 tracks (docs/development.md, "Measuring response times").
 - **Small covers:** `GET /api/v1/library/{artists|releases}/{id}/cover/{size}` serves a cover in 128, 384 or 800 pixels. A size is made when it is first asked for, as many at a time as half the processors, at most four, and kept under `/data/cache/covers` (`MUSICDL_COVER_CACHE_DIR`), about 60 KiB per album with all three sizes. Artists, releases and tracks in library answers carry `cover_hash`; an address with that hash is cached by the browser for good, and an album has one address however many tracks show it. Replaced covers and deleted albums are cleaned up at once, changes made by other programs once a day. The web app uses the small covers everywhere; `/artwork` still serves the original. `/health` reports `library.covers`.
@@ -21,10 +22,10 @@ Second release candidate for the development channel: a library of 250,000 track
 ### Before you update
 
 - The update migrates the database to schema 29 at the first start. Keep a verified backup: going back to v1.15.0-rc.1 (schema 26) or v1.14.1 (schema 25) needs it.
-- The first start takes longer than usual, because the three migrations fill the index tables once: about 15 seconds with 250,000 tracks on the test machine, longer on slow disks. The server answers only when they are done; do not stop the container meanwhile.
+- The first start takes longer than usual, because migration 28 fills the index tables once and migration 29 rebuilds some indexes: about 15 seconds with 250,000 tracks on the test machine, longer on slow disks. The server answers only when they are done; do not stop the container meanwhile. `ytmdlctl update` waits 60 seconds for the new backend and then stops it; `ytmdlctl recover restore` brings back the previous version with its database in that case.
 - The database grows by the index tables and their indexes.
 - Small covers are kept under `/data/cache/covers`, about 60 KiB per album. The directory needs no backup and can be emptied at any time.
-- Lists and search results come in a new order, also in existing clients: case, accents and a leading article no longer count.
+- Lists and search results come in a new order, also in existing clients: case and accents no longer count, nor does “The” at the beginning or, for artists, an article such as “Die”.
 
 ### Upgrade from v1.15.0-rc.1 or v1.14.1
 
@@ -34,7 +35,8 @@ v1.15.0-rc.2 CLI from this release and run
 `ytmdlctl update --channel development --target 1.15.0-rc.2 --dry-run` before
 `ytmdlctl update --channel development --target 1.15.0-rc.2`. With the single
 image, take a database backup, set the image tag to `1.15.0-rc.2` and recreate the
-stack. Coming from v1.14.1, read the notes of v1.15.0-rc.1 below as well.
+stack. Coming from v1.14.1, read the notes of
+[v1.15.0-rc.1](https://github.com/Der-Felix/ytmdl/releases/tag/v1.15.0-rc.1) as well.
 Preserve private configuration, proxy settings, mounts, cookies and the database
 volume, and protect the media separately; the database dump does not contain
 music files.
