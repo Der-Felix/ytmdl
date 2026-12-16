@@ -7,7 +7,9 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
+	"ytdm/backend/internal/apperr"
 	"ytdm/backend/internal/database"
 	"ytdm/backend/internal/database/dbtest"
 	"ytdm/backend/internal/database/repository"
@@ -21,6 +23,10 @@ func TestLibraryFold(t *testing.T) {
 		"Beyonce\u0301":    "beyonce",
 		"MOTÖRHEAD":        "motorhead",
 		"Straße":           "strasse",
+		"Rock´n´Roll":      "rock'n'roll",
+		"Rock`n`Roll":      "rock'n'roll",
+		"´":                "'",
+		"\u0301":           "",
 		"Sigur Rós":        "sigur ros",
 		"Mø & Ægir":        "mo & aegir",
 		"Don’t  “Stop”":    `don't "stop"`,
@@ -76,8 +82,8 @@ func TestLibrarySortKeys(t *testing.T) {
 	if got := order("library_artist_key", artists); !slices.Equal(got, want) {
 		t.Errorf("artists:\n got %q\nwant %q", got, want)
 	}
-	titles := []string{"(Remix)", "Vol. 10", "Vol. 2", "Die Roboter", "The Wall", "...And Justice", "“Heroes”"}
-	want = []string{"...And Justice", "Die Roboter", "“Heroes”", "(Remix)", "Vol. 2", "Vol. 10", "The Wall"}
+	titles := []string{"(Remix)", "Vol. 10", "Vol. 2", "Vol. 002b", "No 12345678901", "No 22345678901", "Die Roboter", "The Wall", "...And Justice", "“Heroes”"}
+	want = []string{"...And Justice", "Die Roboter", "“Heroes”", "No 12345678901", "No 22345678901", "(Remix)", "Vol. 2", "Vol. 002b", "Vol. 10", "The Wall"}
 	if got := order("library_title_key", titles); !slices.Equal(got, want) {
 		t.Errorf("titles:\n got %q\nwant %q", got, want)
 	}
@@ -123,6 +129,54 @@ func TestLibraryIndexFollowsEveryChange(t *testing.T) {
 			t.Fatalf("%s: %v", change, err)
 		}
 		checkLibraryIndex(t, db, change)
+	}
+}
+
+// TestCorrectionWaitsForTheTrack: a correction that is made while its track is
+// being changed sees the change, and one made while the track is being deleted
+// does not keep the deletion waiting.
+func TestCorrectionWaitsForTheTrack(t *testing.T) {
+	db := dbtest.Open(t)
+	dbtest.SeedLibrary(t, db.DB, dbtest.LibrarySize{Artists: 2, Releases: 2, Tracks: 20})
+	catalog, ctx := repository.NewCatalog(db), context.Background()
+	id := dbtest.LibraryID(t, db.DB, "track", 3)
+	for _, statement := range []string{
+		`UPDATE tracks SET title = 'Changed meanwhile' WHERE id = $1`,
+		`DELETE FROM tracks WHERE id = $1`,
+	} {
+		album := "First"
+		if err := catalog.UpdateTrackMetadata(ctx, []string{id}, repository.MetadataPatch{Album: &album}); err != nil {
+			t.Fatal(err)
+		}
+		tx, err := db.Begin()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = tx.Rollback() }()
+		var locked string
+		if err := tx.QueryRow(`SELECT id FROM tracks WHERE id = $1 FOR UPDATE`, id).Scan(&locked); err != nil {
+			t.Fatal(err)
+		}
+		corrected := make(chan error, 1)
+		go func() {
+			album := "Second"
+			corrected <- catalog.UpdateTrackMetadata(ctx, []string{id}, repository.MetadataPatch{Album: &album})
+		}()
+		select {
+		case err := <-corrected:
+			t.Fatalf("the correction did not wait: %v", err)
+		case <-time.After(300 * time.Millisecond):
+		}
+		if _, err := tx.Exec(statement, id); err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
+		if err := tx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+		if err := <-corrected; err != nil && apperr.CodeOf(err) != apperr.CodeTrackNotFound {
+			t.Fatal(err)
+		}
+		checkLibraryIndex(t, db, statement)
 	}
 }
 
@@ -192,6 +246,10 @@ func TestLibrarySearchSaysWhetherThereIsMore(t *testing.T) {
 		}
 	}
 	check("with the trigram index")
+	// Folding leaves nothing of a lone accent.
+	if _, total, err := catalog.ListTracksFiltered(ctx, repository.TrackListFilter{Query: "\u0301"}); err != nil || total != 0 {
+		t.Fatalf("a lone accent finds %d tracks: %v", total, err)
+	}
 	if _, err := db.Exec(`DROP INDEX IF EXISTS idx_track_index_search, idx_release_index_search`); err != nil {
 		t.Fatal(err)
 	}

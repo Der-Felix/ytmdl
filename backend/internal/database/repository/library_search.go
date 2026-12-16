@@ -39,8 +39,14 @@ func (c *Catalog) foldQuery(ctx context.Context, query string) (foldedQuery, err
 	return q, nil
 }
 
-// contains is the LIKE pattern for the names that contain the search text.
-func (q foldedQuery) contains() string { return "%" + escapeLike(q.text) + "%" }
+// contains is the LIKE pattern for the names that contain the search text. A
+// text of which folding leaves nothing, such as a lone accent, finds nothing.
+func (q foldedQuery) contains() string {
+	if q.text == "" {
+		return "\n\n"
+	}
+	return "%" + escapeLike(q.text) + "%"
+}
 
 // begins is the LIKE pattern for titles that begin with the search text.
 func (q foldedQuery) begins() string { return "%\t" + escapeLike(q.text) + "%" }

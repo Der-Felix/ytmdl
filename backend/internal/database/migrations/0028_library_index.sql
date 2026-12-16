@@ -1,7 +1,7 @@
 -- A narrow copy of what library lists and searches filter and sort by: one row
 -- per artist, release and track, with the corrections of track_overrides
--- applied, names folded for searching and keys for sorting. Lists read only
--- these rows and fetch the complete ones for the page they show.
+-- applied, names folded for searching and keys for sorting. Searches read only
+-- these rows and fetch the complete ones for the hits they show.
 --
 -- Triggers keep the copy, so every writer is covered: the server, the trash,
 -- and the SQL of ytmdlctl.
@@ -10,13 +10,14 @@
 -- quotes and runs of white space do not matter. Other scripts are kept.
 CREATE FUNCTION library_fold(value TEXT) RETURNS TEXT AS $$
 DECLARE
-    folded TEXT := value;
+    -- First, because NFKD would make a blank of the acute accent.
+    folded TEXT := translate(value, '`´', '''''');
 BEGIN
     IF octet_length(folded) <> char_length(folded) THEN
         folded := normalize(folded, NFKD);
         folded := regexp_replace(folded, '[̀-ͯ]', '', 'g');
         folded := lower(folded COLLATE "pg_c_utf8");
-        folded := translate(folded, 'øłđðı’‘ʼ´‐‑‒–—−“”„«»', 'olddi''''''''------"""""');
+        folded := translate(folded, 'øłđðı’‘ʼ‐‑‒–—−“”„«»', 'olddi''''''------"""""');
         folded := replace(replace(replace(replace(folded, 'ß', 'ss'), 'æ', 'ae'), 'œ', 'oe'), 'þ', 'th');
         folded := normalize(folded, NFC);
     ELSE
@@ -34,18 +35,14 @@ $$ LANGUAGE plpgsql IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION library_sort_key(folded TEXT, articles TEXT) RETURNS TEXT AS $$
 DECLARE
     sort_key TEXT := regexp_replace(folded COLLATE "pg_c_utf8", '^[^[:alnum:]]+', '');
-    rest TEXT;
 BEGIN
-    rest := regexp_replace(sort_key COLLATE "pg_c_utf8", '^(' || articles || ') [^[:alnum:]]*([[:alnum:]])', '\2');
-    IF rest <> sort_key THEN
-        sort_key := rest;
-    END IF;
+    sort_key := regexp_replace(sort_key COLLATE "pg_c_utf8", '^(' || articles || ') [^[:alnum:]]*([[:alnum:]])', '\2');
     IF sort_key = '' THEN
         RETURN left(' ' || folded, 200);
     END IF;
     IF sort_key ~ '[0-9]' THEN
         sort_key := regexp_replace(sort_key, '([0-9]+)', '0000000000\1', 'g');
-        sort_key := regexp_replace(sort_key, '[0-9]*([0-9]{10})', '\1', 'g');
+        sort_key := regexp_replace(sort_key, '0*([0-9]{10,})', '\1', 'g');
     END IF;
     RETURN left(sort_key, 200);
 END;
@@ -147,8 +144,9 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- For changes of a track and of its corrections. A correction locks the track
--- first, so that of two changes at the same moment the later one sees both.
+-- For changes of a track and of its corrections. A correction locks the track,
+-- so that of two changes at the same moment the later one sees both. Writers of
+-- corrections lock the track before the correction, as deleting a track does.
 CREATE FUNCTION write_track_index() RETURNS trigger AS $$
 DECLARE
     changed TEXT;
@@ -218,7 +216,10 @@ CREATE TRIGGER index_changed_track AFTER UPDATE ON tracks FOR EACH ROW
         IS DISTINCT FROM (NEW.title, NEW.album, NEW.album_artist, NEW.release_id, NEW.artist_id, NEW.year, NEW.duration_ms,
            NEW.disc_number, NEW.track_number, NEW.lyrics_state, NEW.isrc, NEW.created_at))
     EXECUTE FUNCTION write_track_index();
-CREATE TRIGGER index_corrected_track AFTER INSERT OR UPDATE OR DELETE ON track_overrides FOR EACH ROW
+CREATE TRIGGER index_corrected_track AFTER INSERT OR DELETE ON track_overrides FOR EACH ROW
+    EXECUTE FUNCTION write_track_index();
+CREATE TRIGGER index_changed_correction AFTER UPDATE ON track_overrides FOR EACH ROW
+    WHEN ((OLD.track_id, OLD.album, OLD.album_artist, OLD.year) IS DISTINCT FROM (NEW.track_id, NEW.album, NEW.album_artist, NEW.year))
     EXECUTE FUNCTION write_track_index();
 
 CREATE INDEX idx_artist_index_name ON artist_index (sort_key, artist_id);
@@ -253,8 +254,12 @@ BEGIN
     END;
     SELECT n.nspname INTO place FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'pg_trgm';
     IF place IS NOT NULL THEN
-        EXECUTE format('CREATE INDEX idx_release_index_search ON release_index USING gin (search %I.gin_trgm_ops)', place);
-        EXECUTE format('CREATE INDEX idx_track_index_search ON track_index USING gin (search %I.gin_trgm_ops)', place);
+        BEGIN
+            EXECUTE format('CREATE INDEX idx_release_index_search ON release_index USING gin (search %I.gin_trgm_ops)', place);
+            EXECUTE format('CREATE INDEX idx_track_index_search ON track_index USING gin (search %I.gin_trgm_ops)', place);
+        EXCEPTION WHEN insufficient_privilege OR undefined_object THEN
+            RAISE NOTICE 'pg_trgm cannot be used: %', SQLERRM;
+        END;
     END IF;
 END;
 $$;

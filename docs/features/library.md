@@ -166,7 +166,7 @@ Starting with **v0.24**, YTMDL provides fast, live search and multi-facet filter
 - **Instant Flyout Search:** Typing in the global search field displays a debounced flyout grouping top matches into **Künstler** (Artists), **Alben & Releases** (Releases), and **Titel** (Tracks).
 - **Playback from Search:** Selecting a track in the flyout queues the visible results and immediately begins playback.
 - **Deterministic Ranking:** Free-text queries match artist names, release titles, and track titles using exact, prefix, and substring scoring with deterministic secondary tie-breakers (`created_at DESC, id DESC`).
-- **Literal Matching & Escaping:** Free-text matching is case-insensitive, Unicode-safe, and literally escapes wildcards (`%`, `_`, `\`).
+- **Literal Matching & Escaping:** Free-text matching ignores case, accents and typographic quotes (`beyonce` finds “Beyoncé”), and literally escapes wildcards (`%`, `_`, `\`).
 
 ### Multi-Facet Track Filtering
 
