@@ -90,17 +90,17 @@ struct MobileLibraryView: View {
     @Environment(\.dynamicTypeSize) private var textSize
     private var layout: LibraryAlbumLayout { LibraryAlbumLayout(rawValue: layoutName) ?? .grid }
     private var query: String { filterText.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private struct FilterKey: Equatable { let text: String; let genre: String; let sort: LibraryAlbumSort }
+    private struct FilterKey: Equatable { let text: String; let genre: String; let sort: LibraryAlbumSort; let needed: Bool }
 
     private var list: LibraryList<Release> { model.albumList }
-    private var albumQuery: LibraryQuery { .albums(sort: model.albumSort, genre: model.genre) }
+    private var albumQuery: LibraryQuery { .albums(sort: model.albumSort, genre: model.genre, text: query) }
     /// The whole list is there to scroll; without it, pages are loaded.
     private var whole: Bool { model.librarySource != nil }
 
     var body: some View {
         ScrollViewReader { proxy in
             page
-                .overlay(alignment: .bottom) { if whole && query.isEmpty { LibraryWindowFailure(model: model, list: list) } }
+                .overlay(alignment: .bottom) { if whole { LibraryWindowFailure(model: model, list: list) } }
                 .overlay(alignment: .trailing) {
                     // Not beside the shortcuts and genres above the albums.
                     if whole && query.isEmpty && albumsReached && LetterBar.worthwhile(list.letters) {
@@ -137,7 +137,7 @@ struct MobileLibraryView: View {
         // Nothing has answered yet and nothing is running: load instead of
         // waiting for a load that was never started.
         .task { if !model.releasesLoaded && model.libraryError == nil && !model.connecting { await model.loadLibrary() } }
-        .task(id: FilterKey(text: query, genre: model.genre, sort: model.albumSort)) { await runFilter() }
+        .task(id: FilterKey(text: query, genre: model.genre, sort: model.albumSort, needed: !whole)) { await runFilter() }
     }
 
     // MARK: Albums header, filter, genres
@@ -224,9 +224,10 @@ struct MobileLibraryView: View {
             ListenSectionFailure(message: filterFailure) { Task { await runFilter() } }.padding(.horizontal, ListenMetrics.pageMargin)
         } else if !query.isEmpty, let filtered, filtered.isEmpty {
             NoMatchesView(query: query).padding(.top, 24)
-        } else if whole, filtered == nil {
-            // Also while a filter is on its way.
-            wholeList
+        } else if whole {
+            // The filter is part of the list; while it is on its way, the rows
+            // of before stay.
+            if list.phase == .ready && list.count == 0 && list.query?.text.isEmpty == false { NoMatchesView(query: query).padding(.top, 24) } else { wholeList }
         } else if query.isEmpty, let message = model.libraryError, !model.connecting {
             // A failed load is never shown as an empty library: "Noch keine
             // Alben" needs an answer from the server with an empty list.
@@ -343,11 +344,11 @@ struct MobileLibraryView: View {
         guard filtered == nil, release.id == releases.last?.id, model.moreReleases, !model.connecting else { return }
         Task { await model.loadMore() }
     }
-    /// The filter asks the server (title and artist), debounced, so it finds
-    /// albums that are not loaded yet.
+    /// For a server without whole lists: the filter asks it (title and
+    /// artist), debounced, so it finds albums that are not loaded yet.
     private func runFilter() async {
         let text = query
-        guard !text.isEmpty else { filtered = nil; filterFailure = nil; filtering = false; return }
+        guard !whole, !text.isEmpty else { filtered = nil; filterFailure = nil; filtering = false; return }
         filtering = true
         do {
             try await Task.sleep(for: .milliseconds(300))
@@ -456,7 +457,7 @@ private struct AlbumCardSkeleton: View {
 // MARK: - Künstler
 
 /// "Künstler": every artist A–Z in sections with the system's index on the
-/// side, round pictures, and a filter that asks the server.
+/// side, round pictures, and a filter.
 struct MobileArtistListView: View {
     var model: AppModel
     @State private var filterText = ""
@@ -466,7 +467,7 @@ struct MobileArtistListView: View {
     private var directory: ArtistDirectory { model.artistDirectory }
     private var list: LibraryList<Artist> { model.artistList }
     private var whole: Bool { model.librarySource != nil }
-    private static let artists = LibraryQuery(.artists, sort: .name)
+    private var artists: LibraryQuery { .artists(text: query) }
     private var query: String { filterText.trimmingCharacters(in: .whitespacesAndNewlines) }
     var body: some View {
         List {
@@ -474,10 +475,10 @@ struct MobileArtistListView: View {
                 filterField.listRowInsets(EdgeInsets(top: 4, leading: ListenMetrics.pageMargin, bottom: 8, trailing: ListenMetrics.pageMargin))
                     .listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
-            if !query.isEmpty {
-                filterResults
-            } else if whole {
+            if whole {
                 wholeList
+            } else if !query.isEmpty {
+                filterResults
             } else if directory.artists.isEmpty {
                 if let failure = directory.failure {
                     ContentUnavailableView {
@@ -511,12 +512,12 @@ struct MobileArtistListView: View {
         .modifier(ReadableContentWidth(maxWidth: 760))
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Künstler")
-        .overlay(alignment: .bottom) { if whole && query.isEmpty { LibraryWindowFailure(model: model, list: list) } }
+        .overlay(alignment: .bottom) { if whole { LibraryWindowFailure(model: model, list: list) } }
         .measured("artists", when: whole ? list.filled : !directory.sections.isEmpty)
         .measured("artists-complete", when: whole ? list.filled : directory.complete)
-        .shows(Self.artists, in: list, model: model)
+        .shows(artists, in: list, model: model)
         .task(id: whole) { if !whole { await directory.load(model) } }
-        .task(id: query) { await runFilter() }
+        .task(id: FilterKey(text: query, needed: !whole)) { await runFilter() }
         .refreshable { if whole { await list.refresh(model) } else { directory.reset(); await directory.load(model) } }
     }
     private var noArtists: some View {
@@ -530,8 +531,9 @@ struct MobileArtistListView: View {
             ContentUnavailableView {
                 Label("Künstler konnten nicht geladen werden", systemImage: "exclamationmark.triangle")
             } description: { Text(message) } actions: {
-                Button("Erneut laden", systemImage: "arrow.clockwise") { Task { await list.tryAgain(Self.artists, model: model) } }.buttonStyle(.borderedProminent)
+                Button("Erneut laden", systemImage: "arrow.clockwise") { Task { await list.tryAgain(artists, model: model) } }.buttonStyle(.borderedProminent)
             }.listRowSeparator(.hidden)
+        case .ready where list.count == 0 && list.query?.text.isEmpty == false: NoMatchesView(query: query).listRowSeparator(.hidden)
         case .ready where list.count == 0: noArtists
         case .ready:
             ForEach(list.letters, id: \.letter) { group in
@@ -594,9 +596,11 @@ struct MobileArtistListView: View {
             Capsule().fill(ListenMetrics.surface).frame(width: 140, height: 12)
         }.padding(.vertical, 2).listRowSeparator(.hidden).accessibilityHidden(true)
     }
+    private struct FilterKey: Equatable { let text: String; let needed: Bool }
+    /// For a server without whole lists.
     private func runFilter() async {
         let text = query
-        guard !text.isEmpty else { filtered = nil; filterFailure = nil; return }
+        guard !whole, !text.isEmpty else { filtered = nil; filterFailure = nil; return }
         filtered = nil; filterFailure = nil
         do {
             try await Task.sleep(for: .milliseconds(300))

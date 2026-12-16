@@ -211,10 +211,35 @@ public struct SearchResults: Decodable, Sendable {
     public let tracks: [Track]
     /// Hits in stored lyrics (server 1.11, `search.lyrics`); empty from older servers.
     public let lyrics: [LyricsHit]
-    public init(artists: [Artist], releases: [Release], tracks: [Track], lyrics: [LyricsHit] = []) {
-        self.artists = artists; self.releases = releases; self.tracks = tracks; self.lyrics = lyrics
+    /// Groups with further hits; nil from servers without `search.more`.
+    public let hasMore: More?
+    public struct More: Decodable, Equatable, Sendable {
+        public let artists: Bool, releases: Bool, tracks: Bool
+        public init(artists: Bool, releases: Bool, tracks: Bool) { self.artists = artists; self.releases = releases; self.tracks = tracks }
     }
-    enum CodingKeys: String, CodingKey { case artists, releases, tracks, lyrics }
+    public init(artists: [Artist], releases: [Release], tracks: [Track], lyrics: [LyricsHit] = [], hasMore: More? = nil) {
+        self.artists = artists; self.releases = releases; self.tracks = tracks; self.lyrics = lyrics; self.hasMore = hasMore
+    }
+    /// No name contains the text. It may still be in lyrics.
+    public var namesNothing: Bool { artists.isEmpty && releases.isEmpty && tracks.isEmpty }
+    /// Hits of the copy on the device, completed by what only the server knows:
+    /// lyrics, and tracks by their ISRC. Groups with hits stay as they are,
+    /// because somebody may be about to tap one.
+    public func completed(by server: SearchResults) -> SearchResults {
+        SearchResults(artists: artists.isEmpty ? server.artists : artists, releases: releases.isEmpty ? server.releases : releases,
+                      tracks: tracks.isEmpty ? server.tracks : tracks, lyrics: server.lyrics,
+                      hasMore: .init(artists: (artists.isEmpty ? server.hasMore : hasMore)?.artists ?? false,
+                                     releases: (releases.isEmpty ? server.hasMore : hasMore)?.releases ?? false,
+                                     tracks: (tracks.isEmpty ? server.hasMore : hasMore)?.tracks ?? false))
+    }
+    /// The same hits with lyrics found for a shorter text, as far as they also
+    /// contain the longer one: they stay on screen until the server has answered.
+    public func keeping(_ earlier: [LyricsHit], for text: String) -> SearchResults {
+        let folded = LibraryText.fold(text)
+        return SearchResults(artists: artists, releases: releases, tracks: tracks,
+                             lyrics: folded.isEmpty ? [] : earlier.filter { LibraryText.fold($0.snippet).contains(folded) }, hasMore: hasMore)
+    }
+    enum CodingKeys: String, CodingKey { case artists, releases, tracks, lyrics, hasMore }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         // Go writes an empty group as null.
@@ -224,6 +249,7 @@ public struct SearchResults: Decodable, Sendable {
         // Optional and new: an unreadable lyrics group only hides those hits.
         let lyrics = (try? c.decodeIfPresent([LyricsHit].self, forKey: .lyrics)) ?? nil
         self.lyrics = lyrics ?? []
+        hasMore = (try? c.decodeIfPresent(More.self, forKey: .hasMore)) ?? nil
     }
 }
 public struct Lyrics: Decodable, Sendable { public let state: String; public let content: String? }

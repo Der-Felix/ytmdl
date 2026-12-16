@@ -39,6 +39,12 @@ enum LibraryID {
             }
         }
     }
+    /// An id as SQLite sorts it: texts before bytes, each byte by byte.
+    struct Order: Comparable {
+        private let packed: Bool, bytes: [UInt8]
+        init(_ statement: SQLiteStatement, _ column: Int32) { packed = statement.isBlob(column); bytes = statement.bytes(column) { Array($0) } }
+        static func < (a: Order, b: Order) -> Bool { a.packed != b.packed ? b.packed : a.bytes.lexicographicallyPrecedes(b.bytes) }
+    }
 }
 
 /// What a copy holds and how it came about, for the settings.
@@ -57,7 +63,7 @@ public struct LibraryCopyInfo: Equatable, Sendable {
 /// complete: every copy is a file of its own with a higher number.
 public actor LibraryCopyWriter {
     /// Raised when a table changes; a copy of another version is fetched anew.
-    static let schemaVersion: Int64 = 1
+    static let schemaVersion: Int64 = 2
 
     private let directory: URL
     private struct File { let url: URL, number: Int, database: SQLiteDatabase, complete: Bool }
@@ -242,6 +248,8 @@ enum LibrarySchema {
     /// Text is compared byte by byte as UTF-8, which is the server's order of
     /// the sort keys. Unknown numbers are 0 as on the server. `n` is a row's
     /// own number here; lists are made of it. An id is `ANY`: see `LibraryID`.
+    /// Searches read the `_search` tables from front to back, so those hold
+    /// nothing but what decides over a hit: its folded names, date and id.
     static let tables = """
         CREATE TABLE state (key TEXT PRIMARY KEY, value ANY) STRICT, WITHOUT ROWID;
         CREATE TABLE artists (
@@ -260,7 +268,13 @@ enum LibrarySchema {
             track_number INTEGER NOT NULL, duration_ms INTEGER NOT NULL, year INTEGER NOT NULL, lyrics_state TEXT,
             codec TEXT, title_key TEXT NOT NULL, album_key TEXT NOT NULL, artist_key TEXT NOT NULL, created_at INTEGER NOT NULL
         ) STRICT;
-        """
+        """ + [LibraryQuery.List.artists, .releases, .tracks].map { list in """
+
+        CREATE TABLE \(list.rawValue)_search (
+            n INTEGER PRIMARY KEY, created_at INTEGER NOT NULL, id ANY NOT NULL, search TEXT NOT NULL
+        ) STRICT;
+        CREATE TRIGGER \(list.rawValue)_gone AFTER DELETE ON \(list.rawValue) BEGIN DELETE FROM \(list.rawValue)_search WHERE n = OLD.n; END;
+        """ }.joined()
     /// One for every order the app offers, and those the filters need.
     static let indexes = """
         CREATE INDEX artists_name ON artists (sort_key, id);
@@ -280,7 +294,32 @@ enum LibrarySchema {
 }
 
 enum LibraryRows {
+    /// The folded names of a row, each between a mark of its own and an end, as
+    /// in the server's search columns. Folded text contains neither.
+    static let title = UInt8(ascii: "\t"), artist: UInt8 = 0x0b, album: UInt8 = 0x0c, end = UInt8(ascii: "\n")
     static func store(_ page: LibraryChangesPage, in database: SQLiteDatabase) throws {
+        // Albums and artists repeat from title to title.
+        var known: [String: [UInt8]] = [:]
+        func names(_ title: String, _ others: (UInt8, String?)...) -> SQLiteValue {
+            var bytes = [Self.title] + LibraryText.fold(title).utf8 + [end]
+            for (mark, name) in others {
+                let name = name ?? ""
+                let folded = known[name] ?? Array(LibraryText.fold(name).utf8)
+                known[name] = folded
+                bytes += [mark] + folded + [end]
+            }
+            return .text(String(decoding: bytes, as: UTF8.self))
+        }
+        func search(_ list: LibraryQuery.List) throws -> SQLiteStatement {
+            try database.statement("INSERT OR REPLACE INTO \(list.rawValue)_search (n, created_at, id, search) VALUES (?, ?, ?, ?)")
+        }
+        /// Stores a row and answers with its number.
+        func insert(_ statement: SQLiteStatement, _ values: [SQLiteValue]) throws -> SQLiteValue {
+            try statement.bind(values)
+            defer { statement.reset() }
+            guard try statement.step() else { throw SQLiteError(21 /* SQLITE_MISUSE */) }
+            return .int(statement.int(0))
+        }
         func run(_ statement: SQLiteStatement, _ values: [SQLiteValue]) throws {
             try statement.bind(values)
             while try statement.step() {}
@@ -290,37 +329,46 @@ enum LibraryRows {
         func number(_ value: Int?) -> SQLiteValue { .int(Int64(value ?? 0)) }
 
         if !page.artists.isEmpty {
-            let insert = try upsert(database, "artists", ["id", "name", "sort_key", "genres", "cover_hash", "created_at"])
+            let main = try upsert(database, "artists", ["id", "name", "sort_key", "genres", "cover_hash", "created_at"])
+            let index = try search(.artists)
             let forget = try database.statement("DELETE FROM artist_genres WHERE artist_id = ?")
             let genre = try database.statement("INSERT OR IGNORE INTO artist_genres (genre, artist_id) VALUES (?, ?)")
             for artist in page.artists {
                 let id = LibraryID.value(artist.id)
                 let genres = artist.genres ?? []
-                try run(insert, [id, .text(artist.name), .text(artist.sortKey), genres.isEmpty ? .null : .text(strings(genres)),
-                                 text(artist.coverHash), .int(LibraryTime.microseconds(artist.createdAt))])
+                let created = SQLiteValue.int(LibraryTime.microseconds(artist.createdAt))
+                let row = try insert(main, [id, .text(artist.name), .text(artist.sortKey), genres.isEmpty ? .null : .text(strings(genres)),
+                                              text(artist.coverHash), created])
+                try run(index, [row, created, id, names(artist.name)])
                 try run(forget, [id])
                 for name in genres { try run(genre, [.text(name.lowercased()), id]) }
             }
         }
         if !page.releases.isEmpty {
-            let insert = try upsert(database, "releases", ["id", "artist_id", "title", "album_artist", "release_type", "year",
+            let index = try search(.releases)
+            let main = try upsert(database, "releases", ["id", "artist_id", "title", "album_artist", "release_type", "year",
                                                            "title_key", "artist_key", "cover_hash", "created_at"])
             for release in page.releases {
-                try run(insert, [LibraryID.value(release.id), LibraryID.value(release.artistID), .text(release.title), .text(release.albumArtist ?? ""),
-                                 text(release.releaseType), number(release.year), .text(release.titleKey), .text(release.artistKey),
-                                 text(release.coverHash), .int(LibraryTime.microseconds(release.createdAt))])
+                let id = LibraryID.value(release.id), created = SQLiteValue.int(LibraryTime.microseconds(release.createdAt))
+                let row = try insert(main, [id, LibraryID.value(release.artistID), .text(release.title), .text(release.albumArtist ?? ""),
+                                              text(release.releaseType), number(release.year), .text(release.titleKey), .text(release.artistKey),
+                                              text(release.coverHash), created])
+                try run(index, [row, created, id, names(release.title, (Self.artist, release.albumArtist))])
             }
         }
         if !page.tracks.isEmpty {
-            let insert = try upsert(database, "tracks", ["id", "release_id", "artist_id", "title", "artists", "album", "album_artist",
+            let index = try search(.tracks)
+            let main = try upsert(database, "tracks", ["id", "release_id", "artist_id", "title", "artists", "album", "album_artist",
                                                          "disc_number", "track_number", "duration_ms", "year", "lyrics_state", "codec",
                                                          "title_key", "album_key", "artist_key", "created_at"])
             for track in page.tracks {
-                try run(insert, [LibraryID.value(track.id), LibraryID.value(track.releaseID), LibraryID.value(track.artistID), .text(track.title),
+                let id = LibraryID.value(track.id), created = SQLiteValue.int(LibraryTime.microseconds(track.createdAt))
+                let row = try insert(main, [id, LibraryID.value(track.releaseID), LibraryID.value(track.artistID), .text(track.title),
                                  track.artists.map { .text(strings($0)) } ?? .null, .text(track.album ?? ""), .text(track.albumArtist ?? ""),
                                  number(track.discNumber), number(track.trackNumber), number(track.durationMs), number(track.year),
                                  text(track.lyricsState), text(track.codec), .text(track.titleKey), .text(track.albumKey ?? ""),
-                                 .text(track.artistKey ?? ""), .int(LibraryTime.microseconds(track.createdAt))])
+                                 .text(track.artistKey ?? ""), created])
+                try run(index, [row, created, id, names(track.title, (Self.artist, track.albumArtist), (Self.album, track.album))])
             }
         }
         for (table, ids) in [("artists", page.deleted?.artists), ("releases", page.deleted?.releases), ("tracks", page.deleted?.tracks)] {
@@ -332,7 +380,7 @@ enum LibraryRows {
     }
     private static func upsert(_ database: SQLiteDatabase, _ table: String, _ columns: [String]) throws -> SQLiteStatement {
         try database.statement("INSERT INTO \(table) (\(columns.joined(separator: ", "))) VALUES (\(columns.map { _ in "?" }.joined(separator: ", "))) "
-            + "ON CONFLICT (id) DO UPDATE SET " + columns.dropFirst().map { "\($0) = excluded.\($0)" }.joined(separator: ", "))
+            + "ON CONFLICT (id) DO UPDATE SET " + columns.dropFirst().map { "\($0) = excluded.\($0)" }.joined(separator: ", ") + " RETURNING n")
     }
     static func strings(_ values: [String]) -> String {
         (try? JSONEncoder().encode(values)).map { String(decoding: $0, as: UTF8.self) } ?? "[]"

@@ -428,9 +428,10 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         // The order or the account may change between the lists.
         var current: Bool { librarySource?.key == source.key }
         Task {
-            await artistList.show(LibraryQuery(.artists, sort: .name), from: source, model: self)
+            // With the text of a filter that is open.
+            await artistList.show(.artists(text: artistList.wanted?.text ?? ""), from: source, model: self)
             guard current else { return }
-            await albumList.show(.albums(sort: albumSort, genre: genre), from: source, model: self)
+            await albumList.show(.albums(sort: albumSort, genre: genre, text: albumList.wanted?.text ?? ""), from: source, model: self)
             guard current else { return }
             let order = LibraryTrackOrder(rawValue: UserDefaults.standard.string(forKey: LibraryTrackOrder.key) ?? "") ?? .recent
             await trackList.show(order.query, from: source, model: self)
@@ -472,9 +473,32 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         albumSort = sort; LibraryPreferences.setSort(sort)
         await filterGenre(genre)
     }
+    /// The search answers from the copy, without a pause while typing.
+    var searchesCopy: Bool { !offlineMode && client != nil && localLibrary.search != nil }
+    /// One letter is enough where nobody has to be asked.
+    var shortestSearch: Int { searchesCopy ? 1 : 2 }
+    /// Hits per group.
+    nonisolated static let searchLimit = 25
+    /// Names from the copy; nil without one.
+    func searchCopy(_ value: String) async throws -> SearchResults? {
+        guard searchesCopy, let reader = localLibrary.search else { return nil }
+        do { return try await Self.search(reader, value) }
+        catch let error as SQLiteError { localLibrary.readingFailed(error); return nil }
+    }
+    /// Not on the main thread, and cancelled with the task that asks.
+    @concurrent private static func search(_ reader: LibraryReader, _ value: String) async throws -> SearchResults {
+        try Task.checkCancellation()
+        return try reader.search(value, limit: searchLimit)
+    }
+    /// Names from the copy, or from the server where the copy has none.
     func search(_ value: String) async throws -> SearchResults? {
+        if let found = try await searchCopy(value), !found.namesNothing { return found }
+        return try await searchServer(value)
+    }
+    /// The server's search, which also looks into lyrics.
+    func searchServer(_ value: String) async throws -> SearchResults? {
         guard let client, value.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 else { return nil }
-        let result: SearchResults = try await client.get("/library/search", query: [.init(name: "q", value: value), .init(name: "limit", value: "25")])
+        let result: SearchResults = try await client.get("/library/search", query: [.init(name: "q", value: value), .init(name: "limit", value: String(Self.searchLimit))])
         try Task.checkCancellation()
         guard self.client === client else { throw CancellationError() }
         return result
