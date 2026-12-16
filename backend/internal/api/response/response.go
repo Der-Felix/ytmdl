@@ -36,10 +36,19 @@ type Meta struct {
 	Offset int `json:"offset,omitempty"`
 }
 
+// WindowMeta describes a page of a list read by position: what follows it, and
+// never a total.
+type WindowMeta struct {
+	Count   int    `json:"count"`
+	Limit   int    `json:"limit"`
+	HasMore bool   `json:"has_more"`
+	Next    string `json:"next,omitempty"`
+}
+
 // envelope is the successful answer shape.
 type envelope struct {
-	Data any   `json:"data"`
-	Meta *Meta `json:"meta,omitempty"`
+	Data any `json:"data"`
+	Meta any `json:"meta,omitempty"`
 }
 
 // errorEnvelope is the failure answer shape.
@@ -95,6 +104,11 @@ func NoContent(w http.ResponseWriter) {
 // List writes a successful list answer including its meta block.
 func List(w http.ResponseWriter, data any, meta Meta) {
 	JSON(w, http.StatusOK, envelope{Data: data, Meta: &meta})
+}
+
+// Window writes a page of a list read by position.
+func Window(w http.ResponseWriter, data any, meta WindowMeta) {
+	JSON(w, http.StatusOK, envelope{Data: data, Meta: meta})
 }
 
 // Error writes an application error with the status its code maps to.

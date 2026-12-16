@@ -262,6 +262,9 @@ func NewRouter(opts RouterOptions) (http.Handler, error) {
 					library.Head("/"+kind+"/{id}/cover/{size}", h.LibraryCover(kind))
 				}
 				library.Get("/search", h.LibrarySearch)
+				for _, kind := range []string{"artists", "releases", "tracks"} {
+					library.Get("/index/"+kind, h.LibraryListIndex(kind))
+				}
 				library.Get("/artists", h.LibraryArtists)
 				library.Get("/artists/{id}", h.LibraryArtistDetail)
 				library.Get("/artists/{id}/top-tracks", h.LibraryArtistTopTracks)

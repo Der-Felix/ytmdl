@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -18,13 +19,78 @@ import (
 
 // LibraryArtists answers GET /library/artists.
 func (h *Handlers) LibraryArtists(w http.ResponseWriter, r *http.Request) {
-	limit, offset, err := pagination(r, 24, 120)
+	list(w, r, 24, 120, artistFilter, h.deps.Catalog.ListArtistsFiltered, h.deps.Catalog.ArtistWindow)
+}
+
+// list answers a library list: by offset with the total, or, when the request
+// has the parameter after, the rows behind that position without counting.
+func list[F, T any](w http.ResponseWriter, r *http.Request, defaultLimit, maxLimit int,
+	parse func(r *http.Request, limit, offset int) (F, error),
+	byOffset func(context.Context, F) ([]T, int, error),
+	byPosition func(context.Context, F) ([]T, repository.Window, error),
+) {
+	limit, offset, err := pagination(r, defaultLimit, maxLimit)
 	if err != nil {
 		response.Error(w, r, err)
 		return
 	}
+	filter, err := parse(r, limit, offset)
+	if err != nil {
+		response.Error(w, r, err)
+		return
+	}
+	if !r.URL.Query().Has("after") {
+		items, total, err := byOffset(r.Context(), filter)
+		if err != nil {
+			response.Error(w, r, err)
+			return
+		}
+		response.List(w, items, response.Meta{Count: len(items), Total: total, Limit: limit, Offset: offset})
+		return
+	}
+	if offset > repository.MaxSkip {
+		response.Error(w, r, apperr.Newf(apperr.CodeInvalidRequest, "offset must be at most %d together with after.", repository.MaxSkip))
+		return
+	}
+	items, window, err := byPosition(r.Context(), filter)
+	if err != nil {
+		response.Error(w, r, err)
+		return
+	}
+	response.Window(w, items, response.WindowMeta{Count: len(items), Limit: limit, HasMore: window.More, Next: window.Next})
+}
 
-	filter := repository.ArtistListFilter{
+// LibraryListIndex answers GET /library/index/{artists|releases|tracks}.
+func (h *Handlers) LibraryListIndex(kind string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var index *repository.ListIndex
+		var err error
+		switch kind {
+		case "artists":
+			index, err = indexOf(r, artistFilter, h.deps.Catalog.ArtistListIndex)
+		case "releases":
+			index, err = indexOf(r, releaseFilter, h.deps.Catalog.ReleaseListIndex)
+		default:
+			index, err = indexOf(r, trackFilter, h.deps.Catalog.TrackListIndex)
+		}
+		if err != nil {
+			response.Error(w, r, err)
+			return
+		}
+		response.Data(w, http.StatusOK, index)
+	}
+}
+
+func indexOf[F any](r *http.Request, parse func(r *http.Request, limit, offset int) (F, error), read func(context.Context, F) (*repository.ListIndex, error)) (*repository.ListIndex, error) {
+	filter, err := parse(r, 0, 0)
+	if err != nil {
+		return nil, err
+	}
+	return read(r.Context(), filter)
+}
+
+func artistFilter(r *http.Request, limit, offset int) (repository.ArtistListFilter, error) {
+	return repository.ArtistListFilter{
 		Genre:        queryString(r, "genre"),
 		GenreMissing: queryString(r, "genre_missing") == "true",
 		Query:        queryString(r, "q"),
@@ -32,14 +98,67 @@ func (h *Handlers) LibraryArtists(w http.ResponseWriter, r *http.Request) {
 		Order:        queryString(r, "order"),
 		Limit:        limit,
 		Offset:       offset,
-	}
+		After:        queryString(r, "after"),
+	}, nil
+}
 
-	artists, total, err := h.deps.Catalog.ListArtistsFiltered(r.Context(), filter)
-	if err != nil {
-		response.Error(w, r, err)
-		return
+func yearOf(r *http.Request) (int, error) {
+	raw := queryString(r, "year")
+	if raw == "" {
+		return 0, nil
 	}
-	response.List(w, artists, response.Meta{Count: len(artists), Total: total, Limit: limit, Offset: offset})
+	year, err := strconv.Atoi(raw)
+	if err != nil || year < 0 || year > 9999 {
+		return 0, apperr.Newf(apperr.CodeInvalidRequest, "Ungültiges Jahr: %q.", raw)
+	}
+	return year, nil
+}
+
+func releaseFilter(r *http.Request, limit, offset int) (repository.ReleaseListFilter, error) {
+	year, err := yearOf(r)
+	return repository.ReleaseListFilter{
+		Genre:        queryString(r, "genre"),
+		GenreMissing: queryString(r, "genre_missing") == "true",
+		Query:        queryString(r, "q"),
+		ArtistID:     queryString(r, "artist_id"),
+		ReleaseType:  queryString(r, "release_type"),
+		Year:         year,
+		InLibrary:    queryString(r, "in_library") == "true",
+		Sort:         queryString(r, "sort"),
+		Order:        queryString(r, "order"),
+		Limit:        limit,
+		Offset:       offset,
+		After:        queryString(r, "after"),
+	}, err
+}
+
+func trackFilter(r *http.Request, limit, offset int) (repository.TrackListFilter, error) {
+	year, err := yearOf(r)
+	if err != nil {
+		return repository.TrackListFilter{}, err
+	}
+	filter := repository.TrackListFilter{
+		Genre:        queryString(r, "genre"),
+		GenreMissing: queryString(r, "genre_missing") == "true",
+		Query:        queryString(r, "q"),
+		ArtistID:     queryString(r, "artist_id"),
+		ReleaseID:    queryString(r, "release_id"),
+		LyricsState:  queryString(r, "lyrics_state"),
+		Year:         year,
+		Sort:         queryString(r, "sort"),
+		Order:        queryString(r, "order"),
+		Limit:        limit,
+		Offset:       offset,
+		After:        queryString(r, "after"),
+	}
+	if fav := strings.ToLower(queryString(r, "favorite")); fav == "true" || fav == "1" {
+		user := middleware.UserFromContext(r.Context())
+		if user == nil {
+			return filter, apperr.New(apperr.CodeUnauthenticated, "Authentifizierung erforderlich für Favoriten-Filter.")
+		}
+		filter.FavoriteOnly, filter.UserID = true, user.ID
+	}
+	return filter, nil
 }
 
 // LibraryArtistDetail answers GET /library/artists/{id}.
@@ -60,42 +179,7 @@ func (h *Handlers) LibraryArtistDetail(w http.ResponseWriter, r *http.Request) {
 
 // LibraryReleases answers GET /library/releases.
 func (h *Handlers) LibraryReleases(w http.ResponseWriter, r *http.Request) {
-	limit, offset, err := pagination(r, 24, 120)
-	if err != nil {
-		response.Error(w, r, err)
-		return
-	}
-
-	var year int
-	if rawYear := queryString(r, "year"); rawYear != "" {
-		y, err := strconv.Atoi(rawYear)
-		if err != nil || y < 0 {
-			response.Error(w, r, apperr.Newf(apperr.CodeInvalidRequest, "Invalid year: %q.", rawYear))
-			return
-		}
-		year = y
-	}
-
-	filter := repository.ReleaseListFilter{
-		Genre:        queryString(r, "genre"),
-		GenreMissing: queryString(r, "genre_missing") == "true",
-		Query:        queryString(r, "q"),
-		ArtistID:     queryString(r, "artist_id"),
-		ReleaseType:  queryString(r, "release_type"),
-		Year:         year,
-		InLibrary:    queryString(r, "in_library") == "true",
-		Sort:         queryString(r, "sort"),
-		Order:        queryString(r, "order"),
-		Limit:        limit,
-		Offset:       offset,
-	}
-
-	releases, total, err := h.deps.Catalog.ListReleasesFiltered(r.Context(), filter)
-	if err != nil {
-		response.Error(w, r, err)
-		return
-	}
-	response.List(w, releases, response.Meta{Count: len(releases), Total: total, Limit: limit, Offset: offset})
+	list(w, r, 24, 120, releaseFilter, h.deps.Catalog.ListReleasesFiltered, h.deps.Catalog.ReleaseWindow)
 }
 
 // LibraryReleaseDetail answers GET /library/releases/{id}.
@@ -116,62 +200,7 @@ func (h *Handlers) LibraryReleaseDetail(w http.ResponseWriter, r *http.Request) 
 
 // LibraryTracks answers GET /library/tracks.
 func (h *Handlers) LibraryTracks(w http.ResponseWriter, r *http.Request) {
-	limit, offset, err := pagination(r, 50, 100)
-	if err != nil {
-		response.Error(w, r, err)
-		return
-	}
-
-	q := queryString(r, "q")
-	if len(q) > 200 {
-		response.Error(w, r, apperr.New(apperr.CodeInvalidRequest, "Suchbegriff darf maximal 200 Zeichen lang sein."))
-		return
-	}
-
-	var year int
-	if rawYear := queryString(r, "year"); rawYear != "" {
-		y, err := strconv.Atoi(rawYear)
-		if err != nil || y < 0 {
-			response.Error(w, r, apperr.Newf(apperr.CodeInvalidRequest, "Ungültiges Jahr: %q.", rawYear))
-			return
-		}
-		year = y
-	}
-
-	var favoriteOnly bool
-	var userID string
-	if fav := strings.ToLower(queryString(r, "favorite")); fav == "true" || fav == "1" {
-		user := middleware.UserFromContext(r.Context())
-		if user == nil {
-			response.Fail(w, r, apperr.CodeUnauthenticated, "Authentifizierung erforderlich für Favoriten-Filter.")
-			return
-		}
-		favoriteOnly = true
-		userID = user.ID
-	}
-
-	filter := repository.TrackListFilter{
-		Genre:        queryString(r, "genre"),
-		GenreMissing: queryString(r, "genre_missing") == "true",
-		Query:        q,
-		ArtistID:     queryString(r, "artist_id"),
-		ReleaseID:    queryString(r, "release_id"),
-		LyricsState:  queryString(r, "lyrics_state"),
-		Year:         year,
-		FavoriteOnly: favoriteOnly,
-		UserID:       userID,
-		Sort:         queryString(r, "sort"),
-		Order:        queryString(r, "order"),
-		Limit:        limit,
-		Offset:       offset,
-	}
-
-	tracks, total, err := h.deps.Catalog.ListTracksFiltered(r.Context(), filter)
-	if err != nil {
-		response.Error(w, r, err)
-		return
-	}
-	response.List(w, tracks, response.Meta{Count: len(tracks), Total: total, Limit: limit, Offset: offset})
+	list(w, r, 50, 100, trackFilter, h.deps.Catalog.ListTracksFiltered, h.deps.Catalog.TrackWindow)
 }
 
 // LibraryTrackDetail answers GET /library/tracks/{id}.
