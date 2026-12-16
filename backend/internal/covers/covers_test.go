@@ -45,7 +45,10 @@ func (m *memoryStore) RecordCover(_ context.Context, kind, id string, known Know
 	return nil
 }
 
-func (m *memoryStore) ForgetCover(_ context.Context, kind, id string) ([]string, error) {
+func (m *memoryStore) ForgetCover(ctx context.Context, kind, id string) ([]string, error) {
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	known, ok := m.known[kind+id]
@@ -129,6 +132,27 @@ func replaced(t *testing.T, s *Service, id string) {
 	t.Helper()
 	if err := s.Replace(context.Background(), "releases", id, func() error { return nil }); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestReplaceCleansUpForAClientThatIsGone: the request ends right after the
+// cover was replaced.
+func TestReplaceCleansUpForAClientThatIsGone(t *testing.T) {
+	s, store, _ := setup(t, jpegOf(t, picture(600, 600, 10)))
+	if _, err := s.Get(context.Background(), "releases", "r1", 128, ""); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	if err := s.Replace(ctx, "releases", "r1", func() error {
+		// Another request still records the old cover.
+		_, err := s.Get(context.Background(), "releases", "r1", 128, "")
+		cancel()
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if files := cacheFiles(t, s); len(files) != 0 || len(store.known) != 0 {
+		t.Fatalf("left behind: %v, %d records", files, len(store.known))
 	}
 }
 

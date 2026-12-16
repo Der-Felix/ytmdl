@@ -212,8 +212,10 @@ func (s *Service) Get(ctx context.Context, kind, id string, size int, hash strin
 		if err := s.convert.Acquire(ctx, 1); err != nil {
 			return Image{}, err
 		}
-		result.Data, err = shrink(original, size)
-		s.convert.Release(1)
+		result.Data, err = func() ([]byte, error) {
+			defer s.convert.Release(1)
+			return shrink(original, size)
+		}()
 		if err != nil {
 			s.logger.Debug("cover could not be converted", logging.KeyOperation, "covers", logging.KeyError, err.Error())
 			return Image{}, errNoCover

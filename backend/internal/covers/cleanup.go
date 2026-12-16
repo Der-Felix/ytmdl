@@ -28,6 +28,9 @@ func (s *Service) Replace(ctx context.Context, kind, id string, change func() er
 	}
 	before := s.forget(ctx, kind, id)
 	err := change()
+	// What was changed has to be cleaned up even if the client is gone.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
 	// Somebody may have asked for the old cover in the meantime.
 	s.discard(ctx, append(before, s.forget(ctx, kind, id)...))
 	return err
