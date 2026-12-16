@@ -52,6 +52,12 @@ type ServerConfig struct {
 	MaxRequestBytes int64         `yaml:"max_request_bytes"`
 	CookieSecure    bool          `yaml:"cookie_secure"`
 	TrustedProxies  []string      `yaml:"trusted_proxies"`
+	// HSTSMaxAge is the max-age, in seconds, of the Strict-Transport-Security
+	// header the backend's own listener sends with responses to requests that
+	// arrived over HTTPS. 0, the default, sends no header. It matters only
+	// where the backend serves the browser itself (the single image); in the
+	// two-image deployment the frontend's NGINX_HSTS_MAX_AGE decides.
+	HSTSMaxAge int64 `yaml:"hsts_max_age"`
 	// WebDir, when set, is a directory holding the built web application
 	// (index.html and assets/). The backend then serves it on its own
 	// listener next to the API, which is what the single-image deployment
@@ -675,6 +681,10 @@ func (c *Config) applyEnv() error {
 	boolean("YTDM_COOKIE_SECURE", &c.Server.CookieSecure)
 	strSlice("YTDM_TRUSTED_PROXIES", &c.Server.TrustedProxies)
 	strSlice("MUSICDL_TRUSTED_PROXIES", &c.Server.TrustedProxies)
+	if _, canonical := lookup("MUSICDL_HSTS_MAX_AGE"); !canonical {
+		num64("YTDM_HSTS_MAX_AGE", &c.Server.HSTSMaxAge)
+	}
+	num64("MUSICDL_HSTS_MAX_AGE", &c.Server.HSTSMaxAge)
 	str("MUSICDL_WEB_DIR", &c.Server.WebDir)
 
 	boolean("MUSICDL_SUBSCRIPTIONS_ENABLED", &c.Subscriptions.Enabled)
@@ -889,6 +899,12 @@ func (c *Config) normalise() error {
 	return nil
 }
 
+// MaxHSTSMaxAge is the largest accepted server.hsts_max_age: two years. A
+// year is what browsers' preload lists ask for; anything far beyond that is a
+// typo (milliseconds instead of seconds), and an HSTS mistake cannot be taken
+// back before max-age runs out in every browser that saw it.
+const MaxHSTSMaxAge = 2 * 365 * 24 * 60 * 60
+
 // Validate rejects configurations the backend cannot run with.
 func (c *Config) Validate() error {
 	var errs []error
@@ -939,6 +955,11 @@ func (c *Config) Validate() error {
 	errs = append(errs, c.Subscriptions.validate()...)
 	errs = append(errs, c.Providers.Deezer.validate()...)
 	errs = append(errs, c.MediaSessions.validate()...)
+	if c.Server.HSTSMaxAge < 0 || c.Server.HSTSMaxAge > MaxHSTSMaxAge {
+		errs = append(errs, fmt.Errorf(
+			"server.hsts_max_age (MUSICDL_HSTS_MAX_AGE) must be between 0 (no header) and %d seconds (two years), got %d",
+			MaxHSTSMaxAge, c.Server.HSTSMaxAge))
+	}
 	if c.Server.MaxRequestBytes < 1024 {
 		errs = append(errs, fmt.Errorf("server.max_request_bytes must be at least 1024, got %d", c.Server.MaxRequestBytes))
 	}

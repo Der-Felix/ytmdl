@@ -21,7 +21,9 @@ Each entry follows **Symptom → Cause → Diagnose → Fix → Verify**.
 - **Fix:** Set a valid `postgres://ytmdl:<pw>@db:5432/ytmdl?sslmode=disable` and
   remove any SQLite variables from `.env`.
 - **Verify:** `curl -fsS 'http://127.0.0.1:8080/api/v1/health?scope=essential'`
-  returns HTTP 200.
+  returns HTTP 200. Without a session the answer names only the status and
+  whether the database answers; the running version comes from
+  `podman compose -f compose.ghcr.yaml exec -T backend /app/musicdl -version`.
 
 ### The setup page refuses the setup token
 
@@ -284,8 +286,13 @@ startup while no account exists.
 # Container-level (never contacts external services)
 curl -fsS 'http://127.0.0.1:8080/api/v1/health?scope=essential'
 
-# Full local diagnostics (adds yt-dlp / ffmpeg / ffprobe checks)
+# Full local diagnostics (adds yt-dlp / ffmpeg / ffprobe checks). Without a
+# session only the status and the database check; sign in (or open
+# Einstellungen in the web app) for version, details and features.
 curl -fsS 'http://127.0.0.1:8080/api/v1/health'
+
+# Running version, without a session
+podman compose -f compose.ghcr.yaml exec -T backend /app/musicdl -version
 
 # Storage (admin session required)
 curl -fsS 'http://127.0.0.1:8080/api/v1/storage/status'

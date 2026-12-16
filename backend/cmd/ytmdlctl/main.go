@@ -297,6 +297,14 @@ Flags:
 		hClient := discovery.NewHealthClient(resolvedURL, version, deps.HTTPClient)
 		backendHealth, _ = hClient.Check(ctx)
 	}
+	// From 1.15 on the health answer names no version without a session; the
+	// running container is asked instead. Older servers name it, and are
+	// never asked.
+	if backendHealth != nil && backendHealth.Version == "" && eng != nil && !composeRes.IsAmbiguous && composeRes.SelectedFile != "" {
+		if running, err := discovery.QueryBackendVersion(ctx, eng, projDir, composeRes.SelectedFile); err == nil {
+			backendHealth.Version = running
+		}
+	}
 
 	// 8. DB schema & queue inspection
 	dbUser := envVars["POSTGRES_USER"]
@@ -363,6 +371,8 @@ Flags:
 		} else {
 			fmt.Fprintf(stdout, "Application:      %s\n", backendHealth.Version)
 		}
+	} else if backendHealth != nil {
+		fmt.Fprintf(stdout, "Application:      %s (configured, running version unknown)\n", configuredVersion)
 	} else {
 		fmt.Fprintf(stdout, "Application:      %s (configured, backend unreachable)\n", configuredVersion)
 	}
@@ -973,6 +983,18 @@ func runUpdateDryRun(ctx context.Context, stdout, stderr io.Writer, projDir, exp
 		hClient := discovery.NewHealthClient(resolvedURL, version, deps.HTTPClient)
 		if bh, hErr := hClient.Check(ctx); hErr == nil {
 			backendHealth = bh
+			// A 1.15 server names no version without a session: ask the
+			// running container. Unknown blocks the update rather than
+			// letting the version comparison below pass unseen.
+			if bh.Version == "" {
+				if eng == nil || selectedFile == "" {
+					blockedReasons = append(blockedReasons, "the running backend version could not be determined: the health answer names none and no container engine is available to ask the backend")
+				} else if running, vErr := discovery.QueryBackendVersion(ctx, eng, projDir, selectedFile); vErr != nil {
+					blockedReasons = append(blockedReasons, fmt.Sprintf("the running backend version could not be determined: %v", vErr))
+				} else {
+					bh.Version = running
+				}
+			}
 			if bh.Status != "ok" {
 				blockedReasons = append(blockedReasons, fmt.Sprintf("backend health is %s", bh.Status))
 			}

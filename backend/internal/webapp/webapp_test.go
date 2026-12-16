@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"compress/gzip"
+	"crypto/tls"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -12,12 +13,14 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
+	"ytdm/backend/internal/api/middleware"
 	"ytdm/backend/internal/api/response"
 )
 
@@ -95,17 +98,34 @@ func serve(h http.Handler, method, target string, header http.Header) *httptest.
 	return rec
 }
 
+// assertSecurityHeaders checks the headers of a web application response.
 func assertSecurityHeaders(t *testing.T, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	assertSecurityHeadersWith(t, rec, DocumentPolicy)
+}
+
+// assertAPISecurityHeaders checks the headers of an API response.
+func assertAPISecurityHeaders(t *testing.T, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	assertSecurityHeadersWith(t, rec, APIPolicy)
+}
+
+func assertSecurityHeadersWith(t *testing.T, rec *httptest.ResponseRecorder, policy string) {
 	t.Helper()
 	want := map[string]string{
 		"X-Frame-Options":         "SAMEORIGIN",
-		"Content-Security-Policy": "frame-ancestors 'self'",
+		"Content-Security-Policy": policy,
 		"X-Content-Type-Options":  "nosniff",
 	}
 	for key, value := range want {
-		if got := rec.Header().Get(key); got != value {
-			t.Errorf("%s = %q, want %q", key, got, value)
+		// Exactly one of each: a second policy would be enforced as well,
+		// and a doubled nosniff is a configuration mistake.
+		if got := rec.Header().Values(key); len(got) != 1 || got[0] != value {
+			t.Errorf("%s = %q, want exactly %q", key, got, value)
 		}
+	}
+	if got := rec.Header().Values("Strict-Transport-Security"); len(got) != 0 {
+		t.Errorf("Strict-Transport-Security = %q without HTTPS or configuration", got)
 	}
 }
 
@@ -391,7 +411,7 @@ func apiStub() http.Handler {
 func newHandler(t *testing.T) http.Handler {
 	t.Helper()
 	_, site := buildSite(t)
-	return Handler(apiStub(), site, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	return Handler(apiStub(), site, slog.New(slog.NewTextHandler(io.Discard, nil)), Options{})
 }
 
 func TestAPIKeepsItsOwnAnswers(t *testing.T) {
@@ -401,7 +421,7 @@ func TestAPIKeepsItsOwnAnswers(t *testing.T) {
 	if health.Code != http.StatusOK || !strings.Contains(health.Body.String(), `"status":"ok"`) {
 		t.Fatalf("health: status = %d, body %q", health.Code, health.Body.String())
 	}
-	assertSecurityHeaders(t, health)
+	assertAPISecurityHeaders(t, health)
 	if health.Header().Get("Cache-Control") == DocumentCacheControl {
 		t.Error("the static cache policy leaked into the API")
 	}
@@ -429,7 +449,7 @@ func TestAPIKeepsItsOwnAnswers(t *testing.T) {
 			if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil || payload.Error.Code != "INVALID_REQUEST" {
 				t.Fatalf("body %q is not the API's JSON error", rec.Body.String())
 			}
-			assertSecurityHeaders(t, rec)
+			assertAPISecurityHeaders(t, rec)
 		})
 	}
 
@@ -578,5 +598,85 @@ func TestAcceptsGzip(t *testing.T) {
 		if got := acceptsGzip(header); got != want {
 			t.Errorf("acceptsGzip(%q) = %v, want %v", header, got, want)
 		}
+	}
+}
+
+// Strict-Transport-Security is sent only when configured and only for a
+// request that really arrived over HTTPS: a TLS connection or a trusted
+// proxy's X-Forwarded-Proto. Static files, API answers and error pages alike
+// carry at most one.
+func TestHSTSOnlyOverHTTPSAndOnlyWhenConfigured(t *testing.T) {
+	middleware.SetTrustedProxies([]string{"172.31.250.0/28"})
+	t.Cleanup(func() { middleware.SetTrustedProxies(nil) })
+	_, site := buildSite(t)
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	on := Handler(apiStub(), site, logger, Options{HSTSMaxAge: 300})
+	off := Handler(apiStub(), site, logger, Options{})
+
+	request := func(target, remote, proto string, secure bool) *http.Request {
+		req := httptest.NewRequest(http.MethodGet, target, nil)
+		req.RemoteAddr = remote
+		if proto != "" {
+			req.Header.Set("X-Forwarded-Proto", proto)
+		}
+		if secure {
+			req.TLS = &tls.ConnectionState{}
+		}
+		return req
+	}
+	targets := []string{"/", "/" + bundleName, "/assets/missing-0000.js", "/api/v1/health", "/api/v1/unknown"}
+	cases := []struct {
+		name    string
+		handler http.Handler
+		remote  string
+		proto   string
+		tls     bool
+		want    bool
+	}{
+		{"trusted proxy says https", on, "172.31.250.2:4000", "https", false, true},
+		{"TLS connection", on, "192.0.2.10:4000", "", true, true},
+		{"plain HTTP", on, "192.0.2.10:4000", "", false, false},
+		{"untrusted peer claims https", on, "192.0.2.10:4000", "https", false, false},
+		{"trusted proxy says http", on, "172.31.250.2:4000", "http", false, false},
+		{"not configured", off, "172.31.250.2:4000", "https", true, false},
+	}
+	for _, tc := range cases {
+		for _, target := range targets {
+			rec := httptest.NewRecorder()
+			tc.handler.ServeHTTP(rec, request(target, tc.remote, tc.proto, tc.tls))
+			got := rec.Header().Values("Strict-Transport-Security")
+			switch {
+			case tc.want && (len(got) != 1 || got[0] != "max-age=300"):
+				t.Errorf("%s %s: Strict-Transport-Security = %q, want exactly max-age=300", tc.name, target, got)
+			case !tc.want && len(got) != 0:
+				t.Errorf("%s %s: Strict-Transport-Security = %q, want none", tc.name, target, got)
+			}
+			if policies := rec.Header().Values("Content-Security-Policy"); len(policies) != 1 {
+				t.Errorf("%s %s: %d Content-Security-Policy headers, want 1", tc.name, target, len(policies))
+			}
+		}
+	}
+}
+
+// The single image (this package) and the frontend image (nginx) must send
+// the same policies. nginx.conf holds them in the $ytmdl_csp map.
+func TestPoliciesMatchNginx(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "frontend", "nginx.conf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	block := regexp.MustCompile(`(?s)map \$uri \$ytmdl_csp \{(.*?)\n\}`).FindSubmatch(raw)
+	if block == nil {
+		t.Fatal("frontend/nginx.conf has no $ytmdl_csp map")
+	}
+	entries := map[string]string{}
+	for _, match := range regexp.MustCompile(`(?m)^\s*(\S+)\s+"([^"]*)";`).FindAllSubmatch(block[1], -1) {
+		entries[string(match[1])] = string(match[2])
+	}
+	if entries["default"] != DocumentPolicy {
+		t.Errorf("nginx document policy\n  %q\ndiffers from DocumentPolicy\n  %q", entries["default"], DocumentPolicy)
+	}
+	if entries["~^/api/"] != APIPolicy {
+		t.Errorf("nginx API policy %q differs from APIPolicy %q", entries["~^/api/"], APIPolicy)
 	}
 }

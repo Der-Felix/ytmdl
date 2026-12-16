@@ -35,8 +35,11 @@ Agreed work that starts when the items above are done.
   - Decide whether opening a playlist should reload every playlist preview.
 - **Smaller findings from the code review that need a decision.**
   - Restarts use up retry attempts of a download.
-  - The health endpoint shows the server version without sign-in; `ytmdlctl` and
-    the Apple app read it.
+  - The health endpoint still names the version to a request without a session
+    whose User-Agent is that of `ytmdlctl` 1.14 or older and whose address is
+    loopback, private or link-local, so those can still
+    update to and roll back from this release. Drop the exception once an older
+    `ytmdlctl` no longer has to be supported.
   - `ytmdlctl recover restore` cannot be reached after a successful update.
   - Database errors are not mapped to specific API errors everywhere.
 - **Security hardening from the December 2026 review.**
@@ -45,8 +48,7 @@ Agreed work that starts when the items above are done.
   - Smaller items: the permissions of the CI token, Dependabot and
     `govulncheck`, container hardening (read-only root file system, dropped
     capabilities), allow-lists for ffmpeg protocols, symlinks in the library,
-    limits on Genius lyrics requests, a Content Security Policy and HSTS, and
-    the web app's offline page.
+    limits on Genius lyrics requests, and the web app's offline page.
 
 ## Later
 

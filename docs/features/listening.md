@@ -16,7 +16,10 @@ A `track` object (written `LibraryTrack` below) is the same object
 
 ## Detecting a server that has these endpoints
 
-`GET /health` (public) lists optional capabilities in `data.features`:
+`GET /health` lists optional capabilities in `data.features` when it is asked
+with a session (any role). Without one the answer has no `features`, no
+`version` and no `uptime_seconds`, so ask after signing in, and ask again after
+signing in anew rather than keeping an answer from before:
 
 ```json
 {"data": {"status": "ok", "version": "…", "uptime_seconds": 42, "checks": {…},

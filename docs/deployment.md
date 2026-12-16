@@ -212,12 +212,22 @@ curl -fsS 'http://127.0.0.1:8080/api/v1/health?scope=essential'
 `ytmdl-db` prüft sich mit `pg_isready`. Der Containercheck des Backends mit
 `scope=essential` prüft nur, ob der Prozess antwortet und ob die
 PostgreSQL-Verbindung funktioniert. Externe Dienste wie Spotify oder
-YouTube Music werden dabei nie angefragt.
+YouTube Music werden dabei nie angefragt. Die Containerchecks werten nur den
+HTTP-Status aus.
 
 `GET /api/v1/health` ohne `scope` ergänzt lokale Diagnosen für `yt-dlp`,
 `ffmpeg` und `ffprobe`. Ein fehlendes Werkzeug ergibt den Status `degraded`,
 aber weiterhin HTTP 200. Nur eine nicht erreichbare Datenbank macht den Check
 mit HTTP 503 ungesund.
+
+Ohne Anmeldung nennt die Antwort nur den Gesamtstatus und ob die Datenbank
+antwortet. Version, Laufzeit, die einzelnen Prüfungen mit ihren Texten und die
+Funktionen des Servers sieht nur, wer angemeldet ist (jede Rolle). Die laufende
+Version zeigt auch das Backend selbst, ohne Konfiguration und Datenbank:
+
+```sh
+podman compose -f compose.ghcr.yaml -f compose.ghcr.podman.yaml exec -T backend /app/musicdl -version
+```
 
 ## Frontend-Proxy und DNS
 
@@ -250,6 +260,17 @@ nginx die Browser-Adresse aus `X-Forwarded-For` und das Schema aus
 `X-Forwarded-Proto`. Ohne Eintrag bleibt es beim bisherigen Verhalten, und alle
 Anmeldeversuche zählen gegen die Adresse des Proxys. Ein Eintrag, der keine
 Adresse ist, beendet den Container beim Start.
+
+Jede Antwort trägt genau eine `Content-Security-Policy`, `X-Frame-Options` und
+`X-Content-Type-Options`. Die Header stehen in einer gemeinsamen Datei
+(`/etc/nginx/ytmdl-security-headers.conf`), die jeder `location`-Block
+einbindet, weil ein `add_header` in einem Block die geerbten verwirft. Für
+`/api/` verwirft nginx die gleichnamigen Header des Backends. Die Richtlinie
+selbst steht in `nginx.conf` (`map $uri $ytmdl_csp`) und muss mit der des
+Backends übereinstimmen; ein Test prüft das. `NGINX_HSTS_MAX_AGE` schaltet
+`Strict-Transport-Security` für Anfragen ein, die über HTTPS über einen Proxy
+aus `NGINX_TRUSTED_PROXIES` kamen; `docker-entrypoint.d/19-hsts.sh` prüft den
+Wert beim Start. Lies vorher [Sicherheit → HSTS](/security#hsts).
 
 `index.html` wird mit `Cache-Control: no-cache, must-revalidate` ausgeliefert,
 die Dateien unter `/assets/` mit `immutable`. Nur die Assets tragen einen

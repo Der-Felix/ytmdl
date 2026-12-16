@@ -38,9 +38,18 @@ def check(condition, message):
         raise SmokeFailure(message)
 
 
+def nginx_policies():
+    # The two Content-Security-Policies as frontend/nginx.conf states them;
+    # the backend's tests hold the single image to the same text.
+    conf = (Path(__file__).resolve().parent.parent / "frontend" / "nginx.conf").read_text()
+    block = re.search(r"map \$uri \$ytmdl_csp \{(.*?)\n\}", conf, re.S).group(1)
+    entries = dict(re.findall(r'^\s*(\S+)\s+"([^"]*)";', block, re.M))
+    return entries["default"], entries["~^/api/"]
+
+
+DOCUMENT_POLICY, API_POLICY = nginx_policies()
 SECURITY_HEADERS = {
     "X-Frame-Options": "SAMEORIGIN",
-    "Content-Security-Policy": "frame-ancestors 'self'",
     "X-Content-Type-Options": "nosniff",
 }
 SHELL_CACHE = "no-cache, must-revalidate"
@@ -148,9 +157,12 @@ def smoke(args):
         check(libraries is not None and re.search(r"(?:^|, )yt_dlp_ejs-\d", libraries.group(1)),
               "yt-dlp does not load the EJS challenge solver (yt_dlp_ejs).")
 
-    def check_security_headers(headers, what):
-        for name, value in SECURITY_HEADERS.items():
-            check(headers.get(name) == value, what + " lacks " + name + ": " + value)
+    def check_security_headers(headers, what, policy=DOCUMENT_POLICY):
+        # Exactly one of each: a second policy would be enforced as well.
+        for name, value in {**SECURITY_HEADERS, "Content-Security-Policy": policy}.items():
+            check(headers.get_all(name) == [value], what + " must carry exactly one " + name + ": " + value)
+        check(not headers.get_all("Strict-Transport-Security"),
+              what + " carries Strict-Transport-Security without HTTPS or configuration.")
 
     def check_web_contract():
         status, headers, shell = fetch("/")
@@ -177,23 +189,42 @@ def smoke(args):
 
         status, headers, body = fetch("/assets/smoke-missing-0000.js")
         check(status == 404 and b'id="root"' not in body, "A missing asset must be a 404, not the shell.")
+        check_security_headers(headers, "A missing asset")
 
+        status, headers, body = fetch("/offline-sw.js")
+        check(status == 200 and b"ytmdl-offline-shell-" in body, "The offline service worker is not served.")
+        check(args.version.encode() not in body, "The public service worker names the release version.")
+        check_security_headers(headers, "The service worker")
+
+        # Without a session the health answer is the overall status and
+        # whether the database answers, nothing more.
         status, headers, body = fetch("/api/v1/health?scope=essential")
-        check(status == 200 and json.loads(body)["data"]["version"] == args.version, "The API health is not served.")
-        check_security_headers(headers, "The API")
+        data = json.loads(body)["data"]
+        check(status == 200 and data.get("status") == "ok", "The API health is not served.")
+        check(sorted(data) == ["checks", "status"] and list(data["checks"]) == ["database"]
+              and data["checks"]["database"] == {"ok": True},
+              "The health answer tells a stranger more than its status and the database check.")
+        check(headers.get("Cache-Control") == "no-store", "The health answer may be cached.")
+        check_security_headers(headers, "The API", API_POLICY)
 
         status, headers, body = fetch("/api/smoke-unknown")
         check(400 <= status < 500, "An unknown API path must be a client error.")
         check(headers.get("Content-Type", "").startswith("application/json") and "error" in json.loads(body),
               "An unknown API path must be answered by the API, not the shell.")
-        check_security_headers(headers, "An API error")
+        check_security_headers(headers, "An API error", API_POLICY)
 
     def healthy():
         try:
             status, payload = request("/api/v1/health?scope=essential")
-            return status == 200 and payload.get("data", {}).get("version") == args.version
+            return status == 200 and payload.get("data", {}).get("status") == "ok"
         except (OSError, urllib.error.URLError):
             return False
+
+    def check_version():
+        # Health names the version only with a session; the binary prints it
+        # and exits without touching configuration or database.
+        check(engine("exec", backend, "/app/musicdl", "-version") == args.version,
+              "The backend does not report the expected version.")
 
     def multipart(data):
         boundary = "ytmdl-smoke-boundary"
@@ -226,7 +257,7 @@ def smoke(args):
             containers.append(container)
             engine(
                 "run", "-d", "--name", container, "--network", ingress,
-                "-e", "NGINX_TRUSTED_PROXIES=" + trusted,
+                "-e", "NGINX_TRUSTED_PROXIES=" + trusted, "-e", "NGINX_HSTS_MAX_AGE=300",
                 "-p", "127.0.0.1::8080", args.frontend,
             )
             engine("network", "connect", echo_network, container)
@@ -241,20 +272,22 @@ def smoke(args):
                 )
                 try:
                     with client.open(req, timeout=15) as response:
-                        seen[:] = [response.read().decode()]
+                        seen[:] = [response.read().decode(), response.headers.get_all("Strict-Transport-Security") or []]
                         return response.status == 200
                 except (OSError, urllib.error.URLError):
                     return False
 
             wait_for(probe, "The frontend did not reach the stand-in backend.")
-            return seen[0].split("|")
+            return seen[0].split("|") + [seen[1]]
 
-        address, scheme = seen_through("frontend-proxied", "0.0.0.0/0")
+        address, scheme, hsts = seen_through("frontend-proxied", "0.0.0.0/0")
         check(address == "198.51.100.7" and scheme == "https",
               "A trusted proxy's forwarded address and scheme did not reach the backend.")
-        address, scheme = seen_through("frontend-direct", "")
+        check(hsts == ["max-age=300"], "HTTPS through a trusted proxy must get exactly one Strict-Transport-Security.")
+        address, scheme, hsts = seen_through("frontend-direct", "")
         check(address != "198.51.100.7" and "," not in address and scheme == "http",
               "Forwarded headers from an untrusted peer reached the backend.")
+        check(hsts == [], "An untrusted peer's X-Forwarded-Proto must not earn Strict-Transport-Security.")
 
     try:
         engine("network", "create", "--internal", network)
@@ -332,6 +365,7 @@ def smoke(args):
             check_forwarded_headers()
             print("PASS: forwarded address and scheme reach the backend from a trusted proxy only", flush=True)
         wait_for(healthy, "Stack did not serve the expected healthy release.")
+        check_version()
         engine("exec", backend, "fpcalc", "-version")
         check(engine("exec", backend, "id", "-u") == "10001", "The backend does not run as UID 10001.")
         print("PASS: release images start with Chromaprint and serve the expected version", flush=True)
@@ -383,6 +417,11 @@ def smoke(args):
             check(status == 400 and payload.get("error", {}).get("code") == "INVALID_REQUEST",
                   "A cookie file above 25 MiB was not rejected by the API.")
         print("PASS: both upload aliases accept 25 MiB and reject larger files", flush=True)
+
+        status, payload = request("/api/v1/health")
+        check(status == 200 and payload["data"].get("version") == args.version
+              and "features" in payload["data"] and "uptime_seconds" in payload["data"],
+              "Signed in, the health answer must carry version, uptime and features.")
 
         check(rejected("/api/v1/media-sessions", b" " * (1024 * 1024 + 1), "application/json", (400,)),
               "Ordinary API requests must retain their 1 MiB body limit.")

@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"crypto/tls"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -307,5 +308,50 @@ func TestClientIPAppendingProxy(t *testing.T) {
 				t.Fatalf("ClientIP = %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+// ArrivedOverHTTPS decides about HSTS. It believes X-Forwarded-Proto only from
+// a trusted proxy, like IsSecure, but MUSICDL_COOKIE_SECURE cannot force it.
+func TestArrivedOverHTTPSIgnoresTheCookieOverride(t *testing.T) {
+	SetTrustedProxies([]string{"172.31.250.0/28"})
+	t.Cleanup(func() { SetTrustedProxies(nil) })
+
+	request := func(remote, proto string) *http.Request {
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		r.RemoteAddr = remote
+		if proto != "" {
+			r.Header.Set("X-Forwarded-Proto", proto)
+		}
+		return r
+	}
+	cases := []struct {
+		name string
+		r    *http.Request
+		want bool
+	}{
+		{"plain HTTP", request("192.0.2.10:1000", ""), false},
+		{"untrusted peer claims https", request("192.0.2.10:1000", "https"), false},
+		{"trusted proxy says https", request("172.31.250.2:1000", "HTTPS"), true},
+		{"trusted proxy says http", request("172.31.250.2:1000", "http"), false},
+		{"loopback says https", request("127.0.0.1:1000", "https"), true},
+	}
+	tlsRequest := request("192.0.2.10:1000", "")
+	tlsRequest.TLS = &tls.ConnectionState{}
+	cases = append(cases, struct {
+		name string
+		r    *http.Request
+		want bool
+	}{"TLS connection", tlsRequest, true})
+
+	for _, tc := range cases {
+		if got := ArrivedOverHTTPS(tc.r); got != tc.want {
+			t.Errorf("%s: ArrivedOverHTTPS = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+	// The cookie override makes IsSecure true for plain HTTP, never this.
+	plain := request("192.0.2.10:1000", "")
+	if !IsSecure(plain, true) || ArrivedOverHTTPS(plain) {
+		t.Fatal("MUSICDL_COOKIE_SECURE must force IsSecure only")
 	}
 }

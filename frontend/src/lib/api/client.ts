@@ -76,6 +76,8 @@ export interface RequestOptions {
   query?: Record<string, string | number | boolean | undefined | null>
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
+  /** The fetch cache mode; the browser's default when absent. */
+  cache?: RequestCache
 }
 
 /** Builds a URL below /api/v1, appending the query parameters that have a value. */
@@ -190,9 +192,10 @@ type SendOutcome<T> =
 
 /** Performs one HTTP round trip, reading the CSRF cookie anew each time. */
 async function send<T>(path: string, options: RequestOptions): Promise<SendOutcome<T>> {
-  const { signal, query, method = 'GET', body } = options
+  const { signal, query, method = 'GET', body, cache } = options
 
   const init: RequestInit = { method, signal, headers: { Accept: 'application/json' } }
+  if (cache) init.cache = cache
   if (method !== 'GET') {
     const csrfToken = getCookie('ytmdl_csrf')
     if (csrfToken) {

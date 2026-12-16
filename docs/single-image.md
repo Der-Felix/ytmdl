@@ -308,9 +308,11 @@ The backend serves the web application with the rules of the frontend image's
 nginx configuration: `/assets/*` cached for a year as `immutable` and answered
 with 404 when missing; every other path the file it names or the application
 shell, with `Cache-Control: no-cache, must-revalidate`; the same security headers
-(`X-Frame-Options`, `Content-Security-Policy: frame-ancestors 'self'`,
-`X-Content-Type-Options`) on every response, the API's included; gzip for the
-same text types. What differs:
+(`X-Frame-Options`, the same `Content-Security-Policy`, `X-Content-Type-Options`)
+once on every response, the API's included (see
+[Users & Security](/security#security-headers)); gzip for the same text types.
+`MUSICDL_HSTS_MAX_AGE` takes the place of the frontend's `NGINX_HSTS_MAX_AGE`.
+What differs:
 
 - A request body over the API's limits (1 MiB in general, 26 MiB for cookie
   uploads, 9 MiB for artwork) is answered by the API with `400`, where nginx

@@ -8,12 +8,16 @@ import (
 	"testing"
 
 	"ytdm/backend/cmd/ytmdlctl/internal/discovery"
+	"ytdm/backend/cmd/ytmdlctl/internal/engine"
+	"ytdm/backend/cmd/ytmdlctl/internal/runner"
 )
 
 func TestCheckBackendHealthSuccess(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("User-Agent") != "ytmdlctl/test-v1" {
-			t.Errorf("User-Agent = %q, want ytmdlctl/test-v1", r.Header.Get("User-Agent"))
+		// Not the bare "ytmdlctl/<word>" of 1.14 and older, to which a newer
+		// server still tells its version.
+		if r.Header.Get("User-Agent") != "ytmdlctl/test-v1 (version-by-exec)" {
+			t.Errorf("User-Agent = %q, want ytmdlctl/test-v1 (version-by-exec)", r.Header.Get("User-Agent"))
 		}
 		if r.URL.Path != "/api/v1/health" {
 			http.NotFound(w, r)
@@ -116,5 +120,49 @@ func TestHealthCrossOriginRedirectRejected(t *testing.T) {
 	_, err := client.Check(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "cross-origin redirect") {
 		t.Errorf("expected cross-origin redirect error, got: %v", err)
+	}
+}
+
+// A 1.15 server tells a client without a session only its status and
+// whether the database answers. That still parses; the version stays empty.
+func TestCheckBackendHealthWithoutVersion(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"data":{"status":"ok","checks":{"database":{"ok":true}}}}`))
+	}))
+	defer server.Close()
+
+	health, err := discovery.NewHealthClient(server.URL, "test", nil).Check(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if health.Status != "ok" || !health.DatabaseHealthy || health.Version != "" {
+		t.Fatalf("health = %+v, want ok, database healthy, no version", health)
+	}
+}
+
+func TestQueryBackendVersion(t *testing.T) {
+	command := []string{"compose", "-f", "compose.yaml", "exec", "-T", "backend", "/app/musicdl", "-version"}
+	cases := []struct {
+		name    string
+		result  *runner.RunResult
+		want    string
+		wantErr bool
+	}{
+		{"release", &runner.RunResult{Stdout: []byte("1.15.0\n")}, "1.15.0", false},
+		{"candidate", &runner.RunResult{Stdout: []byte("1.15.0-rc.1\n")}, "1.15.0-rc.1", false},
+		{"failed", &runner.RunResult{ExitCode: 1, Stdout: []byte("1.15.0\n")}, "", true},
+		{"not a version", &runner.RunResult{Stdout: []byte("starting server\n")}, "", true},
+		{"empty", &runner.RunResult{}, "", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fake := runner.NewFake()
+			fake.Register("docker", command, tc.result, nil)
+			got, err := discovery.QueryBackendVersion(context.Background(), engine.NewDocker(fake), ".", "compose.yaml")
+			if (err != nil) != tc.wantErr || got != tc.want {
+				t.Fatalf("QueryBackendVersion = %q, %v; want %q, error %v", got, err, tc.want, tc.wantErr)
+			}
+		})
 	}
 }
