@@ -100,8 +100,10 @@ struct AppNotice: Identifiable, Equatable, Sendable {
 
     /// Server covers of this session, decoded once at the size they are shown.
     let artworkImages = ArtworkImageCache()
-    /// The copy of the library that lists and searches are read from.
+    /// The copy of the library on this device.
     let localLibrary: LocalLibrary
+    /// The session is being ended: nothing is fetched for it any more.
+    @ObservationIgnored private var signingOut = false
     /// The covers of genre tiles, remembered per account and server.
     let genreArtwork = GenreArtworkStore()
 
@@ -162,7 +164,7 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         let before = serverFeatures
         serverFeatures = health.features; serverVersion = health.version; serverHealthKnown = true
         #if !os(tvOS)
-        if let client, let user { localLibrary.update(client: client, userID: user.id, available: health.features.changes) }
+        if let client, let user, !signingOut { localLibrary.update(client: client, userID: user.id, available: health.features.changes) }
         #endif
         if !health.features.stations { stationPaging = nil }
         if !health.features.statistics { weekStats = nil }
@@ -556,17 +558,27 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         return detail
     }
     func logout() async {
-        guard let client else { return }
+        guard let client, !signingOut else { return }
+        signingOut = true
+        // Leaving the offline mode is no sign-out: the session and the copy stay.
+        let account = offlineMode ? nil : user
+        // Otherwise the sync's next page could come back as an expired session.
+        localLibrary.detach()
         var failure: Error?
         do { if !offlineMode { try await client.mutate("/auth/logout", method: "POST") } }
         catch { failure = error }
-        guard self.client === client else { return }
+        signingOut = false
+        if self.client === client { endSession(client, failure) }
+        // Last, because a run that stores a page cannot be interrupted. Also
+        // when another answer ended the session first, but not below somebody
+        // who signed in again meanwhile.
+        if let account, self.client == nil { await localLibrary.remove(server: client.server, userID: account.id) }
+    }
+    private func endSession(_ client: APIClient, _ error: (any Error)?) {
+        var failure = error
         offline.detach()
-        // From here on no answer of this session is taken over any more.
-        client.invalidate()
-        if let user { await localLibrary.remove(server: client.server, userID: user.id) }
-        guard self.client === client else { return }
         do { if !offlineMode { try client.forget() } } catch { failure = error }
+        client.invalidate()
         offlineMode = false; player.offlineOnly = false
         self.client = nil; user = nil; generation = UUID(); clearLibrary(); player.stop()
         scopeListeningSession()

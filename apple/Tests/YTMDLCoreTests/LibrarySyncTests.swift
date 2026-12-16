@@ -175,6 +175,33 @@ struct LibrarySyncTests {
         #expect(!FileManager.default.fileExists(atPath: directory.path))
     }
 
+    @Test func aFileThatCannotBeOpenedNowIsNoDamagedFile() async throws {
+        let directory = directory(); defer { try? FileManager.default.removeItem(at: directory) }
+        do {
+            let writer = LibraryCopyWriter(directory: directory)
+            try await sync(writer, Server([.page(Self.page(cursor: "1", more: false))])).run()
+        }
+        let file = directory.appendingPathComponent("copy-1.sqlite")
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+        let again = LibraryCopyWriter(directory: directory)
+        await #expect(throws: SQLiteError.self) { try await again.open() }
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        try await again.open()
+        #expect(try await again.cursor == "1")
+    }
+    @Test func replacedCopiesAllGo() async throws {
+        let directory = directory(); defer { try? FileManager.default.removeItem(at: directory) }
+        let writer = LibraryCopyWriter(directory: directory)
+        // Two new copies in a row, without a sync in between that tidies up.
+        for cursor in ["1", "2", "3"] {
+            try await writer.open(); try await writer.startOver()
+            try await writer.store(Self.page(cursor: cursor, more: false)); try await writer.finish()
+        }
+        try await writer.finish()
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path).filter { $0.hasSuffix(".sqlite") }
+        #expect(files == ["copy-3.sqlite"])
+    }
+
     // MARK: Order and filters
 
     @Test func ordersLikeTheServer() async throws {

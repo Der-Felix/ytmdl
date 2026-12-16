@@ -19,7 +19,7 @@ struct LocalLibrarySettings: View {
                 Button(library.info == nil ? "Jetzt laden" : "Jetzt abgleichen", systemImage: "arrow.triangle.2.circlepath") { library.sync(insist: true) }
                     .accessibilityIdentifier("local-library-sync")
             }
-            Text("Künstler, Alben und Titel liegen als Verzeichnis auf diesem Gerät, damit Listen sofort da sind. Musik und Cover gehören nicht dazu. Beim Abmelden wird es gelöscht.")
+            Text("Ein Verzeichnis aller Künstler, Alben und Titel, das die App aktuell hält. Musik und Cover gehören nicht dazu. Beim Abmelden wird es gelöscht.")
                 .font(.footnote).foregroundStyle(.secondary)
         }
     }

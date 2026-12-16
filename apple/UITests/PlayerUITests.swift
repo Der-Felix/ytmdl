@@ -1602,6 +1602,7 @@ final class PlayerUITests: XCTestCase {
         XCTAssertTrue(row("6 Titel · 6 Alben · 5 Künstler").waitForExistence(timeout: 10))
         XCTAssertTrue(row("Aktuell").exists)
         attach(app, name: "Bibliothek auf diesem Gerät")
+        // Nothing new: the copy is up to date again afterwards.
         sync.tap()
         XCTAssertTrue(row("Aktuell").waitForExistence(timeout: 10))
         XCTAssertFalse(app.alerts.firstMatch.exists)

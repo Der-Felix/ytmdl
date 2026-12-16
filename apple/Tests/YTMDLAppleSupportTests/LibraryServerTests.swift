@@ -4,8 +4,8 @@ import Testing
 @testable import YTMDLCore
 
 /// The copy against the real server with the large library
-/// (`Scripts/library-server.py`): every order, letter and filter must match, row
-/// by row. Runs only when asked for, because CI has no such server:
+/// (`Scripts/library-server.py`): every order, the letters and the filters of the
+/// lists, by the 100 rows behind every 1,000th position. Runs only when asked for, because CI has no such server:
 ///
 ///     YTMDL_LIBRARY_SERVER=http://127.0.0.1:59590 swift test --filter LibraryServerTests
 @MainActor struct LibraryServerTests {

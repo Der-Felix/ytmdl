@@ -5,7 +5,7 @@ import Testing
 
 /// A server with `library.changes` and two tracks.
 private final class ChangesProtocol: URLProtocol, @unchecked Sendable {
-    struct Script: Sendable { var status = 200; var features = #"["library.changes"]"#; var requests: [String] = [] }
+    struct Script: Sendable { var status = 200; var logout = 204; var delay = 0.0; var requests: [String] = [] }
     // Tests of this suite run one after the other.
     nonisolated(unsafe) private static var script = Script()
     private static let lock = NSLock()
@@ -20,6 +20,7 @@ private final class ChangesProtocol: URLProtocol, @unchecked Sendable {
             if url.path.hasSuffix("/library/changes") { Self.script.requests.append(URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!.first { $0.name == "cursor" }?.value ?? "") }
             return Self.script
         }
+        if script.delay > 0 && url.path.hasSuffix("/library/changes") { Thread.sleep(forTimeInterval: script.delay) }
         var status = 200
         let body: String
         if url.path.hasSuffix("/library/changes") {
@@ -32,6 +33,7 @@ private final class ChangesProtocol: URLProtocol, @unchecked Sendable {
                 : #"{"error":{"code":"UNAUTHORIZED","message":"Session expired"}}"#
         } else if url.path.hasSuffix("/library/stats") {
             body = #"{"data":{"total_artists":0,"total_releases":0,"total_tracks":2}}"#
+        } else if url.path.hasSuffix("/auth/logout") { status = script.logout; body = "{}"
         } else { status = 404; body = "{}" }
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(body.utf8)); client?.urlProtocolDidFinishLoading(self)
@@ -127,5 +129,64 @@ private final class ChangesProtocol: URLProtocol, @unchecked Sendable {
         await wait(library) { if case .failed = library.phase { true } else { false } }
         ChangesProtocol.set { $0.status = 200 }
         await wait(library) { library.info?.tracks == 2 }
+        // With a copy on the device, an error leaves it in use.
+        ChangesProtocol.set { $0.status = 503 }
+        await wait(library) { if case .failed = library.phase { true } else { false } }
+        #expect(library.info?.tracks == 2 && library.rows != nil)
+        ChangesProtocol.set { $0.status = 200 }
+        await wait(library) { library.phase == .ready }
+    }
+    @Test func aServerWithoutTheFeatureLeavesNoCopyOfAnotherAccount() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = LocalLibrary(root: root, constrained: { false })
+        library.update(client: try client(), userID: "u", available: true)
+        await wait(library) { library.phase == .ready }
+        library.update(client: try client("https://old.example"), userID: "u", available: false)
+        await wait(library) { stored.isEmpty }
+    }
+    @Test func signingInAgainDuringTheRemovalBeginsAfterIt() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = LocalLibrary(root: root, constrained: { false }), client = try client()
+        ChangesProtocol.set { $0.delay = 0.1 }
+        library.update(client: client, userID: "u", available: true)
+        await wait(library) { !ChangesProtocol.requests.isEmpty }
+        let removal = Task { await library.remove(server: client.server, userID: "u") }
+        await wait(library) { library.phase == .off }
+        library.update(client: client, userID: "u", available: true)
+        await removal.value
+        await wait(library) { library.phase == .ready }
+        // The page on its way belonged to the copy that was removed.
+        #expect(ChangesProtocol.requests == ["", ""] && library.info?.tracks == 2 && stored.count == 1)
+    }
+
+    // MARK: The app's sign-out
+
+    private func signedIn() async throws -> AppModel {
+        let model = AppModel(localLibrary: LocalLibrary(root: root, constrained: { false })), client = try client()
+        model.client = client; model.user = User(id: "u", username: "u", displayName: "u", role: "user")
+        model.localLibrary.update(client: client, userID: "u", available: true)
+        await wait(model.localLibrary) { model.localLibrary.phase == .ready }
+        return model
+    }
+    @Test func signingOutOfTheAppDeletesTheCopy() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = try await signedIn()
+        await model.logout()
+        #expect(model.client == nil && stored.isEmpty)
+    }
+    @Test func signingOutWithoutTheServerDeletesTheCopyToo() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        ChangesProtocol.set { $0.logout = 503 }
+        let model = try await signedIn()
+        await model.logout()
+        #expect(model.client == nil && stored.isEmpty)
+    }
+    @Test func leavingTheOfflineModeKeepsTheCopy() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = try await signedIn()
+        model.localLibrary.detach()
+        model.offlineMode = true
+        await model.logout()
+        #expect(model.client == nil && !model.offlineMode && stored.count == 1)
     }
 }

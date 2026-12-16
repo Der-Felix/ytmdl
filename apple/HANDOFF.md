@@ -54,7 +54,8 @@ See FEATURES.md "Local copy of the library (build 47)".
 - **App:** `LocalLibrary` decides when to sync. `AppModel.applyServerHealth` starts it, so it only
   ever runs with `library.changes`. A 401 goes through `AppModel.report`. tvOS never calls it.
 - **Tests:** `LibrarySyncTests`, `LocalLibraryTests`; `LibraryServerTests` compares every order,
-  letter and filter with the real server and runs only when asked for:
+  the letters, totals and the genre, year, type and artist filters with the real server (100 rows
+  behind every 1,000th position) and runs only when asked for:
 
   ```sh
   python3 apple/Scripts/library-server.py   # in its own terminal

@@ -68,7 +68,7 @@ public actor LibraryCopyWriter {
     /// The copy before `current`. The system's SQLite ends every connection to a
     /// removed file, so it stays until the following sync or the next
     /// start of the app, when nobody reads it any more.
-    private var retired: URL?
+    private var retired: [URL] = []
     private var opened = false
 
     public init(directory: URL) { self.directory = directory }
@@ -79,13 +79,16 @@ public actor LibraryCopyWriter {
         try prepareDirectory()
         var files: [File] = []
         for (url, number) in Self.files(in: directory) {
-            guard let database = try? SQLiteDatabase(url: url),
-                  (try? database.number("PRAGMA user_version")) == Self.schemaVersion,
-                  let complete = try? Self.state(database, "complete") else {
-                Self.remove(url); continue
+            do {
+                let database = try SQLiteDatabase(url: url)
+                guard try database.number("PRAGMA user_version") == Self.schemaVersion,
+                      let complete = try Self.state(database, "complete") else { Self.remove(url); continue }
+                try Self.configure(database)
+                files.append(File(url: url, number: number, database: database, complete: complete == 1))
+            } catch let error as SQLiteError where error.isDamage {
+                Self.remove(url)
             }
-            try? Self.configure(database)
-            files.append(File(url: url, number: number, database: database, complete: complete == 1))
+            // A full disk or a locked device says nothing about the copy: it stays.
         }
         files.sort { $0.number > $1.number }
         current = files.first(where: \.complete)
@@ -145,13 +148,15 @@ public actor LibraryCopyWriter {
                 try next.database.run("UPDATE state SET value = value + ? WHERE key = 'milliseconds'", [.int(spent)])
                 try next.database.run("INSERT OR REPLACE INTO state (key, value) VALUES ('complete', 1), ('checked', ?)", [checked])
             }
-            try next.database.execute("PRAGMA optimize; PRAGMA wal_checkpoint(TRUNCATE)")
-            retired = current?.url
+            // Stored as complete, so it is the current one whatever follows.
+            if let current { retired.append(current.url) }
             current = File(url: next.url, number: next.number, database: next.database, complete: true)
             self.next = nil
+            // Only tidying up; a full disk may refuse it.
+            try? next.database.execute("PRAGMA optimize; PRAGMA wal_checkpoint(TRUNCATE)")
         } else if let current {
-            if let retired { Self.remove(retired) }
-            retired = nil
+            for url in retired { Self.remove(url) }
+            retired = []
             try current.database.run("INSERT OR REPLACE INTO state (key, value) VALUES ('checked', ?)", [checked])
         }
     }
@@ -176,7 +181,7 @@ public actor LibraryCopyWriter {
     }
     /// Closes and deletes everything.
     public func removeAll() {
-        current = nil; next = nil; retired = nil; opened = false
+        current = nil; next = nil; retired = []; opened = false
         try? FileManager.default.removeItem(at: directory)
     }
 

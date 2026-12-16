@@ -47,7 +47,8 @@ import YTMDLCore
     @ObservationIgnored private var source: APIClient?
     @ObservationIgnored private var writer: LibraryCopyWriter?
     @ObservationIgnored private var task: Task<Void, Never>?
-    /// A cancelled run that may still be storing its last page.
+    /// A cancelled run that may still be storing its last page, and what
+    /// follows it. Nothing else touches the files before it ended.
     @ObservationIgnored private var ending: Task<Void, Never>?
     @ObservationIgnored private var timer: Task<Void, Never>?
     @ObservationIgnored private var again = false
@@ -85,13 +86,18 @@ import YTMDLCore
     /// Called whenever `/health` answered: at the start, on return to the
     /// foreground and when the library is refreshed.
     func update(client: APIClient, userID: String, available: Bool) {
-        guard available else { detach(); return }
         let profile = OfflineLibrary.profileID(server: client.server, userID: userID)
+        guard available else {
+            detach()
+            // The copy of the account before this one goes here too.
+            afterwards { $0.removeOthers(than: profile) }
+            return
+        }
         if self.profile != profile || source !== client {
             detach()
             self.profile = profile; source = client
             writer = LibraryCopyWriter(directory: root.appendingPathComponent(profile, isDirectory: true))
-            removeOthers(than: profile)
+            afterwards { $0.removeOthers(than: profile) }
         }
         sync()
     }
@@ -128,14 +134,23 @@ import YTMDLCore
         rows = nil; lists = nil; info = nil; copied = LibraryCopyInfo(); expected = nil
         phase = .off; revision += 1
     }
-    /// Signing out: nothing of the library stays on the device.
+    /// Signing out: nothing of the library stays on the device. A copy that
+    /// somebody signs in to meanwhile begins after this.
     func remove(server: ServerAddress, userID: String) async {
         let directory = root.appendingPathComponent(OfflineLibrary.profileID(server: server, userID: userID), isDirectory: true)
         let writer = writer
         detach()
+        afterwards { _ in
+            await writer?.removeAll()
+            try? FileManager.default.removeItem(at: directory)
+        }
         await ending?.value
-        await writer?.removeAll()
-        try? FileManager.default.removeItem(at: directory)
+    }
+    private func afterwards(_ work: @escaping @MainActor (LocalLibrary) async -> Void) {
+        ending = Task { [ending] in
+            await ending?.value
+            await work(self)
+        }
     }
     /// One copy on the device is enough; the other ones can be fetched again.
     private func removeOthers(than profile: String) {
@@ -162,6 +177,7 @@ import YTMDLCore
             try Task.checkCancellation()
             insisted = false; failures = 0
             try await open(writer, changed: changed)
+            try Task.checkCancellation()
             phase = .ready
         } catch {
             // A run that was replaced has nothing to say any more.
@@ -174,6 +190,7 @@ import YTMDLCore
                 // Only a new copy helps, and the next run fetches it.
                 rows = nil; lists = nil; info = nil; revision += 1
                 await writer.removeAll()
+                guard !Task.isCancelled, self.writer === writer else { return }
                 phase = .failed("Die lokale Kopie war beschädigt und wird neu geladen.")
             case let failure as SQLiteError:
                 phase = .failed(failure.isFull ? "Auf diesem Gerät ist zu wenig Speicher frei." : "Die lokale Kopie konnte nicht gespeichert werden.")
@@ -213,7 +230,8 @@ import YTMDLCore
     static let shared = NetworkCost()
     private let monitor = NWPathMonitor()
     private(set) var constrained = false
-    /// The network stopped asking to save data.
+    /// There is a network that does not ask to save data. Called with every
+    /// change of the network, because the one before may have been none at all.
     var onRelief: () -> Void = {}
     private init() {
         constrained = monitor.currentPath.isConstrained
@@ -221,9 +239,8 @@ import YTMDLCore
             let constrained = path.isConstrained, usable = path.status == .satisfied
             Task { @MainActor in
                 guard let self else { return }
-                let relief = self.constrained && !constrained && usable
                 self.constrained = constrained
-                if relief { self.onRelief() }
+                if usable && !constrained { self.onRelief() }
             }
         }
         monitor.start(queue: DispatchQueue(label: "org.ytmdl.player.network-cost"))
