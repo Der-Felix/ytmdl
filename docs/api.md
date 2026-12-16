@@ -21,6 +21,7 @@ A signed-out client gets its `ytmdl_csrf` cookie only from `GET /api/v1/auth/sta
 | `POST` | `/api/v1/auth/device/poll` | Public | Poll the opaque secret; exchange an approved code for a session cookie. |
 | `POST` | `/api/v1/auth/device/preview` | User | Inspect the requesting device without approving it. |
 | `POST` | `/api/v1/auth/device/confirm` | User | Explicitly approve a device using the short code. |
+| `POST` | `/api/v1/auth/device/deny` | User | Remove a pending device sign-in the user did not start. |
 
 `POST /api/v1/auth/setup` takes `username`, an optional `display_name`, `password`
 and `setup_token`. While no account exists, the server writes a new setup token
@@ -32,13 +33,16 @@ ran) answers `503 SETUP_TOKEN_UNAVAILABLE`; a restart creates one. Once an
 account exists the answer is `409 SETUP_COMPLETED`. Attempts, wrong tokens
 included, are limited per address (`429 RATE_LIMITED`).
 
-Device routes also require CSRF. See [device-code sign-in](features/device-sign-in.md)
-for expiry, polling intervals, confirmation and revocation.
+Device routes also require CSRF. The preview answers `device_name`, `expires_at`,
+`requested_at` and `source_address`. At most five sign-ins per address or IPv6 /64, 16 per
+IPv6 /48 and 128 in total may be pending; a refused start gets 429 with `Retry-After`. See
+[device-code sign-in](features/device-sign-in.md) for limits, expiry, polling
+intervals, confirmation, denial and revocation.
 
 Native Apple clients reuse cookie authentication and CSRF. Device pairing adds
 `POST /api/v1/auth/device` (start), `POST /api/v1/auth/device/poll` (exchange),
-and authenticated `POST /api/v1/auth/device/preview` and
-`POST /api/v1/auth/device/confirm`. Every POST requires the normal CSRF cookie
+and authenticated `POST /api/v1/auth/device/preview`,
+`POST /api/v1/auth/device/confirm` and `POST /api/v1/auth/device/deny`. Every POST requires the normal CSRF cookie
 and header, including pre-auth start/poll. Codes expire after five minutes;
 poll no faster than the returned interval and back off on `slow_down`.
 See the [Apple client security design](https://github.com/Der-Felix/ytmdl/blob/dev/apple/SECURITY-DESIGN.md)

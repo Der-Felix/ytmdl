@@ -102,6 +102,7 @@ func NewRouter(opts RouterOptions) (http.Handler, error) {
 					mutating.Post("/logout", h.Logout)
 					mutating.Post("/device/preview", h.PreviewDevice)
 					mutating.Post("/device/confirm", h.ConfirmDevice)
+					mutating.Post("/device/deny", h.DenyDevice)
 				})
 			})
 		})

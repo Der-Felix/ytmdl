@@ -1011,9 +1011,12 @@ final class PlayerUITests: XCTestCase {
         let pin = app.buttons["An Start anheften"].firstMatch
         XCTAssertTrue(pin.waitForExistence(timeout: 5))
         pin.tap()
-        let notice = app.descendants(matching: .any)["app-notice"]
-        XCTAssertTrue(notice.waitForExistence(timeout: 5))
-        XCTAssertGreaterThan(notice.frame.minY, app.navigationBars.firstMatch.frame.maxY, "The confirmation never covers the navigation bar.")
+        guard let pushed = try screenWithNotice(app),
+              let notice = firstElement(in: pushed, where: { $0.identifier == "app-notice" })
+        else { return XCTFail("Pinning confirms briefly.") }
+        guard let bar = firstElement(in: pushed, where: { $0.elementType == .navigationBar })
+        else { return XCTFail("The pushed page has a navigation bar.") }
+        XCTAssertGreaterThan(notice.frame.minY, bar.frame.maxY, "The confirmation never covers the navigation bar.")
         attach(app, name: "Tablet confirmation on a pushed page")
         // Unpinned again, so Start keeps its defaults for the other tests.
         app.buttons["genre-page-more"].tap()
@@ -1099,6 +1102,35 @@ final class PlayerUITests: XCTestCase {
     }
     /// Covers load in the background; screenshots wait a moment for them.
     @MainActor private func settleCovers() { Thread.sleep(forTimeInterval: 1.5) }
+    /// The first element of a screen snapshot that matches, depth first like
+    /// `firstMatch`.
+    @MainActor private func firstElement(in root: any XCUIElementSnapshot, where matches: @MainActor (any XCUIElementSnapshot) -> Bool) -> (any XCUIElementSnapshot)? {
+        if matches(root) { return root }
+        for child in root.children {
+            if let found = firstElement(in: child, where: matches) { return found }
+        }
+        return nil
+    }
+    /// One snapshot of the whole screen while a confirmation is on it. The
+    /// confirmation hides itself after a few seconds; on a slow simulator it
+    /// is gone before separate queries have read its frame and its neighbours.
+    /// It also slides in, so its frame has to be the same twice in a row.
+    @MainActor private func screenWithNotice(_ app: XCUIApplication) throws -> (any XCUIElementSnapshot)? {
+        let deadline = Date().addingTimeInterval(5)
+        var shown: (any XCUIElementSnapshot)?
+        var frame = CGRect.null
+        repeat {
+            let screen = try app.snapshot()
+            if let notice = firstElement(in: screen, where: { $0.identifier == "app-notice" }) {
+                if notice.frame == frame { return screen }
+                shown = screen
+                frame = notice.frame
+            } else if shown != nil {
+                break
+            }
+        } while Date() < deadline
+        return shown
+    }
     /// Genre tiles lead with covers of the genre's albums: Suche, the
     /// library's genres, the genre page, a pinned genre, "Für dich" and
     /// Start's optional shelf. Confirmations sit above the tab bar on root
@@ -1134,12 +1166,16 @@ final class PlayerUITests: XCTestCase {
         let pin = app.buttons["An Start anheften"].firstMatch
         XCTAssertTrue(pin.waitForExistence(timeout: 5))
         pin.tap()
-        let notice = app.descendants(matching: .any)["app-notice"]
-        XCTAssertTrue(notice.waitForExistence(timeout: 5), "Pinning confirms briefly.")
-        let bar = app.navigationBars.firstMatch
+        guard let pushed = try screenWithNotice(app),
+              let notice = firstElement(in: pushed, where: { $0.identifier == "app-notice" })
+        else { return XCTFail("Pinning confirms briefly.") }
+        guard let bar = firstElement(in: pushed, where: { $0.elementType == .navigationBar }),
+              let back = firstElement(in: bar, where: { $0.elementType == .button }),
+              let tabs = firstElement(in: pushed, where: { $0.elementType == .tabBar })
+        else { return XCTFail("The pushed page has a navigation bar, a back button and a tab bar.") }
         XCTAssertGreaterThan(notice.frame.minY, bar.frame.maxY, "The confirmation never covers the navigation bar.")
-        XCTAssertFalse(notice.frame.intersects(bar.buttons.firstMatch.frame), "The back button stays free.")
-        XCTAssertLessThanOrEqual(notice.frame.maxY, app.tabBars.firstMatch.frame.minY + 1, "It sits above the tab bar.")
+        XCTAssertFalse(notice.frame.intersects(back.frame), "The back button stays free.")
+        XCTAssertLessThanOrEqual(notice.frame.maxY, tabs.frame.minY + 1, "It sits above the tab bar.")
         attach(app, name: "Confirmation on a pushed page")
 
         // The pinned genre on Start, then the confirmation on a tab's first page.
@@ -1153,9 +1189,14 @@ final class PlayerUITests: XCTestCase {
         let unpin = app.buttons["Von Start lösen"].firstMatch
         XCTAssertTrue(unpin.waitForExistence(timeout: 5))
         unpin.tap()
-        XCTAssertTrue(notice.waitForExistence(timeout: 5))
-        XCTAssertLessThanOrEqual(notice.frame.maxY, app.tabBars.firstMatch.frame.minY + 1, "Above the tab bar on a root page too.")
-        XCTAssertFalse(notice.frame.intersects(app.buttons["home-settings"].frame), "The settings button stays free.")
+        guard let root = try screenWithNotice(app),
+              let rootNotice = firstElement(in: root, where: { $0.identifier == "app-notice" })
+        else { return XCTFail("Unpinning confirms briefly.") }
+        guard let rootTabs = firstElement(in: root, where: { $0.elementType == .tabBar }),
+              let settings = firstElement(in: root, where: { $0.elementType == .button && $0.identifier == "home-settings" })
+        else { return XCTFail("Start has a tab bar and the settings button.") }
+        XCTAssertLessThanOrEqual(rootNotice.frame.maxY, rootTabs.frame.minY + 1, "Above the tab bar on a root page too.")
+        XCTAssertFalse(rootNotice.frame.intersects(settings.frame), "The settings button stays free.")
         attach(app, name: "Confirmation on a root tab")
 
         // "Deine Genres" in "Für dich".

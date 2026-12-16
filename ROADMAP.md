@@ -37,13 +37,9 @@ Agreed work that starts when the items above are done.
   - Restarts use up retry attempts of a download.
   - The health endpoint shows the server version without sign-in; `ytmdlctl` and
     the Apple app read it.
-  - The pool of pending device sign-ins can be filled from outside.
   - `ytmdlctl recover restore` cannot be reached after a successful update.
   - Database errors are not mapped to specific API errors everywhere.
 - **Security hardening from the December 2026 review.**
-  - The pool of pending device sign-ins can be filled from outside (see
-    above), and a link can open the device confirmation with a code already
-    filled in, which helps a phishing attempt.
   - `main` and the release tags have no protection, releases are not signed,
     and installations that follow `latest` take whatever is published.
   - Smaller items: the permissions of the CI token, Dependabot and
