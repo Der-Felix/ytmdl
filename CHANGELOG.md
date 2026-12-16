@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.15.0-rc.1 — 2026-12-16
+
+Release candidate for the development channel: hardening of sign-in, roles, HTTP answers, containers and the build.
 
 ### Changes
 
@@ -35,6 +37,19 @@
 - `ytmdlctl` 1.14 and older can still update to this release and roll back from it. They check the version in the health answer without signing in, so for now a signed-out request with their User-Agent (`ytmdlctl/<word>`) from a loopback, private or link-local address still gets `version`, and nothing more, in the two-image layout only. Anyone in the private network can read the version this way, and so can every visitor if a reverse proxy in front of the frontend is not named in `NGINX_TRUSTED_PROXIES` (name it to hide the version). The exception will be removed in a later release. Old `ytmdlctl` asks `http://127.0.0.1:<port>` on the host by default. If you gave it `--base-url`, or saved a base URL, that goes through a reverse proxy which sees your host by a public address, pass `--base-url http://127.0.0.1:<port>` for the update, or update `ytmdlctl` first.
 - A browser extension that injects scripts or styles into the page may now be blocked; the browser console names what was blocked.
 - If you take the new `compose.ghcr.yaml` and `MUSICDL_STAGING_DIR` or `YTDM_TEMP_DIR` points below `/tmp`, move it below `/data` first; `/tmp` becomes a 256 MiB tmpfs. `ytmdlctl update` then recreates `backend` and `frontend` hardened; recreate `db` once by hand to harden it as well (docs/updates.md).
+
+### Upgrade from v1.14.1
+
+This is a release candidate. It never becomes `latest`, and no stable
+installation is offered it. With the two-image layout, use the checksum-verified
+v1.15.0-rc.1 CLI from this release and run
+`ytmdlctl update --channel development --target 1.15.0-rc.1 --dry-run` before
+`ytmdlctl update --channel development --target 1.15.0-rc.1`. With the single
+image, take a database backup, set the image tag to `1.15.0-rc.1` and recreate the
+stack. The migration to schema 26 runs at the first start. Going back to v1.14.1
+means restoring that backup. Preserve private configuration, proxy settings,
+mounts, cookies and the database volume, and protect the media separately; the
+database dump does not contain music files.
 
 ## 1.14.1 — 2026-12-14
 

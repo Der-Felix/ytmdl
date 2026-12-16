@@ -34,9 +34,9 @@ On macOS, `ytmdlctl` runs natively on Darwin (`darwin/arm64` or `darwin/amd64`) 
 
 The check is read-only. It never installs, restarts or downgrades anything; installing is always done with `ytmdlctl` on the host.
 
-## Container hardening (next release)
+## Container hardening (v1.15.0-rc.1 and newer)
 
-The Compose files of the next release run every container with a read-only root
+The Compose files of v1.15.0-rc.1 and newer run every container with a read-only root
 file system, all capabilities dropped (PostgreSQL and nginx keep the few their
 entrypoints need) and `no-new-privileges`. `ytmdlctl update` never rewrites your
 Compose files and never recreates the database container, so an installation
@@ -55,6 +55,40 @@ becomes a 256 MiB tmpfs. The complete settings and the reasons for each
 capability are in [Deployment → Container hardening](/deployment#container-hartung);
 the single image and the TrueNAS app are covered in
 [Single-image deployment](/single-image#truenas-custom-app).
+
+## Upgrade to v1.15.0-rc.1
+
+A release candidate on the [development channel](#update-channels), for
+installations that want to try v1.15.0 early. Use the checksum-verified CLI of the
+[v1.15.0-rc.1 release](https://github.com/Der-Felix/ytmdl/releases/tag/v1.15.0-rc.1);
+older CLIs cannot install a release candidate.
+Run `ytmdlctl update --channel development --target 1.15.0-rc.1 --dry-run` before
+`ytmdlctl update --channel development --target 1.15.0-rc.1`.
+
+The database moves to schema 26: one additional column and one index, no existing
+row is rewritten. Keep a verified backup, because going back to v1.14.1 needs it.
+Check before the update:
+
+- **Reverse proxy:** `MUSICDL_TRUSTED_PROXIES` (two-image layout:
+  `NGINX_TRUSTED_PROXIES`) names your proxy. Otherwise all users share one source
+  address and with it one limit for device sign-ins. See
+  [Single-image deployment](/single-image#behind-a-reverse-proxy).
+- **Health:** monitors that read the version from `/api/v1/health` without signing
+  in no longer find it. The status code is unchanged.
+- **HSTS:** `MUSICDL_HSTS_MAX_AGE` and `NGINX_HSTS_MAX_AGE` are 0, so nothing is
+  sent. Leave them at 0 if your proxy already sends the header.
+- **Downloads:** jobs queued before the update have no owner; only administrators
+  can change them. Other users may have 50 waiting jobs; the limit is a setting.
+
+The release qualifies v0.28.1, v1.0.0, v1.1.1, v1.2.0, v1.3.0, v1.4.0, v1.4.1,
+v1.5.0, v1.6.0, v1.6.1, v1.7.0, v1.7.1, v1.7.2, v1.8.0, v1.9.0, v1.10.0, v1.10.1,
+v1.11.0, v1.11.1, v1.11.2, v1.11.3, v1.11.4, v1.12.0, v1.12.1, v1.12.2, v1.13.0,
+v1.13.1, v1.14.0 and v1.14.1 sources with Docker and rootless Podman. Preserve
+private configuration, proxy settings, mounts, cookies and the database volume.
+
+With the single image `ghcr.io/der-felix/ytmdl`, set the tag `1.15.0-rc.1` after a
+database backup and recreate the stack; `X.Y`, `X` and `latest` stay on the stable
+release. See [Single-image deployment](/single-image).
 
 ## Upgrade to v1.14.1
 
