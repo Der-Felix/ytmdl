@@ -200,6 +200,11 @@ and put the table from before and after into the pull request of a change that
 touches lists, search or covers. Covers are read from the local disk, uploaded
 ones from the database; a network share is slower.
 
+Triggers keep the library index and the list of changes up to date, so they run
+with every import. `TestLibraryTriggerCost` in `./internal/database/repository`
+imports albums into the same library with and without them and prints the time per
+track. Run it the same way when you change a trigger.
+
 ## Running Full Stack Locally via Compose
 
 To test the entire stack as a cohesive deployment:

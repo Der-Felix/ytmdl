@@ -20,6 +20,7 @@ import (
 	"ytdm/backend/internal/api/middleware"
 	"ytdm/backend/internal/artistgenres"
 	"ytdm/backend/internal/auth"
+	"ytdm/backend/internal/changes"
 	"ytdm/backend/internal/config"
 	"ytdm/backend/internal/covers"
 	"ytdm/backend/internal/database"
@@ -134,6 +135,7 @@ type application struct {
 	scheduler      *subscriptions.Scheduler
 	libraryService *libsvc.Service
 	covers         *covers.Service
+	changes        *changes.Service
 	identity       *identitymigration.Migrator
 	genres         *artistgenres.Backfill
 	sessionPool    *mediasession.SessionPool
@@ -236,6 +238,7 @@ func (a *application) stopWorkers() <-chan struct{} {
 				a.genres.Stop()
 			}
 			a.covers.Stop()
+			a.changes.Stop()
 		}()
 	})
 	return a.workersStopped
@@ -286,6 +289,11 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 		"max_conns", cfg.Database.MaxConns)
 
 	catalogRepo := repository.NewCatalog(db)
+	// Before anything can change the library.
+	if err := catalogRepo.StartChanges(ctx); err != nil {
+		db.Close()
+		return nil, err
+	}
 	jobsRepo := repository.NewJobs(db)
 	filesRepo := repository.NewFiles(db)
 	placementsRepo := repository.NewPlacements(db)
@@ -761,6 +769,8 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 
 	identityMigration.Start(ctx)
 	coverService.Start()
+	changeService := changes.New(catalogRepo, logger)
+	changeService.Start()
 	if genreBackfill != nil {
 		genreBackfill.Start(ctx)
 	}
@@ -777,6 +787,7 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 		scheduler:      scheduler,
 		libraryService: libraryService,
 		covers:         coverService,
+		changes:        changeService,
 		identity:       identityMigration,
 		genres:         genreBackfill,
 		sessionPool:    sessionPool,

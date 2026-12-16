@@ -106,6 +106,11 @@ func List(w http.ResponseWriter, data any, meta Meta) {
 	JSON(w, http.StatusOK, envelope{Data: data, Meta: &meta})
 }
 
+// DataWithMeta writes an answer with details about it of its own kind.
+func DataWithMeta(w http.ResponseWriter, data, meta any) {
+	JSON(w, http.StatusOK, envelope{Data: data, Meta: meta})
+}
+
 // Window writes a page of a list read by position.
 func Window(w http.ResponseWriter, data any, meta WindowMeta) {
 	JSON(w, http.StatusOK, envelope{Data: data, Meta: meta})
