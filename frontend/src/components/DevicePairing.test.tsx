@@ -11,6 +11,11 @@ afterEach(() => {
   setURL('http://localhost/')
 })
 
+// Compares the nodes outside expect(): a failed toBe() on a DOM node prints the
+// whole tree, which takes seconds and runs the test into its time limit while
+// waitFor() still waits for the focus effect.
+const hasFocus = (element: HTMLElement) => document.activeElement === element
+
 const previewBody = { data: { device_name: 'Apple TV', expires_at: new Date(Date.now() + 240_000).toISOString(), requested_at: new Date(Date.now() - 60_000).toISOString(), source_address: '192.0.2.44' } }
 function mockServer(calls: { url: string; body: unknown }[]) {
   globalThis.fetch = (async (input, init) => {
@@ -123,10 +128,10 @@ test('after the check the focus lands on the confirmation heading, never on the 
   fireEvent.change(suffix, { target: { value: 'EFGH' } })
   fireEvent.submit(suffix.form!)
   const heading = await screen.findByRole('heading', { name: 'Apple TV anmelden?' })
-  await waitFor(() => expect(document.activeElement).toBe(heading))
-  expect(document.activeElement).not.toBe(screen.getByRole('button', { name: 'Dieses Gerät ausdrücklich freigeben' }))
+  await waitFor(() => expect(hasFocus(heading)).toBe(true))
+  expect(hasFocus(screen.getByRole('button', { name: 'Dieses Gerät ausdrücklich freigeben' }))).toBe(false)
   fireEvent.click(screen.getByRole('button', { name: 'Ablehnen' }))
   await screen.findByRole('status')
-  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Code vom gewünschten Gerät')))
+  await waitFor(() => expect(hasFocus(screen.getByLabelText('Code vom gewünschten Gerät'))).toBe(true))
   expect(calls).toHaveLength(2)
 })
