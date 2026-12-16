@@ -1300,6 +1300,11 @@ Flags:
 
 	running, err := eng.IsServiceRunning(ctx, absProjectDir, composeFile, "backend")
 	if err != nil || !running {
+		// The single image runs as one service; its log is read directly.
+		if single, sErr := eng.IsServiceRunning(ctx, absProjectDir, composeFile, "ytmdl"); sErr == nil && single {
+			fmt.Fprintf(stderr, "ytmdlctl: this is a single-image installation, which ytmdlctl does not manage. Look for \"setup_token\" in the log of its ytmdl container (%s compose logs ytmdl).\n", eng.Name())
+			return 1
+		}
 		fmt.Fprintf(stderr, "ytmdlctl: the backend is not running, so there is no setup token. Start the stack (%s compose up -d) and run this command again.\n", eng.Name())
 		return 1
 	}

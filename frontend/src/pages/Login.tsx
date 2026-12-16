@@ -155,7 +155,7 @@ export function Login() {
                 />
                 <p id="setup-token-help" className="text-xs text-muted-foreground">
                   Der Server schreibt das Token bei jedem Start ohne Konto in sein Container-Log (Zeile mit
-                  „setup_token“). Bei einer Compose-Installation zeigt es auch <code className="font-mono">ytmdlctl setup-token</code>.
+                  „setup_token“). Bei getrennten Backend- und Frontend-Containern zeigt es auch <code className="font-mono">ytmdlctl setup-token</code>.
                 </p>
               </div>
             )}

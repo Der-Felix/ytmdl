@@ -88,6 +88,17 @@ func TestSetupTokenSaysWhenTheBackendIsNotRunning(t *testing.T) {
 	}
 }
 
+// ytmdlctl does not manage the single image; it says so instead of calling a
+// running stack stopped.
+func TestSetupTokenNamesTheSingleImageInstallation(t *testing.T) {
+	dir, fake := setupTokenFixture(t, "docker", false, "0")
+	fake.Register("docker", []string{"compose", "-f", "compose.yaml", "ps", "--format", "{{.Service}}"}, &runner.RunResult{Stdout: []byte("db\nytmdl\n")}, nil)
+	code, stdout, stderr := runSetupTokenCLI(t, dir, "docker", fake)
+	if code != 1 || stdout != "" || !strings.Contains(stderr, "single-image") || strings.Contains(stderr, "not running") {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+}
+
 func TestSetupTokenSaysWhenTheLogHoldsNone(t *testing.T) {
 	dir, fake := setupTokenFixture(t, "docker", true, "0")
 	fake.Register("docker", []string{"inspect", "--format", "{{.State.StartedAt}}", "cid123"}, &runner.RunResult{Stdout: []byte("2026-12-16T10:20:30Z\n")}, nil)
