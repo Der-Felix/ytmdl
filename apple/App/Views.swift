@@ -229,7 +229,7 @@ struct RootView: View {
     #if DEBUG && !os(tvOS)
     /// The steps of `Scripts/measure.py`, once the library is loaded.
     private func measure() async {
-        guard model.user != nil else { Measurements.report("failed", [:]); return }
+        guard model.user != nil, ["127.0.0.1", "localhost"].contains(model.client?.server.url.host ?? "") else { Measurements.report("failed", [:]); return }
         let run = Measurements.shared
         try? await Task.sleep(for: .seconds(3))
         Measurements.report("start", ["memory": Measurements.footprint()])

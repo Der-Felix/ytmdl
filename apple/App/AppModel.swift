@@ -995,7 +995,8 @@ struct AppNotice: Identifiable, Equatable, Sendable {
             try connect(args[index+1], localHTTP: true, persist: false)
             await restore()
             // `library-server.py` is the real server: it wants a sign-in.
-            if user == nil, let index = args.firstIndex(of: "--fixture-login"), args.indices.contains(index+2) {
+            // The connection may have changed meanwhile, so ask the client itself.
+            if user == nil, ["127.0.0.1", "localhost"].contains(client?.server.url.host ?? ""), let index = args.firstIndex(of: "--fixture-login"), args.indices.contains(index+2) {
                 await login(username: args[index+1], password: args[index+2])
             }
             if args.contains("--fixture-player"), let client, !releases.isEmpty {

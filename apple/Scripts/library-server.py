@@ -8,16 +8,20 @@ PostgreSQL runs in a container (podman or docker), the server is built from this
 checkout. Both listen on loopback only. Providers, subscriptions, update checks
 and all background changes to the library are off. Nothing here ever talks to a
 real installation. The first start seeds the library of
-backend/internal/database/dbtest and gives every release a cover; everything is
-kept in ~/Library/Caches/ytmdl-library-server and a container volume.
+backend/internal/database/dbtest and gives every release with tracks a cover;
+everything is kept in ~/Library/Caches/ytmdl-library-server and a container volume.
+Another --dir has a container and a volume of its own.
 
 Loopback hides what a network costs. The same server also answers on the next
-port as if it were far away: every packet takes half of --latency.
+port as if it were far away: every packet takes half of --latency. Only opening a
+connection is free, so each new one is a round trip too fast.
 
 Sign in with the account below. It exists in this database only.
 """
 import argparse
 import asyncio
+import fcntl
+import hashlib
 import http.cookiejar
 import json
 import os
@@ -36,6 +40,7 @@ REPOSITORY = pathlib.Path(__file__).resolve().parents[2]
 BACKEND = REPOSITORY / 'backend'
 USERNAME, PASSWORD = 'fixture', 'fixture-library-only'
 NAME = 'ytmdl-library-server'
+DATA = pathlib.Path.home() / 'Library/Caches' / NAME
 IMAGE = 'docker.io/library/postgres:18-alpine'
 
 
@@ -50,16 +55,16 @@ def engine():
     sys.exit('podman or docker is needed for PostgreSQL')
 
 
-def start_database(tool, port, reset):
-    subprocess.run([tool, 'rm', '-f', NAME], capture_output=True)
+def start_database(tool, name, port, reset):
+    subprocess.run([tool, 'rm', '-f', name], capture_output=True)
     if reset:
-        subprocess.run([tool, 'volume', 'rm', NAME], capture_output=True)
-    run(tool, 'run', '-d', '--name', NAME, '-p', f'127.0.0.1:{port}:5432', '-v', f'{NAME}:/var/lib/postgresql',
+        subprocess.run([tool, 'volume', 'rm', name], capture_output=True)
+    run(tool, 'run', '-d', '--name', name, '-p', f'127.0.0.1:{port}:5432', '-v', f'{name}:/var/lib/postgresql',
         '-e', 'POSTGRES_USER=fixture', '-e', 'POSTGRES_PASSWORD=fixture', '-e', 'POSTGRES_DB=fixture',
         '--shm-size', '512m', IMAGE, stdout=subprocess.DEVNULL)
     for _ in range(60):
         # Over TCP: the socket also answers during the first initialisation.
-        if subprocess.run([tool, 'exec', NAME, 'pg_isready', '-h', '127.0.0.1', '-U', 'fixture'], capture_output=True).returncode == 0:
+        if subprocess.run([tool, 'exec', name, 'pg_isready', '-h', '127.0.0.1', '-U', 'fixture'], capture_output=True).returncode == 0:
             return
         time.sleep(1)
     sys.exit('PostgreSQL did not start')
@@ -158,10 +163,21 @@ def serve_distant(port, target, latency):
         await asyncio.gather(forward(reader, upstream_writer), forward(upstream_reader, writer))
 
     async def serve():
-        async with await asyncio.start_server(accept, '127.0.0.1', port) as server:
+        try:
+            server = await asyncio.start_server(accept, '127.0.0.1', port)
+        except OSError as error:
+            failure.append(error)
+            return
+        finally:
+            ready.set()
+        async with server:
             await server.serve_forever()
 
+    ready, failure = threading.Event(), []
     threading.Thread(target=lambda: asyncio.run(serve()), daemon=True).start()
+    ready.wait()
+    if failure:
+        sys.exit(f'port {port} for the distant server is not free')
 
 
 def main():
@@ -171,24 +187,35 @@ def main():
     parser.add_argument('--database-port', type=int, default=59595)
     parser.add_argument('--scale', type=float, default=1, help='fraction of 250,000 tracks, only with a new library')
     parser.add_argument('--reset', action='store_true')
-    parser.add_argument('--dir', type=pathlib.Path, default=pathlib.Path.home() / 'Library/Caches/ytmdl-library-server')
+    parser.add_argument('--dir', type=pathlib.Path, default=DATA)
     options = parser.parse_args()
 
-    data, tool = options.dir, engine()
-    seeded = data / 'seeded'
+    data, tool = options.dir.resolve(), engine()
+    name = NAME if data == DATA else NAME + '-' + hashlib.sha256(str(data).encode()).hexdigest()[:12]
+    data.parent.mkdir(parents=True, exist_ok=True)
+    # Beside the directory, which a reset removes. Held until this process ends.
+    lock = data.with_name(data.name + '.lock').open('w')
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        sys.exit(f'another library-server.py is using {data}')
+    made, seeded = data / 'made-by-library-server', data / 'seeded'
     reset = options.reset or not seeded.exists()
     if reset and data.exists():
-        if data.name != 'ytmdl-library-server' and not seeded.exists():
+        if data != DATA and not made.exists() and any(data.iterdir()):
             sys.exit(f'{data} exists and was not made by this script')
         shutil.rmtree(data)
-    for name in ('library', 'staging', 'cookies', 'covers', 'tmp'):
-        (data / name).mkdir(parents=True, exist_ok=True)
+    for folder in ('library', 'staging', 'cookies', 'covers', 'tmp'):
+        (data / folder).mkdir(parents=True, exist_ok=True)
+    made.touch()
 
     env = environment(data, options.port, options.database_port)
     build(data)
-    start_database(tool, options.database_port, reset)
     server = None
+    for number in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, lambda *_: sys.exit(0))
     try:
+        start_database(tool, name, options.database_port, reset)
         if reset:
             run(data / 'seed', '-library', data / 'library', env=env | {'MUSICDL_LIBRARY_SCALE': str(options.scale)})
             seeded.write_text(str(options.scale))
@@ -199,7 +226,6 @@ def main():
         serve_distant(options.port + 1, options.port, options.latency / 1000)
         print(f'server {health["version"]} with scale {seeded.read_text()}: http://127.0.0.1:{options.port}, '
               f'{options.latency:.0f} ms away: http://127.0.0.1:{options.port + 1}', flush=True)
-        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
         server.wait()
         sys.exit(f'the server stopped, see {log}')
     except KeyboardInterrupt:
@@ -208,7 +234,7 @@ def main():
         if server and server.poll() is None:
             server.terminate()
             server.wait(30)
-        subprocess.run([tool, 'stop', NAME], capture_output=True)
+        subprocess.run([tool, 'stop', name], capture_output=True)
 
 
 if __name__ == '__main__':

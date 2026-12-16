@@ -18,6 +18,7 @@ import pathlib
 import shutil
 import subprocess
 import sys
+import threading
 
 APPLE = pathlib.Path(__file__).resolve().parents[1]
 IDENTIFIER = 'org.ytmdl.player.measure'
@@ -42,7 +43,7 @@ def main():
     target.add_argument('--mac', action='store_true')
     parser.add_argument('--server', default='http://127.0.0.1:59591', help='the default answers 60 ms away, port 59590 at once')
     parser.add_argument('--derived-data', default='/tmp/ytmdl-measure')
-    parser.add_argument('--timeout', type=int, default=900)
+    parser.add_argument('--timeout', type=int, default=900, help='seconds until a run that hangs is given up')
     options = parser.parse_args()
 
     scheme, product = ('YTMDL-macOS', 'Debug') if options.mac else ('YTMDL-iOS', 'Debug-iphonesimulator')
@@ -71,6 +72,9 @@ def main():
 
     print('| Step | Median ms | Slowest ms | Memory MB |\n| :--- | ---: | ---: | ---: |')
     process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    late = threading.Event()
+    timer = threading.Timer(options.timeout, lambda: (late.set(), process.terminate()))
+    timer.start()
     try:
         for line in process.stdout:
             if not line.startswith('MEASURED '):
@@ -81,9 +85,15 @@ def main():
             if step['name'] == 'failed':
                 sys.exit('the app could not sign in; is library-server.py running?')
             cell = lambda key: '' if step.get(key) is None else f'{step[key]:.0f}'
-            print(f'| {step["name"]} | {cell("median") or ("" if "median" not in step else "never")} | {cell("slowest")} | {cell("memory")} |', flush=True)
+            # A step that did not show anything in time ends its repetitions.
+            tried = 'median' in step
+            name = step['name'] + (f' ({step["runs"]:.0f} runs)' if tried and step['runs'] != 5 else '')
+            print(f'| {name} | {cell("median") or ("never" if tried else "")} | {cell("slowest")} | {cell("memory")} |', flush=True)
+        if late.is_set():
+            sys.exit(f'the app did not finish within {options.timeout} seconds')
         sys.exit('the app ended before the measurements were complete')
     finally:
+        timer.cancel()
         process.terminate()
 
 

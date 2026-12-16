@@ -444,7 +444,7 @@ struct MobileArtistListView: View {
         .modifier(ReadableContentWidth(maxWidth: 760))
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Künstler")
-        .measured("artists", when: !directory.artists.isEmpty)
+        .measured("artists", when: !directory.sections.isEmpty)
         .measured("artists-complete", when: directory.complete)
         .task { await directory.load(model) }
         .task(id: query) { await runFilter() }
