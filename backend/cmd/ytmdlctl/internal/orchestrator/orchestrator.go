@@ -48,6 +48,7 @@ type (
 	GuardCheckerFunc    func(ctx context.Context, eng engine.Engine, projectDir, composeFile, localMusicPath, expectedGuardID string) (discovery.GuardStatus, error)
 	QueueCheckerFunc    func(ctx context.Context, eng engine.Engine, projectDir, composeFile string) (int, error)
 	FrontendCheckerFunc func(ctx context.Context, baseURL string) error
+	VersionProberFunc   func(ctx context.Context, eng engine.Engine, projectDir, composeFile string) (string, error)
 )
 
 // Dependencies allows injecting sub-components for testing without altering production logic.
@@ -61,6 +62,34 @@ type Dependencies struct {
 	GuardChecker    GuardCheckerFunc
 	QueueChecker    QueueCheckerFunc
 	FrontendChecker FrontendCheckerFunc
+	// VersionProber asks the running backend container for its version when
+	// the health answer carries none (servers from 1.15 on, without a
+	// session). Defaults to discovery.QueryBackendVersion.
+	VersionProber VersionProberFunc
+}
+
+// runningVersion is the version of the running backend. Servers up to 1.14
+// say it in the health answer; from 1.15 on, an answer without a session does
+// not, and the backend binary in the running container is asked instead. The
+// binary is never asked while health carries a version, so an older server is
+// never touched. A version that cannot be determined is an error: a check
+// that compares versions must not pass because one side is unknown.
+func runningVersion(ctx context.Context, eng engine.Engine, deps Dependencies, projectDir, composeFile string, h *discovery.BackendHealth) (string, error) {
+	if h != nil && strings.TrimSpace(h.Version) != "" {
+		return strings.TrimSpace(h.Version), nil
+	}
+	prober := deps.VersionProber
+	if prober == nil {
+		prober = discovery.QueryBackendVersion
+	}
+	version, err := prober(ctx, eng, projectDir, composeFile)
+	if err != nil {
+		return "", fmt.Errorf("the running backend version could not be determined: the health answer names none and asking the backend container failed: %w", err)
+	}
+	if strings.TrimSpace(version) == "" {
+		return "", errors.New("the running backend version could not be determined: neither the health answer nor the backend container names one")
+	}
+	return strings.TrimSpace(version), nil
 }
 
 // UpdateOptions configures the managed update orchestrator.
@@ -190,6 +219,11 @@ func Update(ctx context.Context, eng engine.Engine, deps Dependencies, opts Upda
 	if err != nil {
 		return nil, fmt.Errorf("preflight backend health check failed: %w", err)
 	}
+	reportedVersion, err := runningVersion(ctx, eng, deps, opts.ProjectDir, opts.ComposeFile, runningHealth)
+	if err != nil {
+		return nil, fmt.Errorf("preflight version check failed: %w; update blocked until the running version is known", err)
+	}
+	runningHealth.Version = reportedVersion
 	if runningHealth.CheckVersionMismatch(configuredVersion) {
 		return nil, fmt.Errorf("version mismatch between running backend (%q) and configured .env (%q); update blocked", runningHealth.Version, configuredVersion)
 	}
@@ -571,7 +605,11 @@ func verifyBackendAcceptance(ctx context.Context, eng engine.Engine, deps Depend
 		return fmt.Errorf("backend health verification failed: %v", lastHealthErr)
 	}
 
-	cleanReported := strings.TrimPrefix(strings.TrimSpace(h.Version), "v")
+	reportedVersion, err := runningVersion(ctx, eng, deps, opts.ProjectDir, opts.ComposeFile, h)
+	if err != nil {
+		return fmt.Errorf("backend version verification failed: %w", err)
+	}
+	cleanReported := strings.TrimPrefix(reportedVersion, "v")
 	cleanExpected := strings.TrimPrefix(strings.TrimSpace(expectedVersion), "v")
 	if cleanReported != cleanExpected {
 		return fmt.Errorf("backend reported version mismatch: expected %q, got %q", cleanExpected, cleanReported)
@@ -864,7 +902,11 @@ func executeRollback(parentCtx context.Context, eng engine.Engine, deps Dependen
 		return fmt.Errorf("restored backend health check failed: %v", err)
 	}
 
-	cleanReported := strings.TrimPrefix(strings.TrimSpace(h.Version), "v")
+	reportedVersion, err := runningVersion(ctx, eng, deps, projectDir, composeFile, h)
+	if err != nil {
+		return fmt.Errorf("restored backend version check failed: %w", err)
+	}
+	cleanReported := strings.TrimPrefix(reportedVersion, "v")
 	cleanExpected := strings.TrimPrefix(strings.TrimSpace(st.CurrentVersion), "v")
 	if cleanReported != cleanExpected {
 		return fmt.Errorf("restored backend reported version %q, expected %q", cleanReported, cleanExpected)

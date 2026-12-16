@@ -4,6 +4,7 @@ import http from 'node:http'
 import path from 'node:path'
 import os from 'node:os'
 import { chromium, firefox } from 'playwright'
+import { securityHeaders, watchViolations } from './csp.mjs'
 const root = path.resolve(process.argv[2] || 'frontend/dist')
 const output =
   process.env.YTMDL_OFFLINE_REPORT_DIR ||
@@ -72,6 +73,10 @@ let mode = 'normal',
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost'),
     p = url.pathname
+  // Every answer carries the headers nginx adds, so the application runs
+  // under the real Content-Security-Policy.
+  for (const [header, value] of Object.entries(securityHeaders(p)))
+    res.setHeader(header, value)
   const json = (data) => {
     res.writeHead(200, {
       'Content-Type': 'application/json',
@@ -235,6 +240,7 @@ try {
       const context = await browser.newContext({
         viewport: { width: 1360, height: 900 },
       })
+      const csp = await watchViolations(context, name)
       await context.addInitScript(() => {
         const Native = window.Audio
         window.__offlineAudio = []
@@ -472,8 +478,10 @@ try {
       assert.equal(removed.audio, 0)
       assert.equal(unexpectedMutations, 0)
       assert.deepEqual(errors, [])
+      csp.assertNone()
       step = 'http-capabilities'
       const httpContext = await browser.newContext()
+      const httpCSP = await watchViolations(httpContext, name + ' (HTTP)')
       await httpContext.addInitScript(() => {
         Object.defineProperty(window, 'isSecureContext', { value: false })
         Object.defineProperty(crypto, 'randomUUID', { value: undefined })
@@ -522,6 +530,7 @@ try {
           (a) => a.src.startsWith('blob:') && !a.paused && a.currentTime > 0.1,
         ),
       )
+      httpCSP.assertNone()
       await httpContext.close()
       reports.push({
         browser: name,
@@ -540,6 +549,7 @@ try {
         localOnlyRemoval: true,
         mobileOverflow: false,
         errors: 0,
+        cspViolations: 0,
       })
       console.log(
         'PASS:',

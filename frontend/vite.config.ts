@@ -20,19 +20,14 @@ export default defineConfig({
       apply: 'build',
       writeBundle(options) {
         const dir = options.dir || 'dist'
-        const version = JSON.parse(
-          readFileSync(
-            fileURLToPath(new URL('./package.json', import.meta.url)),
-            'utf8',
-          ),
-        ).version
-        const shell =
-          version +
-          '-' +
-          createHash('sha256')
-            .update(readFileSync(join(dir, 'index.html')))
-            .digest('hex')
-            .slice(0, 16)
+        // The shell version names the build by the hash of index.html alone.
+        // It is public (offline-shell.json, offline-sw.js), and the release
+        // version is not something a stranger needs to learn there; the hash
+        // changes with every build that changes the application.
+        const shell = createHash('sha256')
+          .update(readFileSync(join(dir, 'index.html')))
+          .digest('hex')
+          .slice(0, 16)
         const assets = [
           '/',
           '/offline',

@@ -8,8 +8,10 @@
 //   - every other path that is not /api is the file it names, or index.html
 //     when there is none (client-side routing), and none of these may be
 //     cached without revalidation;
-//   - every response, the API's included, carries the same three security
-//     headers nginx adds.
+//   - every response, the API's included, carries the same security headers
+//     nginx adds: one Content-Security-Policy (DocumentPolicy for the web
+//     application, APIPolicy below /api), X-Frame-Options, nosniff and, when
+//     configured and the request arrived over HTTPS, Strict-Transport-Security.
 //
 // Files are served through http.ServeContent, which provides Last-Modified,
 // conditional requests and byte ranges. Text files may have a gzip sibling
@@ -106,12 +108,67 @@ var contentTypes = map[string]string{
 	".wasm":        "application/wasm",
 }
 
-// SetSecurityHeaders adds the headers nginx sends with every response: no
-// framing by other sites, and no content-type guessing.
-func SetSecurityHeaders(h http.Header) {
+// DocumentPolicy is the Content-Security-Policy of the web application. It is
+// the same text as the default of the $ytmdl_csp map in frontend/nginx.conf;
+// TestPoliciesMatchNginx keeps the two in step.
+//
+// Everything the application loads comes from its own origin, with these
+// exceptions, each one needed:
+//   - img-src https: covers are shown straight from the providers' image
+//     hosts (YouTube, Deezer, Spotify and others), whose names vary; blob:
+//     images are the covers of offline copies, held in IndexedDB. Nothing
+//     uses data: URLs, so they are not allowed;
+//   - media-src blob: offline copies play from IndexedDB through blob: URLs;
+//   - style-src hashes: the drag and drop of the queue (@dnd-kit/dom) inserts
+//     three fixed <style> elements while dragging. Only these three texts are
+//     allowed, not inline styles in general; frontend/src/lib/csp.test.ts
+//     fails when an update of the library changes them.
+//
+// There is no upgrade-insecure-requests: some installations are reached over
+// plain HTTP inside the LAN, where it would break every request.
+const DocumentPolicy = "default-src 'self'; script-src 'self'; " +
+	"style-src 'self' 'sha256-E7zJXfkufcgTIQG1Th6iYnoGis+rTfZd044bgiM1kr4=' " +
+	"'sha256-P3zrZWkaCzrI/B9T0+WLFRTTY8rvTIfnbvP5TBI9Vgo=' 'sha256-YYLJe/bgx7gKdFc8dp3EM3/S8hpKeZs7JyhfBoZYPuk='; " +
+	"img-src 'self' blob: https:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; " +
+	"worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; " +
+	"frame-ancestors 'self'"
+
+// APIPolicy is the Content-Security-Policy of every response below /api. An
+// API answer is data, never a page: it runs nothing and is framed only by the
+// application itself. The one exception is the page a browser builds itself
+// when a stream or a cover is opened directly (a new tab, a shared link): its
+// <video> or <img> loads that same address, so media and images from the
+// instance stay allowed.
+const APIPolicy = "default-src 'none'; img-src 'self'; media-src 'self'; frame-ancestors 'self'"
+
+// SetSecurityHeaders adds the headers nginx sends with every response: the
+// given Content-Security-Policy, no framing by other sites, and no
+// content-type guessing. Each header is set, never added, so a response
+// carries exactly one of each.
+func SetSecurityHeaders(h http.Header, policy string) {
+	h.Set("Content-Security-Policy", policy)
 	h.Set("X-Frame-Options", "SAMEORIGIN")
-	h.Set("Content-Security-Policy", "frame-ancestors 'self'")
 	h.Set("X-Content-Type-Options", "nosniff")
+}
+
+// Options configures Handler.
+type Options struct {
+	// HSTSMaxAge is the max-age in seconds of Strict-Transport-Security; 0
+	// sends no header.
+	HSTSMaxAge int64
+}
+
+// setHSTS adds Strict-Transport-Security when it is configured and the
+// browser really used HTTPS. A browser ignores the header on plain HTTP, but
+// a proxy or a later switch to HTTPS must not turn a header sent there into a
+// lock-out, so it is never sent at all. Neither includeSubDomains nor preload
+// is set: other services under the same domain are not this application's to
+// decide about.
+func setHSTS(w http.ResponseWriter, r *http.Request, maxAge int64) {
+	if maxAge <= 0 || !middleware.ArrivedOverHTTPS(r) {
+		return
+	}
+	w.Header().Set("Strict-Transport-Security", "max-age="+strconv.FormatInt(maxAge, 10))
 }
 
 // Site serves one directory holding the built web application.
@@ -172,7 +229,7 @@ func (s *Site) open(name string) (*os.File, fs.FileInfo, bool) {
 // ServeHTTP serves the web application. It never answers for /api; Handler
 // routes those requests to the API before they get here.
 func (s *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	SetSecurityHeaders(w.Header())
+	SetSecurityHeaders(w.Header(), DocumentPolicy)
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
 		http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
@@ -342,17 +399,17 @@ func acceptsGzip(header string) bool {
 // /api and below go to the API, everything else to the site. The API keeps
 // answering unknown paths with its own JSON 404, never with index.html.
 //
-// Both sides get the security headers nginx adds. API responses of the types
-// nginx compresses are gzip encoded for clients that accept it; range
-// requests (audio) are passed through untouched, as is the event stream,
-// whose type is not compressible.
-func Handler(api http.Handler, site http.Handler, logger *slog.Logger) http.Handler {
+// Both sides get the security headers nginx adds, the API its own policy.
+// API responses of the types nginx compresses are gzip encoded for clients
+// that accept it; range requests (audio) are passed through untouched, as is
+// the event stream, whose type is not compressible.
+func Handler(api http.Handler, site http.Handler, logger *slog.Logger, opts Options) http.Handler {
 	if logger == nil {
 		logger = slog.Default()
 	}
 	compressed := chimiddleware.Compress(apiCompressionLevel, compressibleTypes...)(api)
 	apiHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		SetSecurityHeaders(w.Header())
+		SetSecurityHeaders(w.Header(), APIPolicy)
 		if r.Header.Get("Range") != "" {
 			api.ServeHTTP(w, r)
 			return
@@ -364,6 +421,7 @@ func Handler(api http.Handler, site http.Handler, logger *slog.Logger) http.Hand
 	static := middleware.RequestID(middleware.Recoverer(logger)(middleware.Logger(logger)(site)))
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		setHSTS(w, r, opts.HSTSMaxAge)
 		if isAPIPath(r.URL.Path) || isAPIPath(path.Clean("/"+r.URL.Path)) {
 			apiHandler.ServeHTTP(w, r)
 			return

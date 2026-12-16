@@ -944,10 +944,12 @@ function HealthPanel({ health, onReload }: { health: Health; onReload: () => voi
                 ? 'Eingeschränkt'
                 : 'Nicht betriebsbereit'}
           </Badge>
-          <span className="text-xs text-muted-foreground">
-            Version {health.version} · seit{' '}
-            {formatNumber(Math.round(health.uptime_seconds / 60))} Min.
-          </span>
+          {health.version && health.uptime_seconds !== undefined && (
+            <span className="text-xs text-muted-foreground">
+              Version {health.version} · seit{' '}
+              {formatNumber(Math.round(health.uptime_seconds / 60))} Min.
+            </span>
+          )}
         </div>
 
         <Button variant="ghost" size="sm" onClick={onReload}>

@@ -458,3 +458,45 @@ func TestMaxWaitingJobsPerUserFromEnvironment(t *testing.T) {
 		}
 	}
 }
+
+// HSTS is off unless asked for; MUSICDL_HSTS_MAX_AGE wins over the legacy
+// YTDM_ alias, and a negative or absurd max-age stops the start.
+func TestHSTSMaxAgeSetting(t *testing.T) {
+	clearConfigEnv(t)
+	if got := Default().Server.HSTSMaxAge; got != 0 {
+		t.Fatalf("default hsts_max_age = %d, want 0 (no header)", got)
+	}
+
+	t.Setenv("YTDM_HSTS_MAX_AGE", "300")
+	cfg := Default()
+	if err := cfg.applyEnv(); err != nil || cfg.Server.HSTSMaxAge != 300 {
+		t.Fatalf("YTDM_HSTS_MAX_AGE: got %d, %v; want 300", cfg.Server.HSTSMaxAge, err)
+	}
+	t.Setenv("MUSICDL_HSTS_MAX_AGE", "31536000")
+	cfg = Default()
+	if err := cfg.applyEnv(); err != nil || cfg.Server.HSTSMaxAge != 31536000 {
+		t.Fatalf("MUSICDL_HSTS_MAX_AGE: got %d, %v; want 31536000", cfg.Server.HSTSMaxAge, err)
+	}
+	t.Setenv("MUSICDL_HSTS_MAX_AGE", "a year")
+	cfg = Default()
+	if err := cfg.applyEnv(); err == nil || !strings.Contains(err.Error(), "MUSICDL_HSTS_MAX_AGE") {
+		t.Fatalf("a non-number was accepted: %v", err)
+	}
+
+	hstsError := func(value int64) bool {
+		cfg := Default()
+		cfg.Server.HSTSMaxAge = value
+		err := cfg.Validate()
+		return err != nil && strings.Contains(err.Error(), "hsts_max_age")
+	}
+	for _, valid := range []int64{0, 300, 31536000, MaxHSTSMaxAge} {
+		if hstsError(valid) {
+			t.Errorf("hsts_max_age %d was rejected", valid)
+		}
+	}
+	for _, invalid := range []int64{-1, MaxHSTSMaxAge + 1, 31536000000} {
+		if !hstsError(invalid) {
+			t.Errorf("hsts_max_age %d was accepted", invalid)
+		}
+	}
+}

@@ -112,7 +112,10 @@ networks:
 
     try:
         run("up", "-d")
-        wait(lambda: request("/health?scope=essential")[1].get("data", {}).get("version") == version)
+        wait(lambda: request("/health?scope=essential")[1].get("data", {}).get("status") == "ok")
+        # Without a session health names no version; the binary in the
+        # running container does.
+        assert run("exec", "-T", "backend", "/app/musicdl", "-version").strip() == version, "Unexpected backend version"
         print("PASS: " + args.engine + " official package starts and reports the expected version", flush=True)
         status, storage = request("/auth/status")
         assert status == 200

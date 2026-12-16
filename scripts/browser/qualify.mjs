@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { chromium, firefox } from 'playwright'
+import { watchViolations } from './csp.mjs'
 
 const state = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'))
 const password = 'qualification-password-123'
@@ -41,6 +42,8 @@ for (const [name, type] of [['chromium', chromium], ['firefox', firefox]]) {
   const browser = await type.launch({ headless: true })
   try {
     const context = await browser.newContext({ viewport: { width: 1360, height: 900 } })
+    // The stack's own nginx sends the real policy; any violation fails the run.
+    const csp = await watchViolations(context, name)
     await context.addInitScript(() => {
       const NativeAudio = window.Audio
       window.__qualificationAudio = []
@@ -124,6 +127,7 @@ for (const [name, type] of [['chromium', chromium], ['firefox', firefox]]) {
       await playback(page)
     }
     assert.equal(errors.length, 0, 'Browser reported uncaught errors: ' + errors.join('; '))
+    csp.assertNone()
     console.log('PASS:', name, 'real application authentication, library and audio playback' + (name === 'chromium' ? ', setup/search/acquisition and ordinary-user denial' : ''))
   } finally {
     await browser.close()

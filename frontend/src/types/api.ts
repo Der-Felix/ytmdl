@@ -477,10 +477,15 @@ export interface HealthCheck {
   detail?: string
 }
 
+/**
+ * GET /health. Signed in, every field is there. Without a session (an expired
+ * one included) the server sends only status and checks.database, so version
+ * and uptime_seconds may be missing.
+ */
 export interface Health {
   status: 'ok' | 'degraded' | 'unavailable'
-  version: string
-  uptime_seconds: number
+  version?: string
+  uptime_seconds?: number
   checks: Record<string, HealthCheck>
 }
 

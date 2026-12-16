@@ -185,6 +185,15 @@ func IsSecure(r *http.Request, forceSecure bool) bool {
 	if forceSecure {
 		return true
 	}
+	return ArrivedOverHTTPS(r)
+}
+
+// ArrivedOverHTTPS reports whether the browser really used HTTPS: the
+// connection itself is TLS, or a trusted proxy says so in X-Forwarded-Proto.
+// Unlike IsSecure it has no override. MUSICDL_COOKIE_SECURE may be set for an
+// installation that is also reached over plain HTTP, and a response that
+// tells the browser to refuse plain HTTP must never go out on such a request.
+func ArrivedOverHTTPS(r *http.Request) bool {
 	if r.TLS != nil {
 		return true
 	}

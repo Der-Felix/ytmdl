@@ -494,7 +494,9 @@ function HealthSummary({ health }: { health: Health }) {
                 : 'Nicht betriebsbereit'}
           </span>
         </span>
-        <span className="text-sm text-muted-foreground">Version {health.version}</span>
+        {health.version && (
+          <span className="text-sm text-muted-foreground">Version {health.version}</span>
+        )}
       </div>
 
       <ul className="flex flex-wrap gap-x-4 gap-y-1.5">

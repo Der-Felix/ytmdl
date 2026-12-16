@@ -1037,3 +1037,137 @@ func TestUpdateStorageGuardPolicy(t *testing.T) {
 		})
 	}
 }
+
+// From 1.15 on, health names no version without a session. The update then
+// asks the running backend container, before the update (the .env guard) and
+// after it (the acceptance check); health that names a version is trusted
+// and the container is never asked, as it must not be for older servers.
+func TestUpdateReadsTheVersionFromTheContainerWhenHealthNamesNone(t *testing.T) {
+	targetBackendDigest := "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+	targetFrontendDigest := "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+	projectDir, composeFile := setupTestEnv(t, "0.15.0")
+	fake := setupHappyFakeRunner(composeFile, "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+		"sha256:2222222222222222222222222222222222222222222222222222222222222222", targetBackendDigest, targetFrontendDigest)
+	eng := engine.NewDocker(fake)
+
+	deps := defaultMockDeps(targetBackendDigest, targetFrontendDigest)
+	deps.HealthChecker = func(ctx context.Context, baseURL string) (*discovery.BackendHealth, error) {
+		return &discovery.BackendHealth{Status: "ok", DatabaseHealthy: true}, nil
+	}
+	answers := []string{"0.15.0", "0.16.0"}
+	var probes int
+	deps.VersionProber = func(ctx context.Context, e engine.Engine, dir, file string) (string, error) {
+		if dir != projectDir || file != composeFile {
+			t.Errorf("probe asked %s %s, want the project's compose file", dir, file)
+		}
+		probes++
+		if probes > len(answers) {
+			return "", errors.New("asked too often")
+		}
+		return answers[probes-1], nil
+	}
+
+	var stdout, stderr bytes.Buffer
+	res, err := orchestrator.Update(context.Background(), eng, deps, orchestrator.UpdateOptions{
+		ProjectDir: projectDir, ComposeFile: composeFile, AutoConfirm: true, Stdout: &stdout, Stderr: &stderr,
+	})
+	if err != nil {
+		t.Fatalf("Update failed: %v\nstderr: %s", err, stderr.String())
+	}
+	if res.CurrentVersion != "0.16.0" || probes != 2 {
+		t.Fatalf("result %+v after %d probes, want 0.16.0 after 2", res, probes)
+	}
+
+	// A server that names its version is never probed.
+	projectDir, composeFile = setupTestEnv(t, "0.15.0")
+	fake = setupHappyFakeRunner(composeFile, "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+		"sha256:2222222222222222222222222222222222222222222222222222222222222222", targetBackendDigest, targetFrontendDigest)
+	deps = defaultMockDeps(targetBackendDigest, targetFrontendDigest)
+	calls := 0
+	deps.HealthChecker = func(ctx context.Context, baseURL string) (*discovery.BackendHealth, error) {
+		calls++
+		if calls == 1 {
+			return &discovery.BackendHealth{Status: "ok", Version: "0.15.0"}, nil
+		}
+		return &discovery.BackendHealth{Status: "ok", Version: "0.16.0"}, nil
+	}
+	deps.VersionProber = func(context.Context, engine.Engine, string, string) (string, error) {
+		t.Error("the container was asked although health named the version")
+		return "", errors.New("must not be called")
+	}
+	if _, err := orchestrator.Update(context.Background(), engine.NewDocker(fake), deps, orchestrator.UpdateOptions{
+		ProjectDir: projectDir, ComposeFile: composeFile, AutoConfirm: true, Stdout: &stdout, Stderr: &stderr,
+	}); err != nil {
+		t.Fatalf("Update with versioned health failed: %v", err)
+	}
+}
+
+// The .env guard must not pass because the running version is unknown: when
+// neither health nor the container names it, the update stops before it
+// changes anything.
+func TestUpdateBlockedWhenTheRunningVersionIsUnknown(t *testing.T) {
+	projectDir, composeFile := setupTestEnv(t, "0.15.0")
+	fake := setupHappyFakeRunner(composeFile, "sha256:1111", "sha256:2222", "sha256:3333", "sha256:4444")
+	deps := defaultMockDeps("sha256:3333", "sha256:4444")
+	deps.HealthChecker = func(ctx context.Context, baseURL string) (*discovery.BackendHealth, error) {
+		return &discovery.BackendHealth{Status: "ok", DatabaseHealthy: true}, nil
+	}
+	deps.VersionProber = func(context.Context, engine.Engine, string, string) (string, error) {
+		return "", errors.New("/app/musicdl -version in the backend container exited with code 1")
+	}
+	before, _ := os.ReadFile(filepath.Join(projectDir, ".env"))
+
+	var stdout, stderr bytes.Buffer
+	_, err := orchestrator.Update(context.Background(), engine.NewDocker(fake), deps, orchestrator.UpdateOptions{
+		ProjectDir: projectDir, ComposeFile: composeFile, AutoConfirm: true, Stdout: &stdout, Stderr: &stderr,
+	})
+	if err == nil || !strings.Contains(err.Error(), "running backend version could not be determined") {
+		t.Fatalf("Update = %v, want a refusal naming the unknown running version", err)
+	}
+	after, _ := os.ReadFile(filepath.Join(projectDir, ".env"))
+	if !bytes.Equal(before, after) {
+		t.Fatal(".env changed although the update was refused")
+	}
+	if st, _ := state.Load(projectDir); st != nil {
+		t.Fatalf("an update transaction was started: %+v", st)
+	}
+}
+
+// A rollback to a 1.15 or newer release finds no version in health either and
+// asks the restored container.
+func TestRollbackReadsTheRestoredVersionFromTheContainer(t *testing.T) {
+	prevBackendDigest := "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+	prevFrontendDigest := "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+	projectDir, composeFile := setupTestEnv(t, "0.16.0")
+	fake := setupHappyFakeRunner(composeFile, prevBackendDigest, prevFrontendDigest, "sha256:3333", "sha256:4444")
+	fake.Register("docker", []string{"inspect", "backend_c123"}, &runner.RunResult{
+		Stdout: []byte(`[{"Image": "sha256:id_prev_backend", "Config": {"Image": "ghcr.io/der-felix/ytmdl-backend:0.15.0"}}]`),
+	}, nil)
+	fake.Register("docker", []string{"inspect", "frontend_c456"}, &runner.RunResult{
+		Stdout: []byte(`[{"Image": "sha256:id_prev_frontend", "Config": {"Image": "ghcr.io/der-felix/ytmdl-frontend:0.15.0"}}]`),
+	}, nil)
+	// The real probe through the engine: compose exec into the backend.
+	fake.Register("docker", []string{"compose", "-f", composeFile, "exec", "-T", "backend", "/app/musicdl", "-version"},
+		&runner.RunResult{Stdout: []byte("0.15.0\n")}, nil)
+	deps := defaultMockDeps("sha256:3333", "sha256:4444")
+	deps.HealthChecker = func(ctx context.Context, baseURL string) (*discovery.BackendHealth, error) {
+		return &discovery.BackendHealth{Status: "ok", DatabaseHealthy: true}, nil
+	}
+	st := &state.State{
+		StateVersion: state.CurrentStateVersion, OperationID: "op_test", Status: state.StatusSuccess,
+		CurrentVersion: "0.15.0", TargetVersion: "0.16.0", SchemaBefore: 8,
+		PreviousBackendImage: "ghcr.io/der-felix/ytmdl-backend:0.15.0", PreviousBackendImageID: "sha256:id_prev_backend",
+		PreviousBackendDigest: prevBackendDigest, PreviousBackendDigests: []string{prevBackendDigest},
+		PreviousFrontendImage: "ghcr.io/der-felix/ytmdl-frontend:0.15.0", PreviousFrontendImageID: "sha256:id_prev_frontend",
+		PreviousFrontendDigest: prevFrontendDigest, PreviousFrontendDigests: []string{prevFrontendDigest},
+	}
+	_ = st.Save(projectDir)
+
+	var stdout, stderr bytes.Buffer
+	res, err := orchestrator.Rollback(context.Background(), engine.NewDocker(fake), deps, orchestrator.RollbackOptions{
+		ProjectDir: projectDir, ComposeFile: composeFile, AutoConfirm: true, Stdout: &stdout, Stderr: &stderr,
+	})
+	if err != nil || res.RestoredVersion != "0.15.0" {
+		t.Fatalf("Rollback = %+v, %v; want 0.15.0 restored", res, err)
+	}
+}

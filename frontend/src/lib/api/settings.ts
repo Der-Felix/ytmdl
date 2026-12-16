@@ -31,6 +31,10 @@ export function updateSettings(
  * Without a scope the answer includes the yt-dlp, ffmpeg and ffprobe probes;
  * scope=essential is the container's fast check and covers only the
  * application and the database.
+ *
+ * The answer depends on the session: without one it carries only the status
+ * and whether the database answers. It is never taken from a cache, so an
+ * answer from before the sign-in cannot stand in for the full one.
  */
 export function getHealth(
   options: { essential?: boolean; signal?: AbortSignal } = {},
@@ -38,6 +42,7 @@ export function getHealth(
   return request<Health>('/health', {
     query: { scope: options.essential ? 'essential' : undefined },
     signal: options.signal,
+    cache: 'no-store',
   })
 }
 

@@ -70,7 +70,12 @@ func run() error {
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 
-	if *showVersion {
+	// "musicdl version" and "musicdl -version" print the version and stop
+	// before the configuration is read or the database is dialled, so that a
+	// tool can ask a running container which release it is without starting
+	// a second server next to it. ytmdlctl uses the flag, which every release
+	// understands.
+	if *showVersion || (flag.NArg() == 1 && flag.Arg(0) == "version") {
 		fmt.Println(version)
 		return nil
 	}
@@ -105,7 +110,7 @@ func run() error {
 	}
 	defer app.close()
 	if site != nil {
-		app.router = webapp.Handler(app.router, site, logger)
+		app.router = webapp.Handler(app.router, site, logger, webapp.Options{HSTSMaxAge: cfg.Server.HSTSMaxAge})
 		logger.Info("serving the web application", "directory", cfg.Server.WebDir)
 	}
 
@@ -708,6 +713,7 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 		Version:      version,
 		StartedAt:    time.Now(),
 		CookieSecure: cfg.Server.CookieSecure,
+		ServesWebApp: cfg.Server.WebDir != "",
 		Logger:       logger,
 	})
 
