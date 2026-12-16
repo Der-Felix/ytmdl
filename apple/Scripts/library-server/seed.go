@@ -1,5 +1,5 @@
 // Command apple-library-seed fills the database of library-server.py with the
-// synthetic library of the backend's tests and gives every release a cover.
+// synthetic library of the backend's tests and gives every release with tracks a cover.
 //
 // It needs the internal packages of the backend without being part of it:
 // library-server.py compiles it with `go build -overlay` as if it were

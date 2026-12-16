@@ -200,10 +200,14 @@ def main():
     except OSError:
         sys.exit(f'another library-server.py is using {data}')
     made, seeded = data / 'made-by-library-server', data / 'seeded'
-    reset = options.reset or not seeded.exists()
+    # A directory that was moved, or another engine, has no volume to go with it.
+    stored = subprocess.run([tool, 'volume', 'inspect', name], capture_output=True).returncode == 0
+    reset = options.reset or not seeded.exists() or not stored
     if reset and data.exists():
-        if data != DATA and not made.exists() and any(data.iterdir()):
+        if data != DATA and not made.exists() and not seeded.exists() and any(data.iterdir()):
             sys.exit(f'{data} exists and was not made by this script')
+        # First, so that half a library is never taken for a whole one.
+        seeded.unlink(missing_ok=True)
         shutil.rmtree(data)
     for folder in ('library', 'staging', 'cookies', 'covers', 'tmp'):
         (data / folder).mkdir(parents=True, exist_ok=True)
@@ -212,8 +216,16 @@ def main():
     env = environment(data, options.port, options.database_port)
     build(data)
     server = None
-    for number in (signal.SIGTERM, signal.SIGHUP):
-        signal.signal(number, lambda *_: sys.exit(0))
+    ends = (signal.SIGTERM, signal.SIGHUP)
+
+    def end(*_):
+        # A closing terminal sends two: the second must not stop the cleanup.
+        for number in ends:
+            signal.signal(number, signal.SIG_IGN)
+        sys.exit(0)
+
+    for number in ends:
+        signal.signal(number, end)
     try:
         start_database(tool, name, options.database_port, reset)
         if reset:
