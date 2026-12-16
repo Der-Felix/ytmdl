@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- **One command for the full test run:** `python3 scripts/full-test.py` runs every web app and backend check with a throwaway PostgreSQL, in a container with exactly the Go version of `backend/go.mod`. It fails when a part did not run at all, when a Go package has no result, or when a test skips itself that is not listed as doing so (docs/development.md, "The full test run").
+
 ## 1.15.0-rc.1 — 2026-12-16
 
 Release candidate for the development channel: hardening of sign-in, roles, HTTP answers, containers and the build.
