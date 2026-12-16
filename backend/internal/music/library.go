@@ -73,6 +73,15 @@ type LibrarySearchResults struct {
 	// (which match title, album, album artist or ISRC). A track can be in
 	// both.
 	Lyrics []LyricsSearchHit `json:"lyrics"`
+	// HasMore tells for which groups there are further hits.
+	HasMore LibrarySearchMore `json:"has_more"`
+}
+
+// LibrarySearchMore tells for which groups a search has further hits.
+type LibrarySearchMore struct {
+	Artists  bool `json:"artists"`
+	Releases bool `json:"releases"`
+	Tracks   bool `json:"tracks"`
 }
 
 // LyricsSearchHit is a track found by its lyrics, with a short snippet

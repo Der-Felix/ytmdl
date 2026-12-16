@@ -31,6 +31,7 @@ var ListeningFeatures = []string{
 	"search.lyrics",
 	"listening.preferences",
 	"library.covers",
+	"search.more",
 }
 
 // requestLocation resolves the tz query parameter (an IANA zone name such as

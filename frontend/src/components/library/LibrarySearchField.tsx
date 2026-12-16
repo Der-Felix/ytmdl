@@ -240,7 +240,7 @@ export function LibrarySearchField({
             <div className="space-y-1">
               <div className="px-2 py-1 text-[0.7rem] font-semibold tracking-wider uppercase text-muted-foreground/80 flex items-center gap-1.5">
                 <UserIcon className="size-3" />
-                <span>Künstler ({results.artists.length})</span>
+                <span>Künstler ({results.artists.length}{results.has_more?.artists && '+'})</span>
               </div>
               <div className="space-y-0.5">
                 {results.artists.map((artist) => (
@@ -277,7 +277,7 @@ export function LibrarySearchField({
             <div className="space-y-1">
               <div className="px-2 py-1 text-[0.7rem] font-semibold tracking-wider uppercase text-muted-foreground/80 flex items-center gap-1.5">
                 <Disc3Icon className="size-3" />
-                <span>Alben & Releases ({results.releases.length})</span>
+                <span>Alben & Releases ({results.releases.length}{results.has_more?.releases && '+'})</span>
               </div>
               <div className="space-y-0.5">
                 {results.releases.map((release) => (
@@ -314,7 +314,7 @@ export function LibrarySearchField({
             <div className="space-y-1">
               <div className="px-2 py-1 text-[0.7rem] font-semibold tracking-wider uppercase text-muted-foreground/80 flex items-center gap-1.5">
                 <Music2Icon className="size-3" />
-                <span>Titel ({results.tracks.length})</span>
+                <span>Titel ({results.tracks.length}{results.has_more?.tracks && '+'})</span>
               </div>
               <div className="space-y-0.5">
                 {results.tracks.map((track, idx) => {

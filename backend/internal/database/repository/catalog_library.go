@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"ytdm/backend/internal/apperr"
-	"ytdm/backend/internal/discography"
 	"ytdm/backend/internal/music"
 )
 
@@ -249,21 +248,18 @@ func (c *Catalog) ListTracksFiltered(ctx context.Context, filter TrackListFilter
 		argIdx++
 	}
 	trimmedQuery := strings.TrimSpace(filter.Query)
+	var folded foldedQuery
 	if trimmedQuery != "" {
 		if len(trimmedQuery) > 200 {
 			return nil, 0, apperr.New(apperr.CodeInvalidRequest, "Suchbegriff darf maximal 200 Zeichen lang sein.")
 		}
-		isrcTerm := discography.NormalizeISRC(trimmedQuery)
-		if isrcTerm == "" {
-			isrcTerm = trimmedQuery
+		var err error
+		if folded, err = c.foldQuery(ctx, trimmedQuery); err != nil {
+			return nil, 0, err
 		}
-		escQ := escapeLike(trimmedQuery)
-		likeTerm := "%" + escQ + "%"
 		whereClauses = append(whereClauses, fmt.Sprintf(
-			"(t.title COLLATE \"pg_c_utf8\" ILIKE $%d ESCAPE '\\' OR COALESCE(o.album,t.album) COLLATE \"pg_c_utf8\" ILIKE $%d ESCAPE '\\' OR COALESCE(o.album_artist,t.album_artist) COLLATE \"pg_c_utf8\" ILIKE $%d ESCAPE '\\' OR LOWER(t.isrc) = LOWER($%d))",
-			argIdx, argIdx, argIdx, argIdx+1,
-		))
-		args = append(args, likeTerm, isrcTerm)
+			"t.id IN (SELECT track_id FROM track_index WHERE search LIKE $%d OR (isrc <> '' AND isrc = $%d))", argIdx, argIdx+1))
+		args = append(args, folded.contains(), folded.isrc)
 		argIdx += 2
 	}
 
@@ -289,26 +285,13 @@ func (c *Catalog) ListTracksFiltered(ctx context.Context, filter TrackListFilter
 	orderField := strings.TrimSpace(strings.ToLower(filter.Order))
 	var orderBy string
 	if sortField == "relevance" && trimmedQuery != "" {
-		escQ := escapeLike(trimmedQuery)
-		prefixTerm := escQ + "%"
-		exactArg := argIdx
-		prefixArg := argIdx + 1
-		dataArgs = append(dataArgs, trimmedQuery, prefixTerm)
-		argIdx += 2
-
+		dataArgs = append(dataArgs, folded.text)
 		direction := "ASC"
 		if orderField == "desc" {
 			direction = "DESC"
 		}
-		orderBy = fmt.Sprintf(`CASE
-			WHEN LOWER(t.title COLLATE "pg_c_utf8") = LOWER($%d COLLATE "pg_c_utf8") THEN 1
-			WHEN LOWER(t.title COLLATE "pg_c_utf8") LIKE LOWER($%d COLLATE "pg_c_utf8") ESCAPE '\' THEN 2
-			WHEN LOWER(COALESCE(o.album_artist,t.album_artist) COLLATE "pg_c_utf8") = LOWER($%d COLLATE "pg_c_utf8") THEN 3
-			WHEN LOWER(COALESCE(o.album_artist,t.album_artist) COLLATE "pg_c_utf8") LIKE LOWER($%d COLLATE "pg_c_utf8") ESCAPE '\' THEN 4
-			WHEN LOWER(COALESCE(o.album,t.album) COLLATE "pg_c_utf8") = LOWER($%d COLLATE "pg_c_utf8") THEN 5
-			WHEN LOWER(COALESCE(o.album,t.album) COLLATE "pg_c_utf8") LIKE LOWER($%d COLLATE "pg_c_utf8") ESCAPE '\' THEN 6
-			ELSE 7
-		END %s, t.created_at DESC, t.id DESC`, exactArg, prefixArg, exactArg, prefixArg, exactArg, prefixArg, direction)
+		orderBy = fmt.Sprintf("(SELECT %s FROM track_index WHERE track_id = t.id) %s, t.created_at DESC, t.id DESC", searchRank(argIdx), direction)
+		argIdx++
 	} else {
 		var err error
 		orderBy, err = sanitizeTrackSort(filter.Sort, filter.Order)
@@ -420,10 +403,12 @@ func (c *Catalog) ListReleasesFiltered(ctx context.Context, filter ReleaseListFi
 		if len(q) > 200 {
 			return nil, 0, apperr.New(apperr.CodeInvalidRequest, "Suchbegriff darf maximal 200 Zeichen lang sein.")
 		}
-		escQ := escapeLike(q)
-		likeTerm := "%" + escQ + "%"
-		whereClauses = append(whereClauses, fmt.Sprintf("(r.title COLLATE \"pg_c_utf8\" ILIKE $%d ESCAPE '\\' OR r.album_artist COLLATE \"pg_c_utf8\" ILIKE $%d ESCAPE '\\')", argIdx, argIdx))
-		args = append(args, likeTerm)
+		query, err := c.foldQuery(ctx, q)
+		if err != nil {
+			return nil, 0, err
+		}
+		whereClauses = append(whereClauses, fmt.Sprintf("r.id IN (SELECT release_id FROM release_index WHERE search LIKE $%d)", argIdx))
+		args = append(args, query.contains())
 		argIdx++
 	}
 
@@ -514,10 +499,12 @@ func (c *Catalog) ListArtistsFiltered(ctx context.Context, filter ArtistListFilt
 		if len(q) > 200 {
 			return nil, 0, apperr.New(apperr.CodeInvalidRequest, "Suchbegriff darf maximal 200 Zeichen lang sein.")
 		}
-		escQ := escapeLike(q)
-		likeTerm := "%" + escQ + "%"
-		whereClauses = append(whereClauses, fmt.Sprintf("a.name COLLATE \"pg_c_utf8\" ILIKE $%d ESCAPE '\\'", argIdx))
-		args = append(args, likeTerm)
+		query, err := c.foldQuery(ctx, q)
+		if err != nil {
+			return nil, 0, err
+		}
+		whereClauses = append(whereClauses, fmt.Sprintf("a.id IN (SELECT artist_id FROM artist_index WHERE search LIKE $%d)", argIdx))
+		args = append(args, query.contains())
 		argIdx++
 	}
 
@@ -813,302 +800,6 @@ func (c *Catalog) GetLibraryTrackDetail(ctx context.Context, id string) (*music.
 		Release:    release,
 		Artist:     artist,
 		LyricsPath: lyricsPath,
-	}, nil
-}
-
-// SearchArtists searches artists in the library with exact/prefix/substring ranking.
-func (c *Catalog) SearchArtists(ctx context.Context, query string, limit int) ([]music.LibraryArtist, error) {
-	q := strings.TrimSpace(query)
-	if q == "" {
-		return []music.LibraryArtist{}, nil
-	}
-	if len(q) > 200 {
-		return nil, apperr.New(apperr.CodeInvalidRequest, "Suchbegriff darf maximal 200 Zeichen lang sein.")
-	}
-	limit = clampLimit(limit, 5, 50)
-
-	escQ := escapeLike(q)
-	likeTerm := "%" + escQ + "%"
-	prefixTerm := escQ + "%"
-
-	dataQuery := `
-		SELECT
-			a.id, a.name, a.provider, a.source_id, a.source_url, CASE WHEN EXISTS(SELECT 1 FROM library_artwork ar WHERE ar.kind='artists' AND ar.entity_id=a.id) THEN '/api/v1/library/artists/'||a.id||'/artwork' ELSE a.image_url END, a.genres_json, a.created_at,
-			COUNT(DISTINCT r.id) AS release_count,
-			COALESCE(ts.track_count, 0) AS track_count,
-			COALESCE(ts.total_size, 0) AS total_size
-		FROM artists a
-		LEFT JOIN releases r ON r.artist_id = a.id
-		LEFT JOIN (
-			SELECT t.artist_id, COUNT(DISTINCT t.id) AS track_count, COALESCE(SUM(f.size_bytes), 0) AS total_size
-			FROM tracks t LEFT JOIN track_overrides o ON o.track_id=t.id
-			LEFT JOIN files f ON f.track_id = t.id
-			GROUP BY t.artist_id
-		) ts ON ts.artist_id = a.id
-		WHERE a.name COLLATE "pg_c_utf8" ILIKE $1 ESCAPE '\'
-		GROUP BY a.id, ts.track_count, ts.total_size
-		ORDER BY
-			CASE
-				WHEN LOWER(a.name COLLATE "pg_c_utf8") = LOWER($2 COLLATE "pg_c_utf8") THEN 1
-				WHEN LOWER(a.name COLLATE "pg_c_utf8") LIKE LOWER($3 COLLATE "pg_c_utf8") ESCAPE '\' THEN 2
-				ELSE 3
-			END,
-			a.sort_key ASC, a.name ASC, a.id ASC
-		LIMIT $4`
-
-	rows, err := c.db.QueryContext(ctx, dataQuery, likeTerm, q, prefixTerm, limit)
-	if err != nil {
-		return nil, wrapDB("search artists", err)
-	}
-	defer rows.Close()
-
-	out := make([]music.LibraryArtist, 0, limit)
-	for rows.Next() {
-		var (
-			genres    string
-			la        music.LibraryArtist
-			createdAt time.Time
-		)
-		if err := rows.Scan(
-			&la.ID, &la.Name, &la.Provider, &la.SourceID, &la.SourceURL, &la.ImageURL, &genres, &createdAt,
-			&la.ReleaseCount, &la.TrackCount, &la.TotalSizeBytes,
-		); err != nil {
-			return nil, wrapDB("scan searched artist", err)
-		}
-		la.Genres = decodeStrings(genres)
-		la.CreatedAt = createdAt.UTC()
-		out = append(out, la)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, wrapDB("search artists rows", err)
-	}
-	if err := fillArtistCovers(ctx, c.db, out); err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-// SearchReleases searches releases in the library with exact/prefix/substring ranking.
-func (c *Catalog) SearchReleases(ctx context.Context, query string, limit int) ([]music.LibraryRelease, error) {
-	q := strings.TrimSpace(query)
-	if q == "" {
-		return []music.LibraryRelease{}, nil
-	}
-	if len(q) > 200 {
-		return nil, apperr.New(apperr.CodeInvalidRequest, "Suchbegriff darf maximal 200 Zeichen lang sein.")
-	}
-	limit = clampLimit(limit, 5, 50)
-
-	escQ := escapeLike(q)
-	likeTerm := "%" + escQ + "%"
-	prefixTerm := escQ + "%"
-
-	dataQuery := `
-		SELECT
-			r.id, r.title, r.artists_json, r.album_artist, r.release_type, r.year,
-			r.release_date, r.track_count, r.cover_url, r.provider, r.source_id, r.source_url,
-			r.compilation, r.created_at,
-			COUNT(DISTINCT t.id) AS track_count_in_lib,
-			COALESCE(SUM(f.size_bytes), 0) AS total_size
-		FROM releases r
-		LEFT JOIN tracks t ON t.release_id = r.id
-		LEFT JOIN files f ON f.track_id = t.id
-		WHERE (r.title COLLATE "pg_c_utf8" ILIKE $1 ESCAPE '\' OR r.album_artist COLLATE "pg_c_utf8" ILIKE $1 ESCAPE '\')
-		GROUP BY r.id
-		ORDER BY
-			CASE
-				WHEN LOWER(r.title COLLATE "pg_c_utf8") = LOWER($2 COLLATE "pg_c_utf8") THEN 1
-				WHEN LOWER(r.title COLLATE "pg_c_utf8") LIKE LOWER($3 COLLATE "pg_c_utf8") ESCAPE '\' THEN 2
-				WHEN LOWER(r.album_artist COLLATE "pg_c_utf8") = LOWER($2 COLLATE "pg_c_utf8") THEN 3
-				WHEN LOWER(r.album_artist COLLATE "pg_c_utf8") LIKE LOWER($3 COLLATE "pg_c_utf8") ESCAPE '\' THEN 4
-				ELSE 5
-			END,
-			r.created_at DESC, r.id DESC
-		LIMIT $4`
-
-	rows, err := c.db.QueryContext(ctx, dataQuery, likeTerm, q, prefixTerm, limit)
-	if err != nil {
-		return nil, wrapDB("search releases", err)
-	}
-	defer rows.Close()
-
-	out := make([]music.LibraryRelease, 0, limit)
-	for rows.Next() {
-		var (
-			lr          music.LibraryRelease
-			artistsJSON string
-			releaseType string
-			createdAt   time.Time
-		)
-		if err := rows.Scan(
-			&lr.ID, &lr.Title, &artistsJSON, &lr.AlbumArtist, &releaseType, &lr.Year,
-			&lr.ReleaseDate, &lr.TrackCount, &lr.CoverURL, &lr.Provider, &lr.SourceID, &lr.SourceURL,
-			&lr.Compilation, &createdAt,
-			&lr.TrackCountInLibrary, &lr.TotalSizeBytes,
-		); err != nil {
-			return nil, wrapDB("scan searched release", err)
-		}
-		lr.Artists = decodeStrings(artistsJSON)
-		lr.ReleaseType = music.ReleaseType(releaseType)
-		lr.CreatedAt = createdAt.UTC()
-		out = append(out, lr)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, wrapDB("search releases rows", err)
-	}
-	if err := fillReleaseCovers(ctx, c.db, out); err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-// SearchTracks searches tracks in the library with exact/prefix/substring ranking.
-func (c *Catalog) SearchTracks(ctx context.Context, query string, limit int) ([]music.LibraryTrack, error) {
-	q := strings.TrimSpace(query)
-	if q == "" {
-		return []music.LibraryTrack{}, nil
-	}
-	if len(q) > 200 {
-		return nil, apperr.New(apperr.CodeInvalidRequest, "Suchbegriff darf maximal 200 Zeichen lang sein.")
-	}
-	limit = clampLimit(limit, 10, 50)
-
-	escQ := escapeLike(q)
-	likeTerm := "%" + escQ + "%"
-	prefixTerm := escQ + "%"
-	isrcTerm := discography.NormalizeISRC(q)
-	if isrcTerm == "" {
-		isrcTerm = q
-	}
-
-	dataQuery := `
-		SELECT
-			t.id, t.release_id, t.artist_id, t.title, COALESCE(o.artists_json,t.artists_json), COALESCE(o.album,t.album), COALESCE(o.album_artist,t.album_artist),
-			t.track_number, t.track_total, t.disc_number, t.disc_total, t.duration_ms, COALESCE(o.year,t.year),
-			t.isrc, t.cover_url, t.identity_key, t.compilation, t.lyrics_state, t.lyrics_provider,
-			t.lyrics_checked_at, t.created_at,
-			COALESCE(f.path, ''), COALESCE(f.size_bytes, 0), COALESCE(f.codec, ''), COALESCE(f.bitrate_kbps, 0)
-		FROM tracks t LEFT JOIN track_overrides o ON o.track_id=t.id
-		` + primaryFileJoin + `
-		WHERE (t.title COLLATE "pg_c_utf8" ILIKE $1 ESCAPE '\' OR COALESCE(o.album,t.album) COLLATE "pg_c_utf8" ILIKE $1 ESCAPE '\' OR COALESCE(o.album_artist,t.album_artist) COLLATE "pg_c_utf8" ILIKE $1 ESCAPE '\' OR LOWER(t.isrc) = LOWER($2))
-		ORDER BY
-			CASE
-				WHEN LOWER(t.title COLLATE "pg_c_utf8") = LOWER($3 COLLATE "pg_c_utf8") THEN 1
-				WHEN LOWER(t.title COLLATE "pg_c_utf8") LIKE LOWER($4 COLLATE "pg_c_utf8") ESCAPE '\' THEN 2
-				WHEN LOWER(COALESCE(o.album_artist,t.album_artist) COLLATE "pg_c_utf8") = LOWER($3 COLLATE "pg_c_utf8") THEN 3
-				WHEN LOWER(COALESCE(o.album_artist,t.album_artist) COLLATE "pg_c_utf8") LIKE LOWER($4 COLLATE "pg_c_utf8") ESCAPE '\' THEN 4
-				WHEN LOWER(COALESCE(o.album,t.album) COLLATE "pg_c_utf8") = LOWER($3 COLLATE "pg_c_utf8") THEN 5
-				WHEN LOWER(COALESCE(o.album,t.album) COLLATE "pg_c_utf8") LIKE LOWER($4 COLLATE "pg_c_utf8") ESCAPE '\' THEN 6
-				ELSE 7
-			END,
-			t.created_at DESC, t.id DESC
-		LIMIT $5`
-
-	rows, err := c.db.QueryContext(ctx, dataQuery, likeTerm, isrcTerm, q, prefixTerm, limit)
-	if err != nil {
-		return nil, wrapDB("search tracks", err)
-	}
-	defer rows.Close()
-
-	out := make([]music.LibraryTrack, 0, limit)
-	for rows.Next() {
-		var (
-			lt          music.LibraryTrack
-			releaseID   sql.NullString
-			artistID    sql.NullString
-			artistsJSON string
-			identityKey string
-			lyricsState string
-			checkedAt   sql.NullTime
-			createdAt   time.Time
-		)
-		if err := rows.Scan(
-			&lt.ID, &releaseID, &artistID, &lt.Title, &artistsJSON, &lt.Album, &lt.AlbumArtist,
-			&lt.TrackNumber, &lt.TrackTotal, &lt.DiscNumber, &lt.DiscTotal, &lt.DurationMS, &lt.Year,
-			&lt.ISRC, &lt.CoverURL, &identityKey, &lt.Compilation, &lyricsState, &lt.LyricsProvider,
-			&checkedAt, &createdAt,
-			&lt.FilePath, &lt.FileSizeBytes, &lt.Codec, &lt.BitrateKbps,
-		); err != nil {
-			return nil, wrapDB("scan searched track", err)
-		}
-		lt.ReleaseID = stringOf(releaseID)
-		lt.ArtistID = stringOf(artistID)
-		lt.Artists = decodeStrings(artistsJSON)
-		lt.LyricsState = music.LyricsState(lyricsState)
-		if checkedAt.Valid {
-			t := checkedAt.Time.UTC()
-			lt.LyricsCheckedAt = &t
-		}
-		lt.CreatedAt = createdAt.UTC()
-		out = append(out, lt)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, wrapDB("search tracks rows", err)
-	}
-	if err := fillTrackCovers(ctx, c.db, out); err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-// SearchLibrary performs a combined ranked search across artists, releases, and tracks.
-// Lyric hits come as their own group, as many as track hits (at most
-// MaxLyricsHits).
-func (c *Catalog) SearchLibrary(ctx context.Context, query string, limit int) (*music.LibrarySearchResults, error) {
-	return c.SearchLibraryWithLyrics(ctx, query, limit, true)
-}
-
-// SearchLibraryWithLyrics is SearchLibrary; withLyrics=false leaves the
-// lyrics group empty and skips its query.
-func (c *Catalog) SearchLibraryWithLyrics(ctx context.Context, query string, limit int, withLyrics bool) (*music.LibrarySearchResults, error) {
-	q := strings.TrimSpace(query)
-	if q == "" {
-		return &music.LibrarySearchResults{
-			Artists:  []music.LibraryArtist{},
-			Releases: []music.LibraryRelease{},
-			Tracks:   []music.LibraryTrack{},
-			Lyrics:   []music.LyricsSearchHit{},
-		}, nil
-	}
-	if len(q) > 200 {
-		return nil, apperr.New(apperr.CodeInvalidRequest, "Suchbegriff darf maximal 200 Zeichen lang sein.")
-	}
-
-	if limit <= 0 || limit > 50 {
-		limit = 5
-	}
-	trackLimit := min(limit*2, 10)
-	if limit > 5 {
-		trackLimit = limit
-	}
-
-	artists, err := c.SearchArtists(ctx, q, limit)
-	if err != nil {
-		return nil, err
-	}
-
-	releases, err := c.SearchReleases(ctx, q, limit)
-	if err != nil {
-		return nil, err
-	}
-
-	tracks, err := c.SearchTracks(ctx, q, trackLimit)
-	if err != nil {
-		return nil, err
-	}
-
-	lyrics := []music.LyricsSearchHit{}
-	if withLyrics {
-		if lyrics, err = c.SearchLyrics(ctx, q, min(trackLimit, MaxLyricsHits)); err != nil {
-			return nil, err
-		}
-	}
-
-	return &music.LibrarySearchResults{
-		Artists:  artists,
-		Releases: releases,
-		Tracks:   tracks,
-		Lyrics:   lyrics,
 	}, nil
 }
 
