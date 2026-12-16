@@ -6,7 +6,9 @@ import Testing
 /// A server with 2,345 titles "0" to "2344" that answers by position.
 private final class WindowsProtocol: URLProtocol, @unchecked Sendable {
     static let total = 2_345
-    struct Script: Sendable { var status = 200; var total = WindowsProtocol.total; var delay = 0.0; var requests: [String] = [] }
+    struct Script: Sendable { var status = 200; var total = WindowsProtocol.total; var delay = 0.0; var requests: [String] = []
+        /// Other names, another title in the first row, and windows with a row too few, after a time.
+        var prefix = "", first = 0, short = false, windowDelay = 0.0 }
     // Tests of this suite run one after the other.
     nonisolated(unsafe) private static var script = Script()
     private static let lock = NSLock()
@@ -23,14 +25,15 @@ private final class WindowsProtocol: URLProtocol, @unchecked Sendable {
             Self.script.requests.append(index ? "index" : "\(query["after"] ?? "-")+\(query["offset"] ?? "0")")
             return Self.script
         }
-        if script.delay > 0 { Thread.sleep(forTimeInterval: script.delay) }
+        let later = !index && query["offset"] ?? "0" != "0"
+        if later { Thread.sleep(forTimeInterval: script.windowDelay) } else if script.delay > 0 { Thread.sleep(forTimeInterval: script.delay) }
         let body: String
         if script.status != 200 { body = #"{"error":{"code":"INTERNAL","message":"no"}}"# }
         else if index {
             body = #"{"data":{"total":\#(script.total),"step":1000,"positions":["p1000","p2000"],"letters":[{"letter":"\u0023","start":0,"count":1500},{"letter":"A","start":1500,"count":845}]}}"#
         } else {
             let first = (Int((query["after"] ?? "").dropFirst()) ?? 0) + (Int(query["offset"] ?? "0") ?? 0), limit = Int(query["limit"] ?? "") ?? 0
-            let rows = (first..<max(first, min(script.total, first + limit))).map { #"{"id":"t\#($0)","title":"\#($0)","artists":[],"album":"","duration_ms":1}"# }
+            let rows = (first..<max(first, min(script.total, first + limit) - (later && script.short ? 1 : 0))).map { $0 + script.first }.map { #"{"id":"t\#($0)","title":"\#(script.prefix)\#($0)","artists":[],"album":"","duration_ms":1}"# }
             body = #"{"data":[\#(rows.joined(separator: ","))],"meta":{"count":\#(rows.count),"next":"x"}}"#
         }
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: script.status, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
@@ -171,6 +174,46 @@ private final class WindowsProtocol: URLProtocol, @unchecked Sendable {
         #expect(list.count == 2_346 && list.version > version && list.item(at: 500)?.title == "500")
         await list.need(500, model: model)
         await wait { WindowsProtocol.requests.contains("+500") }
+    }
+    @Test func askedForEveryRowIsReadAgain() async {
+        model.serverFeatures = ServerFeatures(["library.windows"])
+        let list = LibraryList<Track>(), source = LibrarySource.server(client, revision: 0)
+        await list.show(query, from: source, model: model)
+        await list.need(500, model: model)
+        await wait { list.item(at: 500) != nil }
+        // The index is the same, but a title in the middle has another name.
+        WindowsProtocol.set { $0.prefix = "New "; $0.requests = [] }
+        let version = list.version
+        await list.show(query, from: source, reload: true, model: model)
+        #expect(list.version > version && list.item(at: 0)?.title == "New 0" && list.item(at: 500)?.title == "500")
+        await list.need(500, model: model)
+        await wait { list.item(at: 500)?.title == "New 500" }
+    }
+    @Test func aLateWindowDoesNotUndoAChoice() async {
+        model.serverFeatures = ServerFeatures(["library.windows"])
+        let list = LibraryList<Track>(), recent = LibraryQuery(.tracks, sort: .recent)
+        await list.show(query, from: .server(client, revision: 0), model: model)
+        list.repairPause = .zero
+        // The window is too short, which asks for the whole list again.
+        WindowsProtocol.set { $0.short = true; $0.windowDelay = 0.1; $0.delay = 0.3; $0.requests = [] }
+        let window = Task { await list.need(500, model: model) }
+        await wait { !WindowsProtocol.requests.isEmpty }
+        let choice = Task { await list.show(recent, from: .server(client, revision: 0), model: model) }
+        await choice.value; await window.value
+        #expect(list.query == recent && list.wanted == recent && list.filled)
+    }
+    @Test func aTapPlaysTheRowThatIsShown() async throws {
+        model.serverFeatures = ServerFeatures(["library.windows"])
+        let list = LibraryList<Track>()
+        await list.show(query, from: .server(client, revision: 0), model: model)
+        await list.need(500, model: model)
+        await wait { list.item(at: 500) != nil }
+        // One title more above: what was in row 510 is in row 511 now.
+        WindowsProtocol.set { $0.total = 2_346; $0.first = -1 }
+        await list.show(query, from: .server(client, revision: 1), model: model)
+        #expect(list.item(at: 510)?.title == "510")
+        let queue = try await list.stretch(around: 510)
+        #expect(queue.items[queue.start].title == "510" && queue.items.count == 500)
     }
     @Test func aDamagedCopyIsNotReadAnyMore() async throws {
         defer { try? FileManager.default.removeItem(at: root) }

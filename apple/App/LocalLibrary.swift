@@ -142,8 +142,9 @@ import YTMDLCore
     }
     /// A list could not be read. Of a damaged copy nothing is used any more: the
     /// lists ask the server until the next run has fetched a new one.
-    func readingFailed(_ error: any Error) {
-        guard let failure = error as? SQLiteError, failure.isDamage, rows != nil else { return }
+    func readingFailed(_ error: any Error, of reader: LibraryReader) {
+        // A reader of before says nothing about the copy that replaced its own.
+        guard let failure = error as? SQLiteError, failure.isDamage, reader === rows || reader === lists else { return }
         rows = nil; lists = nil; info = nil; damaged = true; revision += 1
         sync()
     }
@@ -256,6 +257,8 @@ import YTMDLCore
         let info = file == nil ? nil : try await writer.info()
         let changes = await writer.changes
         guard !Task.isCancelled, self.writer === writer else { return }
+        // Found while this run was on its way: the next one fetches a new copy.
+        guard !damaged else { return }
         self.info = info
         guard let file else { return }
         if rows?.url != file {

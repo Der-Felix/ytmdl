@@ -78,6 +78,9 @@ extension AppModel {
     /// A list from the server that is opened again after this is checked.
     private static var fresh: Duration { .seconds(60) }
 
+    /// A list that does not fit together is fetched again, but not all the time.
+    @ObservationIgnored var repairPause = Duration.seconds(10)
+
     /// There is something to show.
     var filled: Bool { phase == .ready && count > 0 && item(at: 0) != nil }
 
@@ -111,12 +114,20 @@ extension AppModel {
                 guard self.turn == turn, model.client === client else { return }
                 indexRefreshed = .now
                 if self.query == query, self.index == known, (windows[0] ?? stale[0])?.map(\.id) == items.map(\.id) {
-                    // Nothing came or went: the rows on screen stay as they are.
-                    self.source = source; shown = source.key; windows[0] = items
+                    // As far as the index tells, nothing came or went: the rows on
+                    // screen stay as they are, and the others are read again when
+                    // they appear. Asked for, or in doubt, all of them are.
+                    retire()
+                    self.source = source; shown = source.key; windows = [0: items]; stale[0] = nil
+                    if reload {
+                        requests.values.forEach { $0.cancel() }
+                        requests = [:]; generation += 1; version += 1
+                    }
                     failed.remove(nil); if failed.isEmpty { windowFailure = nil }
                     return
                 }
-                let before = self.query == query ? windows.merging(stale) { new, _ in new } : [:]
+                retire()
+                let before = self.query == query ? stale : [:]
                 take(query, source, count: known.total, letters: known.letters)
                 self.index = known; windows = [0: items]; stale = before
             }
@@ -125,8 +136,8 @@ extension AppModel {
             if Task.isCancelled || AppModel.isCancellation(error) { if phase == .loading { phase = .idle }; return }
             if case PlayerError.server(status: 401, _, _) = error { model.report(error); return }
             // A copy that cannot be read: the server knows the same list.
-            if case .copy = source {
-                model.localLibrary.readingFailed(error)
+            if case .copy(_, let lists, _) = source {
+                model.localLibrary.readingFailed(error, of: lists)
                 if model.serverFeatures.windows, let client = model.client {
                     await show(query, from: .server(client, revision: model.libraryRevision), model: model); return
                 }
@@ -140,6 +151,13 @@ extension AppModel {
                 shown = nil; phase = .failed(model.describe(error))
             }
         }
+    }
+    /// The windows that are there are shown until new ones have come. Those that
+    /// were replaced before go first when there are too many.
+    private func retire() {
+        var kept = windows
+        for (number, window) in stale where kept[number] == nil && kept.count < Self.windowLimit { kept[number] = window }
+        stale = kept
     }
     private func take(_ query: LibraryQuery, _ source: LibrarySource, count: Int, letters: [LibraryLetter]) {
         requests.values.forEach { $0.cancel() }
@@ -169,7 +187,7 @@ extension AppModel {
     func need(_ row: Int, model: AppModel) async {
         if case .copy(let reader, _, _) = source, rows.indices.contains(row), read[row] == nil {
             // The row stayed empty: either it is gone or the copy is damaged.
-            do { _ = try Item.read(reader, rows[row...row]) } catch { model.localLibrary.readingFailed(error) }
+            do { _ = try Item.read(reader, rows[row...row]) } catch { model.localLibrary.readingFailed(error, of: reader) }
             return
         }
         guard case .server(let client, _) = source, let query, let index, row < count else { return }
@@ -190,7 +208,7 @@ extension AppModel {
                 // window has as well: the library changed.
                 let ids = Set(items.map(\.id))
                 let twice = [number - 1, number + 1].contains { windows[$0]?.contains { ids.contains($0.id) } == true }
-                if twice || items.count < min(size, count - number * size), indexRefreshed.duration(to: .now) > .seconds(10), let source = model.librarySource {
+                if twice || items.count < min(size, count - number * size), wanted == query, indexRefreshed.duration(to: .now) > repairPause, let source = model.librarySource {
                     await show(query, from: source, reload: true, model: model)
                 }
             } catch {
@@ -216,9 +234,16 @@ extension AppModel {
     /// What a tap on a row plays: the list around it, as much as a queue holds.
     /// The first rows keep the beginning of the list before them.
     func stretch(around row: Int) async throws -> (items: [Item], start: Int) {
+        // While a changed list is on its way, the row may show what was there before.
+        let tapped = item(at: row)
         let lower = row < PlaybackQueue.limit ? 0 : row
         let found = try await items(Array(lower..<max(lower, min(count, lower + PlaybackQueue.limit))))
-        return (found.map(\.1), found.firstIndex { $0.0 == row } ?? 0)
+        var items = found.map(\.1)
+        let start = found.firstIndex { $0.0 == row } ?? 0
+        guard let tapped, items.indices.contains(start), items[start].id != tapped.id else { return (items, start) }
+        if let moved = items.firstIndex(where: { $0.id == tapped.id }) { return (items, moved) }
+        items.insert(tapped, at: start)
+        return (Array(items.prefix(PlaybackQueue.limit)), start)
     }
     /// Rows from everywhere in the list, in any order.
     func sample() async throws -> [Item] {

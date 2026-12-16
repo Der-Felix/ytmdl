@@ -1,4 +1,5 @@
 import Foundation
+import SQLite3
 import Testing
 @testable import YTMDLAppleSupport
 @testable import YTMDLCore
@@ -144,6 +145,26 @@ private final class ChangesProtocol: URLProtocol, @unchecked Sendable {
         #expect(library.info?.tracks == 2 && library.rows != nil)
         ChangesProtocol.set { $0.status = 200 }
         await wait(library) { library.phase == .ready }
+    }
+    @Test func aDamagedCopyIsReplacedAlsoDuringASync() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = LocalLibrary(root: root, constrained: { false })
+        library.update(client: try client(), userID: "u", available: true)
+        await wait(library) { library.phase == .ready }
+        let old = try #require(library.rows)
+        ChangesProtocol.set { $0.delay = 0.1; $0.requests = [] }
+        library.sync()
+        await wait(library) { !ChangesProtocol.requests.isEmpty }
+        library.readingFailed(SQLiteError(SQLITE_CORRUPT), of: old)
+        #expect(library.rows == nil)
+        // The run on its way ends, and does not bring the damaged file back.
+        await wait(library) { library.rows != nil }
+        #expect(ChangesProtocol.requests == ["c1", ""] && library.rows !== old)
+        #expect(try library.rows?.listing(.init(.tracks, sort: .title)).rows.count == 2)
+        await wait(library) { library.phase == .ready }
+        // Late news about the old file does not touch the new one.
+        library.readingFailed(SQLiteError(SQLITE_CORRUPT), of: old)
+        #expect(library.rows != nil)
     }
     @Test func aChangeBeforeAFailureReachesTheLists() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
