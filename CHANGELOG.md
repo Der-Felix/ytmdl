@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.15.0-rc.2 — 2026-12-16
+
+Second release candidate for the development channel: a library of 250,000 tracks, 30,000 albums and 2,500 artists opens, sorts and searches without waiting.
 
 ### Changes
 
@@ -15,6 +17,27 @@
 - **A copy of the library for clients:** `GET /api/v1/library/changes` gives all artists, releases and tracks in pages of up to 5,000 short rows with their sort keys, and after that only what changed or was deleted since the last answer (`library.changes` in `/health`, docs/api.md, "Keeping a copy"). Changes are kept for 90 days with one entry for each artist, release and track. After a restored backup, clients that know more than the backup are told to start over.
 - The database moves to schema 29: migration 29 adds `library_changes`, `library_sync_state` and `library_sync_starts`, filled by triggers from now on. They start empty.
 - **Library without pages:** artists, albums and tracks in the web app are one continuous list each that loads further entries while scrolling and stays fluid with 250,000 tracks. Lists sorted by a name get a letter bar to jump to `#`, A to Z and `…`, by mouse, touch or keyboard. Each list is one Tab stop with arrow keys, Home, End and Page keys. Back and reloading return to the same place, also deep in a list. Old links with `page=N` open at the first entry of that page. Playing from a row plays up to 500 tracks of the current filter and order, starting at once with what is loaded; the selection keeps tracks that scroll out of view. Tracks can be sorted by album (docs/features/library.md, "Browsing long lists").
+
+### Before you update
+
+- The update migrates the database to schema 29 at the first start. Keep a verified backup: going back to v1.15.0-rc.1 (schema 26) or v1.14.1 (schema 25) needs it.
+- The first start takes longer than usual, because the three migrations fill the index tables once: about 15 seconds with 250,000 tracks on the test machine, longer on slow disks. The server answers only when they are done; do not stop the container meanwhile.
+- The database grows by the index tables and their indexes.
+- Small covers are kept under `/data/cache/covers`, about 60 KiB per album. The directory needs no backup and can be emptied at any time.
+- Lists and search results come in a new order, also in existing clients: case, accents and a leading article no longer count.
+
+### Upgrade from v1.15.0-rc.1 or v1.14.1
+
+This is a release candidate. It never becomes `latest`, and no stable
+installation is offered it. With the two-image layout, use the checksum-verified
+v1.15.0-rc.2 CLI from this release and run
+`ytmdlctl update --channel development --target 1.15.0-rc.2 --dry-run` before
+`ytmdlctl update --channel development --target 1.15.0-rc.2`. With the single
+image, take a database backup, set the image tag to `1.15.0-rc.2` and recreate the
+stack. Coming from v1.14.1, read the notes of v1.15.0-rc.1 below as well.
+Preserve private configuration, proxy settings, mounts, cookies and the database
+volume, and protect the media separately; the database dump does not contain
+music files.
 
 ## 1.15.0-rc.1 — 2026-12-16
 
