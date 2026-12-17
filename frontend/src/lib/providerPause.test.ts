@@ -42,7 +42,7 @@ describe('provider pause in the local time zone', () => {
   it('falls back to the probe wording without a resume time', () => {
     const ready: ProviderPause = { ...pause, phase: 'probe_ready', resumes_at: undefined }
     expect(pauseMessage(ready)).toBe(
-      'YouTube verlangt eine Bot-Prüfung. Der nächste Download prüft, ob die Sperre aufgehoben ist.',
+      'YouTube verlangt eine Bot-Prüfung. YTMDL prüft am nächsten Titel, ob die Sperre aufgehoben ist.',
     )
     expect(pauseEtaText(ready)).toBe('YouTube wird erneut geprüft')
   })

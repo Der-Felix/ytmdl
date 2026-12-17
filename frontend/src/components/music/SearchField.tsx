@@ -53,7 +53,7 @@ function SearchField({
           aria-hidden
           className={cn(
             'pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground',
-            hero && 'size-[1.125rem] left-5',
+            hero && 'size-[1.125rem] sm:left-5',
           )}
         />
         <input
@@ -62,15 +62,15 @@ function SearchField({
           value={value}
           autoFocus={autoFocus}
           onChange={(event) => setValue(event.target.value)}
-          aria-label="Künstler, Album oder URL suchen"
-          placeholder="Künstler, Album oder URL suchen"
+          aria-label="Name oder Link – Künstler, Album oder URL suchen"
+          placeholder="Name oder Link"
           className={cn(
             'w-full rounded-2xl border border-input bg-muted text-foreground transition-colors outline-none',
             'placeholder:text-muted-foreground',
             'hover:border-input',
             'focus-visible:border-primary/50 focus-visible:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
             '[&::-webkit-search-cancel-button]:appearance-none',
-            hero ? 'h-14 pr-5 pl-13 text-base' : 'h-11 pr-4 pl-11 text-sm',
+            hero ? 'h-14 pr-2 pl-11 text-base sm:pr-5 sm:pl-13' : 'h-11 pr-2 pl-11 text-base sm:pr-4 sm:text-sm',
           )}
         />
       </div>
@@ -79,7 +79,7 @@ function SearchField({
         variant="default"
         size={hero ? 'lg' : 'default'}
         disabled={value.trim().length === 0}
-        className={hero ? 'h-14 rounded-2xl px-6' : 'rounded-xl'}
+        className={hero ? 'h-14 rounded-2xl px-4 sm:px-6' : 'rounded-xl'}
       >
         Suchen
       </Button>

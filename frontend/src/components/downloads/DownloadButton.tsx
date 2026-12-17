@@ -46,7 +46,7 @@ interface DownloadButtonProps {
 function DownloadButton({
   start,
   onStarted,
-  label = 'Download',
+  label = 'Herunterladen',
   startedLabel = 'Gestartet',
   variant = 'outline',
   size = 'default',
@@ -85,7 +85,7 @@ function DownloadButton({
       const code = error instanceof ApiError ? error.code : undefined
       setState({ name: 'error', message: errorMessage(error), code })
       if (iconOnly && code === JOB_LIMIT_REACHED) {
-        notifyError('Download nicht gestartet', error)
+        notifyError('Auftrag nicht gestartet', error)
       }
     }
   }
@@ -138,7 +138,7 @@ function present(
 
 /** A plain string for the accessible name of an icon-only button. */
 function textOf(label: ReactNode): string {
-  return typeof label === 'string' ? label : 'Download'
+  return typeof label === 'string' ? label : 'Herunterladen'
 }
 
 export { DownloadButton }

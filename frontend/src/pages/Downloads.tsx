@@ -155,10 +155,10 @@ function Downloads({ jobId }: DownloadsPageProps) {
     try {
       const res = await deleteJobHistory(cleanupDays)
       setCleanupSuccess(
-        `${pluralize(res.deleted_jobs, 'Job', 'Jobs')} und ${pluralize(
+        `${pluralize(res.deleted_jobs, 'Auftrag', 'Aufträge')} und ${pluralize(
           res.deleted_items,
-          'Track',
-          'Tracks',
+          'Titel',
+          'Titel',
         )} erfolgreich aus dem Verlauf entfernt.`,
       )
       reload()
@@ -179,7 +179,7 @@ function Downloads({ jobId }: DownloadsPageProps) {
 
     { key: 'all', label: 'Alle', icon: <DownloadIcon className="size-3.5" />, count: counts.all },
     { key: 'active', label: 'Aktiv', icon: <PlayCircleIcon className="size-3.5" />, count: counts.active },
-    { key: 'queued', label: 'Warteschlange', icon: <ClockIcon className="size-3.5" />, count: counts.queued },
+    { key: 'queued', label: 'Wartend', icon: <ClockIcon className="size-3.5" />, count: counts.queued },
     { key: 'paused', label: 'Pausiert', icon: <PauseCircleIcon className="size-3.5" />, count: counts.paused },
     { key: 'done', label: 'Fertig', icon: <CheckCircle2Icon className="size-3.5" />, count: counts.done },
     { key: 'failed', label: 'Fehlgeschlagen', icon: <AlertTriangleIcon className="size-3.5" />, count: counts.failed },
@@ -190,10 +190,10 @@ function Downloads({ jobId }: DownloadsPageProps) {
       <header className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
         <div className="space-y-1">
           <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-            Downloads
+            Deine Aufträge
           </h1>
           <p className="hidden text-sm text-muted-foreground lg:block">
-            Fortschritt verfolgen, Wartezeiten verstehen und fehlgeschlagene Tracks prüfen.
+            Fortschritt verfolgen, Wartezeiten verstehen und fehlgeschlagene Titel prüfen.
           </p>
         </div>
 
@@ -240,7 +240,7 @@ function Downloads({ jobId }: DownloadsPageProps) {
               variant="outline"
               size="sm"
               onClick={() => setCleanupOpen(true)}
-              title="Bereinigt alte Verlaufsdaten aus der Warteschlange"
+              title="Alte Aufträge aus dem Verlauf entfernen"
             >
               <Trash2Icon className="size-3.5" />
               Verlauf bereinigen
@@ -251,12 +251,12 @@ function Downloads({ jobId }: DownloadsPageProps) {
 
       {/* Live Queue ETA and Worker Previews */}
       {summary && (
-        <section aria-label="Warteschlangen-Status und Vorschau" className="flex flex-col gap-4">
+        <section aria-label="Auftragsstatus und Vorschau" className="flex flex-col gap-4">
           {summaryState.status === 'error' && (
             <div role="status" className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-warning/30 bg-warning/10 px-4 py-2.5 text-xs text-warning">
               <div className="flex items-start sm:items-center gap-2 min-w-0">
                 <AlertTriangleIcon className="size-4 shrink-0 mt-0.5 sm:mt-0" />
-                <span className="leading-relaxed">Hintergrundaktualisierung fehlgeschlagen — angezeigte Warteschlangendaten sind möglicherweise veraltet.</span>
+                <span className="leading-relaxed">Hintergrundaktualisierung fehlgeschlagen — angezeigte Auftragsdaten sind möglicherweise veraltet.</span>
               </div>
               <Button
                 variant="ghost"
@@ -285,7 +285,7 @@ function Downloads({ jobId }: DownloadsPageProps) {
       )}
 
       {!summary && summaryState.status === 'loading' && (
-        <LoadingRegion label="Warteschlangen-Status wird geladen">
+        <LoadingRegion label="Auftragsstatus wird geladen">
           <div className="space-y-4" aria-hidden>
             <Skeleton className="h-44 w-full rounded-xl" />
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -360,7 +360,7 @@ function Downloads({ jobId }: DownloadsPageProps) {
       </div>
 
       {state.status === 'loading' && (
-        <LoadingRegion label="Downloads werden geladen">
+        <LoadingRegion label="Aufträge werden geladen">
           <ListSkeleton rows={3} />
         </LoadingRegion>
       )}
@@ -375,13 +375,13 @@ function Downloads({ jobId }: DownloadsPageProps) {
         <Panel>
           <EmptyState
             icon={<DownloadIcon />}
-            title={isFiltered ? 'Keine passenden Aufträge' : 'Keine Downloads vorhanden'}
+            title={isFiltered ? 'Keine passenden Aufträge' : 'Keine Aufträge vorhanden'}
             description={
               isFiltered
                 ? `In dieser Ansicht (${tabs.find((tab) => tab.key === activeTab)?.label}${
                     priorityFilter !== 'all' ? ', mit dem gewählten Prioritätsfilter' : ''
                   }) gibt es keine Aufträge. Wähle eine andere Ansicht oder setze die Filter zurück.`
-                : 'Über „Entdecken“ oder die Suche auf der Startseite startest du den ersten Download.'
+                : 'Suche nach einem Künstler oder Album, um den ersten Auftrag zu starten.'
             }
             action={
               isFiltered ? (
@@ -397,7 +397,7 @@ function Downloads({ jobId }: DownloadsPageProps) {
                   href={paths.discover()}
                   className={buttonVariants({ variant: 'default', size: 'sm' })}
                 >
-                  Entdecken
+                  Zur Suche
                 </Link>
               )
             }
@@ -446,9 +446,9 @@ function Downloads({ jobId }: DownloadsPageProps) {
       <Dialog open={cleanupOpen} onOpenChange={setCleanupOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Download-Verlauf bereinigen</DialogTitle>
+            <DialogTitle>Auftragsverlauf bereinigen</DialogTitle>
             <DialogDescription>
-              Löscht alte abgeschlossene und abgebrochene Download-Jobs aus der
+              Löscht alte abgeschlossene und abgebrochene Aufträge aus der
               Datenbank.
             </DialogDescription>
           </DialogHeader>
@@ -457,13 +457,13 @@ function Downloads({ jobId }: DownloadsPageProps) {
             <div className="rounded-xl border border-border/60 bg-muted/30 p-3 text-xs leading-relaxed text-muted-foreground">
               <strong className="text-foreground">Sicherheitsgarantie:</strong>{' '}
               Ihre Musikbibliothek, Audiodateien, Metadaten und Cover bleiben zu 100%
-              unberührt. Es werden ausschließlich Verlaufsdaten aus der Warteschlange
+              unberührt. Es werden ausschließlich Verlaufsdaten der Aufträge
               entfernt.
             </div>
 
             <div className="space-y-2">
               <label htmlFor="cleanup-days" className="text-xs font-medium text-foreground">
-                Jobs löschen, die älter sind als:
+                Aufträge löschen, die älter sind als:
               </label>
               <select
                 id="cleanup-days"

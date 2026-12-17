@@ -57,13 +57,13 @@ export function pauseMessage(pause: ProviderPause, now: Date = new Date(), timeZ
   const extraction = EXTRACTION_CODES.has(pause.reason_code)
   if (pause.phase === 'probing') {
     return extraction
-      ? `${reason} Ein einzelner Download prüft gerade, ob wieder Tonspuren kommen.`
-      : `${reason} Ein einzelner Download prüft gerade, ob die Sperre aufgehoben ist.`
+      ? `${reason} YTMDL prüft gerade an einem einzelnen Titel, ob wieder Tonspuren verfügbar sind.`
+      : `${reason} YTMDL prüft gerade an einem einzelnen Titel, ob die Sperre aufgehoben ist.`
   }
   if (!resumeKnown(pause)) {
     return extraction
-      ? `${reason} Der nächste Download prüft, ob wieder Tonspuren kommen. Hilft meist ein Update des Servers.`
-      : `${reason} Der nächste Download prüft, ob die Sperre aufgehoben ist.`
+      ? `${reason} YTMDL prüft am nächsten Titel, ob wieder Tonspuren verfügbar sind. Hilft meist ein Update des Servers.`
+      : `${reason} YTMDL prüft am nächsten Titel, ob die Sperre aufgehoben ist.`
   }
   const until = formatResume(pause.resumes_at, now, timeZone)
   return extraction

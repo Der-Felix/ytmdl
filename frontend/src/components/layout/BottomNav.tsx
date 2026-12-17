@@ -64,7 +64,7 @@ function BottomNav({ route, area, activeDownloads, onOpenCommandMenu }: BottomNa
                 <span className="max-w-full truncate px-0.5">{entry.label}</span>
                 {count !== undefined && (
                   <span className="sr-only">
-                    {`, ${formatNumber(count)} ${count === 1 ? 'offener Download' : 'offene Downloads'}`}
+                    {`, ${formatNumber(count)} ${count === 1 ? 'offener Auftrag' : 'offene Aufträge'}`}
                   </span>
                 )}
               </Link>

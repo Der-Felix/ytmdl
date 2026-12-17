@@ -292,7 +292,7 @@ describe('App Layout Consolidation and Route Permissions', () => {
       </AuthContext.Provider>,
     )
     await waitFor(() => expect(window.location.pathname).toBe('/search'))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Laden' })).toBeDefined()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Übersicht' })).toBeDefined()
     resetStoredArea()
   })
 
@@ -399,7 +399,7 @@ describe('App Layout Consolidation and Route Permissions', () => {
 
     // A search term becomes a library and a catalogue search.
     fireEvent.change(within(adminDialog).getByRole('combobox'), { target: { value: 'Radiohead' } })
-    fireEvent.click(await within(adminDialog).findByRole('option', { name: /In der Bibliothek suchen/ }))
+    fireEvent.click(await within(adminDialog).findByRole('option', { name: /Bibliothek durchsuchen/ }))
     expect(window.location.pathname + window.location.search).toBe('/library?q=Radiohead')
   })
 })

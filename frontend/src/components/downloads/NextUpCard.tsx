@@ -18,7 +18,7 @@ export function NextUpCard({ jobs, className }: NextUpCardProps) {
         title={
           <div className="flex items-center gap-2">
             <ListOrderedIcon className="size-4 text-primary" />
-            <span className="font-heading font-semibold">Nächste in der Warteschlange</span>
+            <span className="font-heading font-semibold">Anstehende Aufträge</span>
           </div>
         }
         action={
@@ -31,9 +31,9 @@ export function NextUpCard({ jobs, className }: NextUpCardProps) {
       {jobs.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-6 text-center text-muted-foreground border border-dashed border-border/60 rounded-lg">
           <DiscIcon className="size-8 stroke-[1.25] text-muted-foreground/50 mb-2" />
-          <p className="text-sm font-medium text-foreground/80">Keine anstehenden Jobs</p>
+          <p className="text-sm font-medium text-foreground/80">Keine anstehenden Aufträge</p>
           <p className="text-xs text-muted-foreground max-w-sm mt-0.5">
-            Alle geplanten Downloads wurden verarbeitet oder die Warteschlange ist leer.
+            Derzeit steht kein weiterer Auftrag an.
           </p>
         </div>
       ) : (
