@@ -16,8 +16,9 @@ Read on 16 December 2026 in Apple's documentation:
   own criteria and then adds the entitlement to the account.
 - After that, the capability belongs to the App ID, a provisioning profile has to be made by hand, and
   the iOS target has to use it: with automatic signing, iOS does not install the app in CarPlay.
-- CarPlay Simulator (part of "Additional Tools for Xcode") shows the app only from a connected iPhone
-  with that profile. The code can be written before the approval, but not seen in CarPlay.
+- CarPlay Simulator (part of "Additional Tools for Xcode") shows the app from a connected iPhone with
+  that profile. The code can be written before the approval. Whether the CarPlay display of the
+  iOS Simulator shows the app without the profile was not tried.
 
 **Not checked:** the form itself, because it is behind the sign-in, and the *CarPlay Developer Guide*
 (PDF) with the rules for audio apps. Read the guide before the work begins. Whether Apple grants the
