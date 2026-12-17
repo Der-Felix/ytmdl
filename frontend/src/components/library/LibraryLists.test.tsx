@@ -310,7 +310,7 @@ describe('library lists', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Titel 2001 auswählen' }))
     const region = screen.getByRole('region', { name: 'Ausgewählte Titel' })
     expect(within(region).getByText('3 ausgewählt')).toBeTruthy()
-    fireEvent.click(within(region).getByRole('button', { name: 'Zur Queue' }))
+    fireEvent.click(within(region).getByRole('button', { name: 'Zur Warteschlange' }))
     await waitFor(() => expect(queueIds).toEqual(['t0', 't3', 't2001']))
   })
 

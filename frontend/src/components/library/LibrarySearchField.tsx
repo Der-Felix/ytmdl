@@ -395,8 +395,8 @@ export function LibrarySearchField({
                                 playerActions.addToQueue(track)
                               }}
                               className="size-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
-                              title="Zur Queue hinzufügen"
-                              aria-label="Zur Queue hinzufügen"
+                              title="Zur Warteschlange hinzufügen"
+                              aria-label="Zur Warteschlange hinzufügen"
                             >
                               <ListPlus className="size-3.5" />
                             </button>

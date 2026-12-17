@@ -370,7 +370,7 @@ export function LibraryTracksList({
               <div role="region" aria-label="Ausgewählte Titel" className="flex shrink-0 items-center gap-2 text-sm">
                 <span className="figures shrink-0">{selected.length} ausgewählt</span>
                 <Button size="sm" onClick={() => addToQueue(selected)}>
-                  Zur Queue
+                  Zur Warteschlange
                 </Button>
                 <Button
                   size="sm"

@@ -549,12 +549,18 @@
 }
 
 /* The player owns its panel scroll; lyric updates never move the document. */
-.player-panel { height: min(68dvh, 680px); min-height: 320px; }
+.player-panel { container: player / inline-size; height: min(68dvh, 680px); min-height: 320px; }
 .player-tabs button { min-width: 0; justify-content: center; padding-inline: 0.5rem; }
 .player-tabs svg { flex-shrink: 0; }
-@media (max-width: 639px) {
-  .player-tabs button { gap: 0.25rem; font-size: 0.75rem; }
+/* Allow the longer German tab name to use space from the shorter tabs.
+   On a tablet the panel can be much narrower than the viewport. */
+@container player (width < 38rem) {
+  .player-tabs { padding-inline: 0.25rem; }
+  .player-tabs button { padding-inline: 0.125rem; gap: 0.25rem; font-size: 0.75rem; }
   .player-tabs svg, .player-tabs [data-slot="badge"] { display: none; }
+}
+@container player (width < 17rem) {
+  .player-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 1024px) and (min-height: 560px) {
   .player-page { height: 100dvh; min-height: 0; }

@@ -840,7 +840,7 @@ function DuplicateComparison({
             />
           </label>
           <p className="text-xs text-muted-foreground">
-            Hörproben pausieren den Player. Deine Queue bleibt erhalten. Pfeiltasten funktionieren,
+            Hörproben pausieren den Player. Deine Warteschlange bleibt erhalten. Pfeiltasten funktionieren,
             wenn die neue Karte fokussiert ist.
           </p>
           <div className="flex flex-wrap justify-center gap-2">

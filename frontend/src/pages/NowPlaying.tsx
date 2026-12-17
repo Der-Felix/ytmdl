@@ -763,16 +763,16 @@ export function NowPlaying() {
             <Tabs.List
               aria-label="Player-Bereiche"
               activateOnFocus
-              className="player-tabs grid grid-cols-4 shrink-0 items-stretch border-b border-border px-2 sm:px-4 pt-2 bg-muted"
+              className="player-tabs grid grid-cols-[repeat(4,auto)] shrink-0 items-stretch border-b border-border px-2 sm:px-4 pt-2 bg-muted"
             >
               <Tabs.Tab value="lyrics" className={playerTabClass}>
                 <Mic2 className="size-4" strokeWidth={1.8} />
-                <span>Lyrics</span>
+                <span>Songtext</span>
               </Tabs.Tab>
 
               <Tabs.Tab value="queue" className={playerTabClass}>
                 <ListMusic className="size-4" strokeWidth={1.8} />
-                <span>Queue</span>
+                <span>Warteschlange</span>
                 {queue.length > 0 && (
                   <Badge variant="outline" className="py-0 px-1.5 text-[10px] figures border-input text-muted-foreground">
                     {queue.length}
@@ -801,7 +801,7 @@ export function NowPlaying() {
             {activeTab === 'lyrics' && parsedLrcLines && (
               <button type="button" aria-pressed={followLyrics} onClick={() => setFollowLyrics(!followLyrics)}
                 className="shrink-0 self-end mx-4 mt-2 rounded-lg px-2 py-1 text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary">
-                {followLyrics ? 'Lyrics folgen · Ein' : 'Lyrics folgen · Aus'}
+                {followLyrics ? 'Text folgen · Ein' : 'Text folgen · Aus'}
               </button>
             )}
             {/* One panel whose value follows the selected tab: the content
@@ -826,7 +826,7 @@ export function NowPlaying() {
                   {!lyricsLoading && (!lyricsData || (!parsedLrcLines && !lyricsData.content)) && (
                     <div className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground">
                       <Mic2 className="size-10 mb-3 text-muted-foreground/60" />
-                      <p className="text-base font-medium text-foreground">Keine Lyrics verfügbar</p>
+                      <p className="text-base font-medium text-foreground">Kein Songtext verfügbar</p>
                       <p className="text-xs text-muted-foreground/80 mt-1 max-w-xs">
                         Für diesen Titel wurden noch keine Liedtexte in der Bibliothek gefunden.
                       </p>
@@ -845,7 +845,7 @@ export function NowPlaying() {
                         ) : (
                           <>
                             <RefreshCw className="size-3.5 mr-1.5" />
-                            Lyrics nachladen
+                            Songtext nachladen
                           </>
                         )}
                       </Button>
@@ -905,7 +905,7 @@ export function NowPlaying() {
                           !showHistory ? 'bg-input text-foreground' : 'text-muted-foreground hover:text-foreground'
                         }`}
                       >
-                        Queue ({queue.length})
+                        Titel ({queue.length})
                       </button>
                       <button
                         type="button"
