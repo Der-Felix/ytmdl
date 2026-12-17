@@ -237,6 +237,38 @@ try {
         : {}),
     })
     try {
+      // Each layout check gets a fresh profile and the same loopback-only
+      // fixture. Keep it separate from the offline copy and its consent.
+      if (name === 'chromium') {
+        const layouts = new URL('./layout/', import.meta.url)
+        for (const file of fs.readdirSync(layouts).filter(f => f.endsWith('.mjs')).sort()) {
+          step = 'layout-' + file.slice(0, -4)
+          const { check } = await import(new URL(file, layouts).href)
+          const page = await browser.newPage({
+            baseURL: base, locale: 'de-DE', reducedMotion: 'reduce',
+            hasTouch: true, serviceWorkers: 'block',
+          })
+          try {
+            const errors = []
+            page.on('pageerror', () => errors.push('Uncaught browser error'))
+            page.setDefaultTimeout(7500)
+            await page.route('**/*', route =>
+              new URL(route.request().url()).origin === base ? route.continue() : route.abort())
+            await page.addInitScript(({ user, tracks }) => {
+              window.EventSource = class { addEventListener() {} close() {} }
+              if (location.search === '?empty-player') return
+              localStorage.setItem('ytmdl.player.v2.' + user.id + '.state', JSON.stringify({
+                schemaVersion: 2, queue: tracks, originalQueue: tracks, queueIndex: 0,
+                currentTime: 1, volume: 0.6,
+              }))
+            }, { user, tracks })
+            await check(page, tracks)
+            assert.deepEqual(errors, [])
+          } finally {
+            await page.close()
+          }
+        }
+      }
       const context = await browser.newContext({
         viewport: { width: 1360, height: 900 },
       })

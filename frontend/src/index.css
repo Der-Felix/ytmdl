@@ -116,8 +116,8 @@
     --duration-base: 200ms;
     --duration-slow: 300ms;
 
-    /* Height of the mini player while it is on screen; toasts and other
-       bottom-anchored overlays sit above it. */
+    /* The mini player uses content-box. Reserve the top border and safe
+       area as well, so the sidebar and overlays end above it. */
     --player-height: 0px;
     /* Height of the bottom navigation on phones, safe area included. */
     --bottom-nav-height: 0px;
@@ -144,10 +144,10 @@
 /* Outside @layer base on purpose: the default above is unlayered, and an
    unlayered declaration beats a layered one whatever its specificity. */
 :root:has([data-slot="mini-player"]) {
-    --player-height: calc(4rem + var(--player-inset));
+    --player-height: calc(4rem + 1px + var(--player-inset));
 
     @media (width >= 40rem) {
-        --player-height: calc(5.375rem + var(--player-inset));
+        --player-height: calc(5.375rem + 1px + var(--player-inset));
     }
 }
 
