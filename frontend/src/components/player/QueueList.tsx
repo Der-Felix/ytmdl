@@ -140,7 +140,7 @@ export function QueueList({ className }: { className?: string }) {
         reorderQueue(current.from, current.to)
       }}
     >
-      <ol aria-label="Titel in der Warteschlange" className={cn('space-y-1', className)}>
+      <ol aria-label="Titel in der Warteschlange" className={cn('@container/queue space-y-1', className)}>
         {view.queue.map((track, idx) => {
           const section = queueSection(track, idx, view.queueIndex)
           const previous = idx > 0 ? queueSection(view.queue[idx - 1]!, idx - 1, view.queueIndex) : null
@@ -217,7 +217,7 @@ function QueueRow({ id, track, index, total, section, isPlaying }: QueueRowProps
       data-dragging={isDragSource ? '' : undefined}
       data-queue-origin={queueOrigin(track)}
       className={cn(
-        'group relative flex items-center gap-1.5 rounded-lg border p-1.5 transition-[background-color,border-color,opacity] duration-(--duration-fast)',
+        'group relative flex items-center gap-1 rounded-lg border p-1 @[22rem]/queue:gap-1.5 @[22rem]/queue:p-1.5 transition-[background-color,border-color,opacity] duration-(--duration-fast)',
         isCurrent ? 'border-primary/40 bg-accent' : 'border-transparent pointer-fine:hover:bg-muted',
         isDragSource && 'border-primary/60 bg-secondary opacity-80',
       )}
@@ -240,7 +240,7 @@ function QueueRow({ id, track, index, total, section, isPlaying }: QueueRowProps
           quiet && !isDragSource && 'opacity-60 group-hover:opacity-100 group-focus-within:opacity-100',
         )}
       >
-        <span className="flex w-5 shrink-0 justify-center" aria-hidden="true">
+        <span className="hidden w-5 shrink-0 justify-center @[24rem]/queue:flex" aria-hidden="true">
           {isCurrent ? (
             <Radio className={cn('size-3.5 text-primary', isPlaying && 'animate-pulse motion-reduce:animate-none')} />
           ) : (
@@ -273,7 +273,7 @@ function QueueRow({ id, track, index, total, section, isPlaying }: QueueRowProps
             <TrackArtistLink track={track}>{artistText}</TrackArtistLink>
           </span>
         </span>
-        <span className="figures shrink-0 pr-1 text-[11px] text-muted-foreground">
+        <span className="figures hidden shrink-0 pr-1 text-[11px] @[22rem]/queue:inline text-muted-foreground">
           {formatDuration(track.duration_ms)}
         </span>
       </div>
@@ -282,7 +282,7 @@ function QueueRow({ id, track, index, total, section, isPlaying }: QueueRowProps
         <button
           type="button"
           onClick={() => removeFromQueue(index)}
-          className={cn(rowControl, 'hover:bg-destructive/10 hover:text-destructive')}
+          className={cn(rowControl, '@max-[22rem]/queue:hidden hover:bg-destructive/10 hover:text-destructive')}
           title="Aus Warteschlange entfernen"
           aria-label={`Titel ${track.title} aus Warteschlange entfernen`}
         >
