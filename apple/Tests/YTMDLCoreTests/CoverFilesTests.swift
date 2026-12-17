@@ -84,4 +84,20 @@ struct CoverFilesTests {
         third.store(Data([1]), hash: hash(10), size: 128, in: last)
         #expect(stored("one").count == 9 && third.data(hash(0), size: 128, in: last) != nil && third.data(hash(1), size: 128, in: last) == nil)
     }
+    @Test func theDateOfAFileFollowsAnAppThatRunsForDays() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        final class Clock: @unchecked Sendable { var now = Date(timeIntervalSinceReferenceDate: 800_000_000) }
+        let clock = Clock(), start = clock.now
+        let files = CoverFiles(root: root, limit: 40_960, clock: { clock.now }), session = files.open("one")
+        files.store(Data([1]), hash: hash(1), size: 128, in: session)
+        let path = root.appendingPathComponent("one/" + hash(1) + "-128").path
+        try FileManager.default.setAttributes([.modificationDate: start], ofItemAtPath: path)
+        // Shown every twelve hours, never a day apart.
+        for _ in 0..<6 {
+            clock.now += 43_200
+            #expect(files.data(hash(1), size: 128, in: session) != nil)
+        }
+        let date = try #require(FileManager.default.attributesOfItem(atPath: path)[.modificationDate] as? Date)
+        #expect(clock.now.timeIntervalSince(date) <= 86_400)
+    }
 }

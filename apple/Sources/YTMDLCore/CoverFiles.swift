@@ -26,7 +26,7 @@ public final class CoverFiles: @unchecked Sendable {
     /// `written` is the date of the file, which the next start reads.
     private struct File { var bytes: Int64; var used: Date; var written: Date }
 
-    private let root: URL, limit: Int64, block: Int64
+    private let root: URL, limit: Int64, block: Int64, clock: @Sendable () -> Date
     // Everything below is only touched while `lock` is held.
     private let lock = NSLock()
     private var session: Session?
@@ -35,8 +35,8 @@ public final class CoverFiles: @unchecked Sendable {
     private static let leaving = "removed-"
 
     /// A file takes whole blocks of the disk, and that is what counts for the limit.
-    public init(root: URL, limit: Int64, block: Int64 = 4_096) {
-        self.root = root; self.limit = limit; self.block = block
+    public init(root: URL, limit: Int64, block: Int64 = 4_096, clock: @escaping @Sendable () -> Date = { Date() }) {
+        self.root = root; self.limit = limit; self.block = block; self.clock = clock
     }
     private func space(_ bytes: Int) -> Int64 { (Int64(bytes) + block - 1) / block * block }
 
@@ -78,7 +78,7 @@ public final class CoverFiles: @unchecked Sendable {
     public func data(_ hash: String, size: Int, in session: Session) -> Data? {
         guard let name = Self.name(hash, size) else { return nil }
         let url = session.folder.appendingPathComponent(name)
-        let now = Date()
+        let now = clock()
         var gone: [URL] = []
         let known = lock.withLock { () -> Bool in
             guard self.session === session else { return false }
@@ -108,7 +108,7 @@ public final class CoverFiles: @unchecked Sendable {
             if !FileManager.default.fileExists(atPath: session.folder.path) { makeFolder(session.folder) }
             // Without space on the device there is simply no cache.
             guard (try? data.write(to: session.folder.appendingPathComponent(name), options: Self.options)) != nil else { return gone }
-            let now = Date(), bytes = space(data.count)
+            let now = clock(), bytes = space(data.count)
             files?[name] = File(bytes: bytes, used: now, written: now); total += bytes
             return total > limit ? gone + shrink(session.folder) : gone
         }
