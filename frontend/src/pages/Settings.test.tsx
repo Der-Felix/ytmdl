@@ -243,7 +243,7 @@ describe('Settings Page Local Tabs', () => {
     expect(toggle.getAttribute('aria-checked')).toBe('true')
     expect(
       screen.getByText(
-        'Lädt bei Abos auch Releases anderer Künstler, an denen der abonnierte Künstler beteiligt ist. Gilt für alle Abos ohne eigene Einstellung.',
+        'Lädt bei Abos auch Alben anderer Künstler, an denen der abonnierte Künstler beteiligt ist. Gilt für alle Abos ohne eigene Einstellung.',
       ),
     ).toBeDefined()
 

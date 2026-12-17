@@ -30,4 +30,26 @@ export async function check(page) {
   const open = mini.getByRole('button', { name: 'Warteschlange öffnen', exact: true })
   await open.click()
   await page.getByRole('heading', { name: 'Warteschlange', exact: true }).waitFor()
+
+  const admin = { id: 'offline-user', username: 'qualification', role: 'admin', enabled: true }
+  const data = body => route => route.fulfill({ json: { data: body } })
+  await page.route('**/api/v1/auth/status', data({ setup_required: false, authenticated: true, user: admin }))
+  await page.route('**/api/v1/auth/me', data(admin))
+  await page.route('**/api/v1/jobs/summary', data({
+    total_jobs: 1, active_jobs: 1, active_items: 0, queued_jobs: 0, failed_jobs: 0,
+    paused_jobs: 0, done_jobs: 0, remaining_items: 0, retry_wait_items: 0, storage_healthy: true,
+    current: [], next: [],
+  }))
+  const album = {
+    id: 'album-job', type: 'release', label: 'Nachtfahrt', status: 'resolving_releases',
+    priority: 'normal', options: {}, total: 0, completed: 0, skipped: 0, failed: 0,
+  }
+  await page.route(/\/api\/v1\/jobs(\?|$)/, route => route.fulfill({
+    json: { data: [album], meta: { total: 1, limit: 20, offset: 0 } },
+  }))
+  await page.goto('/downloads')
+  const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: album.label }) })
+  await card.waitFor()
+  assert.equal(await card.getByText('Album', { exact: true }).count(), 1)
+  assert.match(await card.innerText(), /Alben werden aufgelöst/)
 }

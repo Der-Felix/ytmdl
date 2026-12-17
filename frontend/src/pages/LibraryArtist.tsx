@@ -261,7 +261,7 @@ function LibraryArtistView({ id }: LibraryArtistProps) {
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3">
           <h2 className="text-lg font-semibold text-foreground font-heading">
-            Lokale Veröffentlichungen ({detail.release_count})
+            Alben in der Bibliothek ({detail.release_count})
           </h2>
 
           {releaseTypes.length > 1 && (
@@ -294,7 +294,7 @@ function LibraryArtistView({ id }: LibraryArtistProps) {
 
         {filteredReleases.length === 0 ? (
           <div className="py-8 text-center text-sm text-muted-foreground/80">
-            Keine Veröffentlichungen für diesen Filter vorhanden.
+            Keine Alben für diesen Filter vorhanden.
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">

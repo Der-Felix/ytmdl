@@ -246,8 +246,8 @@ export function progressPercent(job: Job): number | null {
 export const JOB_STATUS_LABELS: Record<JobStatus, string> = {
   queued: 'In Warteschlange',
   resolving_artist: 'Künstler wird aufgelöst',
-  resolving_releases: 'Releases werden aufgelöst',
-  resolving_tracks: 'Tracks werden aufgelöst',
+  resolving_releases: 'Alben werden aufgelöst',
+  resolving_tracks: 'Titel werden aufgelöst',
   deduplicating: 'Duplikate werden entfernt',
   matching: 'Quellen werden gesucht',
   downloading: 'Wird heruntergeladen',
@@ -305,8 +305,8 @@ export function getItemStatusLabel(status: string, errorCode?: string): string {
 /** The German label of a job type. */
 export const JOB_TYPE_LABELS: Record<JobType, string> = {
   artist: 'Diskografie',
-  release: 'Release',
-  track: 'Track',
+  release: 'Album',
+  track: 'Titel',
 }
 
 /** The German label of a job priority. */

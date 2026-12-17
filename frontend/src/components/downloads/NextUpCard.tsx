@@ -67,7 +67,7 @@ export function NextUpCard({ jobs, className }: NextUpCardProps) {
                     {job.artist || 'Unbekannter Künstler'}
                   </div>
                   <div className="text-xs text-muted-foreground truncate">
-                    {job.release || 'Unbekanntes Release'}
+                    {job.release || 'Unbekanntes Album'}
                   </div>
                 </div>
               </div>
@@ -77,7 +77,7 @@ export function NextUpCard({ jobs, className }: NextUpCardProps) {
                 Number.isFinite(job.open_tracks) &&
                 job.open_tracks >= 0 ? (
                   <Badge variant="neutral" className="text-[0.6875rem]">
-                    {pluralize(job.open_tracks, 'Track', 'Tracks')} offen
+                    {pluralize(job.open_tracks, 'Titel', 'Titel')} offen
                   </Badge>
                 ) : (
                   <Badge variant="neutral" className="text-[0.6875rem]">

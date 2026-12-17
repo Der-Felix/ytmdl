@@ -722,7 +722,7 @@ function SettingsForm({
             checked={subAppearances}
             onChange={setSubAppearances}
             label="Beteiligungen laden"
-            description="Lädt bei Abos auch Releases anderer Künstler, an denen der abonnierte Künstler beteiligt ist. Gilt für alle Abos ohne eigene Einstellung."
+            description="Lädt bei Abos auch Alben anderer Künstler, an denen der abonnierte Künstler beteiligt ist. Gilt für alle Abos ohne eigene Einstellung."
           />
 
           <p className="px-2 pt-1 text-xs font-medium text-foreground">
