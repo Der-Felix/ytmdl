@@ -1588,6 +1588,25 @@ final class PlayerUITests: XCTestCase {
         attach(app, name: "Liedtext-Treffer spielt")
         XCTAssertFalse(app.alerts.firstMatch.exists)
     }
+    /// The library is copied to the device by itself; Einstellungen say what is there.
+    @MainActor func testSettingsShowTheLocalLibrary() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Compact flow requires iPhone.")
+        let app = try app()
+        XCTAssertTrue(app.buttons["home-quick-favorites"].waitForExistence(timeout: 20))
+        openSettings(app)
+        let sync = app.buttons["local-library-sync"]
+        reveal(sync, in: app)
+        XCTAssertTrue(sync.waitForExistence(timeout: 10))
+        // A row reads as one label: "Stand, Aktuell".
+        func row(_ text: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch }
+        XCTAssertTrue(row("6 Titel · 6 Alben · 5 Künstler").waitForExistence(timeout: 10))
+        XCTAssertTrue(row("Aktuell").exists)
+        attach(app, name: "Bibliothek auf diesem Gerät")
+        // Nothing new: the copy is up to date again afterwards.
+        sync.tap()
+        XCTAssertTrue(row("Aktuell").waitForExistence(timeout: 10))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+    }
     /// Server 1.10: no statistics, lyrics search or exclusions anywhere, one
     /// quiet hint in Einstellungen, and the radio works as before.
     @MainActor func testOlderServerHidesListeningFeaturesAndKeepsRadio() throws {
@@ -1602,6 +1621,7 @@ final class PlayerUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["settings-server-version"].label.contains("1.10.1"))
         XCTAssertFalse(app.buttons["settings-stats"].exists)
         XCTAssertFalse(app.buttons["settings-preferences"].exists)
+        XCTAssertFalse(app.buttons["local-library-sync"].exists, "Without library.changes nothing is copied.")
         attach(app, name: "Einstellungen mit älterem Server")
         selectTab(app, "Suche")
         XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 10))

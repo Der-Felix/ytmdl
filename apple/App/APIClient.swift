@@ -86,14 +86,15 @@ final class OriginSessionDelegate: NSObject, URLSessionTaskDelegate, @unchecked 
         }
         return request
     }
-    private func perform(_ request: URLRequest) async throws -> Data {
+    static let maximumAnswer = 8 * 1024 * 1024
+    private func perform(_ request: URLRequest, maximum: Int = maximumAnswer) async throws -> Data {
         try Task.checkCancellation()
         guard valid else { throw CancellationError() }
         let (data, response) = try await session.data(for: request)
         try Task.checkCancellation()
         guard valid else { throw CancellationError() }
         guard let http = response as? HTTPURLResponse else { throw PlayerError.badResponse }
-        guard data.count <= 8 * 1024 * 1024 else { throw PlayerError.responseTooLarge }
+        guard data.count <= maximum else { throw PlayerError.responseTooLarge }
         // Adopt same-origin auth cookies before the next CSRF request, including
         // transports that do not update their cookie storage automatically.
         let headers = http.allHeaderFields.reduce(into: [String: String]()) { fields, item in
@@ -132,6 +133,16 @@ final class OriginSessionDelegate: NSObject, URLSessionTaskDelegate, @unchecked 
             let decoder = JSONDecoder(); decoder.keyDecodingStrategy = .convertFromSnakeCase
             return try decoder.decode(Envelope<T>.self, from: data).data
         }.value
+    }
+    /// One page for the copy of the library (`library.changes`). 5,000 rows are
+    /// about 2 MB, much longer names than usual may make them several times that.
+    func libraryChanges(cursor: String?, limit: Int) async throws -> LibraryChangesPage {
+        var query = [URLQueryItem(name: "limit", value: String(limit))]
+        if let cursor { query.append(.init(name: "cursor", value: cursor)) }
+        let data = try await perform(request("/library/changes", query: query), maximum: 4 * Self.maximumAnswer)
+        let page = try await Task.detached(priority: .utility) { try JSONDecoder().decode(LibraryChangesPage.self, from: data) }.value
+        guard valid else { throw CancellationError() }
+        return page
     }
     func send<T: Decodable & Sendable>(_ path: String, method: String = "POST", body: [String: String]) async throws -> T {
         let data = try await perform(request(path, method: method, body: body))

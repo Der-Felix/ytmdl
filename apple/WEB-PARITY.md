@@ -1,6 +1,6 @@
 # Web/App-Abgleich: Musik hören und Sammlungen verwalten
 
-Stand: 26. November 2026, native Vorschau 0.6.3 (46). Die Abschnitte zu den Builds 34 bis 37
+Stand: 16. Dezember 2026, native Vorschau 0.7.0 (47). Die Abschnitte zu den Builds 34 bis 37
 beschreiben, was seit Build 32 dazukam; installiert ist auf dem iPhone weiterhin Build 32.
 Dies ist eine Funktionsprüfung, keine Freigabe als vollständiges oder fehlerfreies
 Stable-Release. Downloads vom Provider, Serververwaltung und Bibliothekswartung
@@ -41,6 +41,19 @@ verglichen, nicht nach identischen Menünamen.
 | Künstlerseite | „Am meisten gehört“ (bis zu zehn Titel), Abspielen/Zufall, ganze Künstler einreihen | Braucht Verbindung; Offline-Künstlersammlungen bleiben abspielbar |
 | Geräteübergabe | Ausdrückliches Senden/Annehmen mit Schutz vor verspäteten Antworten | Braucht Verbindung; startet nicht eigenständig Musik |
 | Sperrbildschirm/Medientasten | Now Playing mit Cover, Seek und Transport | Verwendet lokale Cover; Hardwareprüfung bleibt erforderlich |
+
+## Ab Build 47 (0.7.0): Kopie der Bibliothek auf dem Gerät
+
+Nur mit Servern, die `library.changes` melden (ab 1.15.0-rc.2); ältere Server bleiben
+unverändert. Das Web lädt Listen in Fenstern vom Server und hat keine eigene Kopie.
+
+- iPhone, iPad und Mac laden Künstler, Alben und Titel einmal als Verzeichnis und danach nur
+  Änderungen: beim Start, bei der Rückkehr in die App, beim Aktualisieren und alle 15 Minuten,
+  solange die App offen ist. Während des ersten Abgleichs ist die App normal benutzbar.
+- Im Datensparmodus wartet der erste Abgleich auf ein anderes Netz oder auf „Jetzt laden“.
+- „Einstellungen → Bibliothek auf diesem Gerät“ (Mac: „Konto“) zeigt Stand, Umfang,
+  Speicherbedarf und Dauer. Abmelden löscht die Kopie.
+- Apple TV hat keine Kopie und fragt weiter den Server.
 
 ## Build 37 (0.4.3): Klang und Queue-Filter auf Apple TV
 

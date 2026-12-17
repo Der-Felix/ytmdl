@@ -23,6 +23,7 @@ public struct ServerFeatures: Equatable, Sendable {
     public static let historyStats = "history.stats"
     public static let lyricsSearch = "search.lyrics"
     public static let listeningPreferences = "listening.preferences"
+    public static let libraryChanges = "library.changes"
 
     public let names: Set<String>
     /// The server sent the array at all (1.11 and newer), even an empty one.
@@ -42,6 +43,8 @@ public struct ServerFeatures: Equatable, Sendable {
     public var lyrics: Bool { has(Self.lyricsSearch) }
     /// `/listening-preferences` ("Weniger davon", exclusions).
     public var preferences: Bool { has(Self.listeningPreferences) }
+    /// `GET /library/changes`: the library as a copy that is kept up to date (1.15).
+    public var changes: Bool { has(Self.libraryChanges) }
     /// Mixes take the listener's time zone (`tz`) and carry their group.
     public var mixTimeZone: Bool { has(Self.mixGroups) }
 }

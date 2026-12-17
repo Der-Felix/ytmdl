@@ -4,6 +4,7 @@
 
 ### Apple app (native preview, independent version)
 
+- **The library on the device (0.7.0, build 47):** with a server that reports `library.changes`, iPhone, iPad and Mac fetch the names of all artists, albums and tracks once and after that only what changed. The app can be used meanwhile; in Low Data Mode the first copy waits for another network or for *Jetzt laden*. *Einstellungen → Bibliothek auf diesem Gerät* shows state, size and duration; signing out deletes the copy. 250,000 tracks take 13 seconds in the simulator and 134 MB. Lists and search will use it next. Older servers and Apple TV work as before.
 - **Measuring with a large library:** `apple/Scripts/library-server.py` runs the server of this checkout with the synthetic library of 250,000 tracks and covers on loopback, directly and as if it were 60 ms away. `apple/Scripts/measure.py` opens the app's lists and searches against it and prints times and memory (apple/README.md, "Measuring with a large library"). Only Debug builds can be measured; released builds do not change.
 
 ## 1.15.0-rc.2 — 2026-12-16

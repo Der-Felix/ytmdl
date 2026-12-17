@@ -4,13 +4,14 @@ import argparse
 import datetime
 from functools import lru_cache
 import json
+import io
 import math
+import re
 import struct
 import threading
+import unicodedata
 import wave
-import io
 import zlib
-import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -95,7 +96,7 @@ MIXES_CURRENT = [
     MIXES[3] | {'group':'discover'},
 ]
 FEATURES = ['mixes.groups','mixes.artist','mixes.decade','mixes.favorites','mixes.daypart',
-            'radio.seeds','radio.station','history.stats','search.lyrics','listening.preferences']
+            'radio.seeds','radio.station','history.stats','search.lyrics','listening.preferences','library.changes']
 # Stored lyrics for the lyrics search (search.lyrics).
 LYRICS = {'t2': 'Durch die Stadt bei Nacht\nAlles wird so leise\nFenster runter, kalter Wind\nGedanken wieder frei',
           't4': 'Kalter Kaffee am Morgen\nDie Stadt ist noch grau\nIch warte auf die blaue Stunde'}
@@ -103,6 +104,35 @@ HISTORY = [('t3', 7, '2026-11-24T18:03:04.123456789Z'), ('t4', 2, '2026-11-23T08
 # GET /history?sort=frequent: most played first. Not the first titles either.
 FREQUENT = [('t3', 7, '2026-11-24T18:03:04Z'), ('t5', 4, '2026-11-22T20:00:00Z'), ('t4', 2, '2026-11-23T08:00:00Z')]
 ARTIST_GENRES = {a['name']: a['genres'] for a in ARTISTS}
+
+
+def sort_key(name, articles):
+    """The server's key (docs/api.md, "Sort order") for the names of this fixture."""
+    text = ''.join(c for c in unicodedata.normalize('NFKD', name) if not unicodedata.combining(c)).casefold().strip()
+    text = re.sub(r'^\W+', '', text) or ' ' + text
+    text = re.sub(r'^(' + '|'.join(articles) + r') +(?=.)', '', text)
+    return re.sub(r'\d+', lambda digits: digits[0].zfill(10), text)
+
+
+def library_changes(cursor):
+    """GET /library/changes: everything once, artists first, then nothing new."""
+    artist_key = lambda name: sort_key(name, ['the', 'der', 'die', 'das', 'le', 'la', 'les', 'el'])
+    title_key = lambda title: sort_key(title, ['the'])
+    # The first album is the newest, as in the answers of /library/releases.
+    created = lambda index: f'2026-11-{28 - index:02}T10:00:00Z'
+    pages = {'': {'artists': [{'id': a['id'], 'name': a['name'], 'sort_key': artist_key(a['name']), 'genres': a['genres'], 'created_at': created(i)} for i, a in enumerate(ARTISTS)]},
+             'artists': {'releases': [{key: r[key] for key in ('id', 'title', 'album_artist', 'release_type', 'year')} |
+                                      {'artist_id': TRACKS[i]['artist_id'], 'title_key': title_key(r['title']), 'artist_key': artist_key(r['album_artist']), 'created_at': created(i)}
+                                      for i, r in enumerate(RELEASES)]},
+             'releases': {'tracks': [{key: t[key] for key in ('id', 'title', 'artist_id', 'release_id', 'album', 'duration_ms', 'codec', 'track_number', 'disc_number')} |
+                                     {'album_artist': t['artists'][0], 'year': 2020 + i, 'lyrics_state': 'available_plain', 'title_key': title_key(t['title']),
+                                      'album_key': title_key(t['album']), 'artist_key': artist_key(t['artists'][0]), 'created_at': created(i)} for i, t in enumerate(TRACKS)]}}
+    names = list(pages) + ['tracks']
+    if cursor not in names: return None
+    empty = {'artists': [], 'releases': [], 'tracks': [], 'deleted': {'artists': [], 'releases': [], 'tracks': []}}
+    full = cursor in pages
+    meta = {'cursor': names[names.index(cursor) + 1] if full else cursor, 'has_more': full, 'full': full}
+    return {'data': empty | pages.get(cursor, {}), 'meta': meta}
 
 
 def radio(seed, genre):
@@ -291,8 +321,8 @@ class FixtureServer(ThreadingHTTPServer):
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_): pass
-    def response(self, data, status=200, mime='application/json', cookies=False):
-        body = json.dumps({'data': data}).encode() if mime == 'application/json' else data
+    def response(self, data, status=200, mime='application/json', cookies=False, meta=None):
+        body = json.dumps({'data': data} | (meta or {})).encode() if mime == 'application/json' else data
         self.send_response(status); self.send_header('Content-Type', mime)
         self.send_header('Content-Length', str(len(body))); self.send_header('Cache-Control','no-store')
         self.send_header('X-YTMDL-Fixture','1')
@@ -343,7 +373,7 @@ class Handler(BaseHTTPRequestHandler):
         if path.endswith('/auth/me'): return self.response(USER)
         if path.endswith('/health'):
             if self.old: return self.response({'status':'ok','version':'1.10.1'})
-            return self.response({'status':'ok','version':'1.11.0','features':FEATURES})
+            return self.response({'status':'ok','version':'1.15.0','features':FEATURES})
         if path.endswith('/library/radio/station') or path.endswith('/history/stats') or path.endswith('/listening-preferences'):
             return self.listening(path, query)
         if path.endswith('/artwork'): return self.response(cover(int(path.split('/')[-2][-1]) if path.split('/')[-2][-1].isdigit() else 0),mime='image/png')
@@ -359,6 +389,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body);return
         if path.endswith('/lyrics'): return self.response({'state':'available_plain','content':'Durch die Stadt bei Nacht\nAlles wird so leise\nFenster runter, kalter Wind\nGedanken wieder frei'})
         if path.endswith('/genres'): return self.response(GENRES)
+        if path.endswith('/library/changes'):
+            if self.old: return self.unknown()
+            answer = library_changes(query.get('cursor', [''])[0])
+            return self.response(answer['data'], meta={'meta': answer['meta']}) if answer else self.fail(410, 'SYNC_CURSOR_EXPIRED', 'Cursor expired.')
+        if path.endswith('/library/stats'):
+            return self.response({'total_artists':len(ARTISTS),'total_releases':len(RELEASES),'total_tracks':len(TRACKS)})
         if path.endswith('/favorites/ids'):
             with STATE_LOCK: return self.response(sorted(FAVORITES))
         if path.endswith('/library/mixes') or '/library/mixes/' in path:

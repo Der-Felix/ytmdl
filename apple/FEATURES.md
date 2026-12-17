@@ -1,4 +1,4 @@
-# Native listening preview 0.6.3 — build 46
+# Native listening preview 0.7.0 — build 47
 
 The native app is a player for an existing YTMDL library. Its version is independent
 of the server version. This preview does not promise full Spotify/Plexamp parity.
@@ -15,6 +15,7 @@ from implemented features and simulator verification.
 | Personal mixes | `GET /library/mixes`: "Dein Mix 1…n" with genre label plus the listening mixes, collage cover, track count, play button; **Für dich** overview (also on Apple TV) and mix page with play, shuffle, play next, add to queue, **Als Playlist speichern** (needs a connection) and track sorting like the web. Older servers keep the previous local genre shortcuts |
 | Artist page | **Am meisten gehört** from `GET /library/artists/{id}/top-tracks` (5, up to 10 on request); queue actions for the whole artist |
 | Library/search | Library artists, albums, tracks, genre filter and authenticated artwork. iPhone search has an always visible field: results while typing as Top-Treffer, Titel, Alben, Künstler, Playlists; recent searches; genres to browse |
+| Local library copy (build 47; iPhone, iPad, Mac) | With a server that reports `library.changes`: every artist, album and track as a local directory, fetched once and then only changed. State, size and duration under **Einstellungen → Bibliothek auf diesem Gerät**; deleted on sign-out |
 | Favorites/playlists | Native editing, ordering, membership, smart server rules and favorites |
 | Offline music (iOS/iPadOS/macOS) | Track, album, artist, favorites and playlist snapshots; visible collection groups, cached covers, saved playlist order, local search, artist/album/title/date sorting and shuffle |
 | Downloads | Background URLSession on real iOS, progress, pause/retry, Wi-Fi preference, music storage cap, remove local copies |
@@ -35,6 +36,32 @@ from implemented features and simulator verification.
 | Playback transfer | Explicit save/pause and fetch/accept via existing server handoff routes; no remote automatic playback |
 | Appearance | Light/dark/system and six mobile accent palettes; cover-derived player background |
 | Device login | Existing device-code approval; backend support/deployment required |
+
+## Local copy of the library (build 47)
+
+Ships as 0.7.0 (47). Needs a server that reports `library.changes` in `/health` (1.15.0-rc.2).
+With an older server nothing changes: no request, no file, no setting.
+
+- **What it is:** one SQLite file per server and account with every artist, release and track as
+  `GET /library/changes` delivers them (docs/api.md, "Keeping a copy"). No music, no covers, and
+  nothing that belongs to an account (favorites, playlists, history).
+- **First copy:** runs in the background while the app is used as before; the library page shows
+  its progress. An interruption goes on behind the last stored page. In Low Data Mode it waits
+  for another network or for **Jetzt laden**; changes are fetched in Low Data Mode too.
+- **Afterwards:** only changes, at the start, on return to the app, when the library is
+  refreshed, and every 15 minutes while the app is open.
+- **If the server no longer knows the cursor** a new copy is fetched, and the old one stays in
+  use until the new one is complete. An expired session keeps the copy and the cursor.
+- **Settings:** **Bibliothek auf diesem Gerät** (Mac: **Konto → Bibliothek auf diesem Mac**) with
+  state, contents, size, duration of the first copy and **Jetzt abgleichen**.
+- **Sign-out** deletes the copy. A second account or server replaces the first one's copy.
+- **Apple TV** keeps none and asks the server.
+
+Measured with 250,000 tracks, 30,000 albums and 2,500 artists, server 60 ms away, Debug build
+with optimisation, iPhone 17 simulator on an Apple M5: 13 seconds for the first copy, at most
+53 MB of memory meanwhile, 134 MB on the device. A phone was not measured; it will take longer.
+
+The lists and the search do not use the copy yet.
 
 ## Apple TV now playing and visible playback (build 46)
 

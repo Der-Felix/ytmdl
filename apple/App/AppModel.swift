@@ -100,16 +100,23 @@ struct AppNotice: Identifiable, Equatable, Sendable {
 
     /// Server covers of this session, decoded once at the size they are shown.
     let artworkImages = ArtworkImageCache()
+    /// The copy of the library on this device.
+    let localLibrary: LocalLibrary
+    /// The session is being ended: nothing is fetched for it any more.
+    @ObservationIgnored private var signingOut = false
     /// The covers of genre tiles, remembered per account and server.
     let genreArtwork = GenreArtworkStore()
 
-    init(offlineLibrary: OfflineLibrary? = nil) {
+    init(offlineLibrary: OfflineLibrary? = nil, localLibrary: LocalLibrary? = nil) {
         offline = offlineLibrary ?? OfflineLibrary.shared
+        // Somebody who brings their own place for saved music keeps all of it there.
+        self.localLibrary = localLibrary ?? offlineLibrary.map { LocalLibrary(root: $0.root.appendingPathComponent("Library", isDirectory: true)) } ?? LocalLibrary()
         player.offlineLibrary = offline
         genreArtwork.fetch = { [weak self] genre in
             guard let self else { throw CancellationError() }
             return try await self.genreCoverReleases(genre)
         }
+        self.localLibrary.onSessionExpired = { [weak self] in self?.report($0) }
         player.onTrackPlayed = { [weak self] track in
             guard let self else { return }
             listeningHistory.record(track)
@@ -157,6 +164,9 @@ struct AppNotice: Identifiable, Equatable, Sendable {
     func applyServerHealth(_ health: ServerHealth) {
         let before = serverFeatures
         serverFeatures = health.features; serverVersion = health.version; serverHealthKnown = true
+        #if !os(tvOS)
+        if let client, let user, !signingOut { localLibrary.update(client: client, userID: user.id, available: health.features.changes) }
+        #endif
         if !health.features.stations { stationPaging = nil }
         if !health.features.statistics { weekStats = nil }
         if !health.features.preferences { preferences = ListeningPreferences(); preferencesPhase = .idle }
@@ -355,11 +365,11 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         async let favoritePage: Result<[String], any Error> = fetch(client, "/favorites/ids")
         async let genrePage: Result<[String], any Error> = fetch(client, "/library/genres")
         // What the server offers (1.11 `features`); never an error of its own.
-        async let healthPage: Result<ServerHealth, any Error> = fetch(client, "/health")
+        // It is taken over as soon as it is there: the local copy depends on it.
+        let healthTask = Task { await refreshServerFeatures() }
         let (releaseResult, artistResult, playlistResult, favoriteResult, genreResult) = await (releasePage, artistPage, playlistPage, favoritePage, genrePage)
-        let healthResult = await healthPage
+        await healthTask.value
         guard self.generation == generation, self.client === client else { return }
-        if case .success(let health) = healthResult { applyServerHealth(health) }
         var failures: [any Error] = []
         // A genre filter chosen meanwhile owns the album list; only the albums
         // depend on it, the other parts still apply.
@@ -549,15 +559,29 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         return detail
     }
     func logout() async {
-        guard let client else { return }
+        guard let client, !signingOut else { return }
+        signingOut = true
+        // Leaving the offline mode is no sign-out: the session and the copy stay.
+        let account = offlineMode ? nil : user
+        // Otherwise the sync's next page could come back as an expired session.
+        if let account { localLibrary.signOut(server: client.server, userID: account.id) } else { localLibrary.detach() }
         var failure: Error?
         do { if !offlineMode { try await client.mutate("/auth/logout", method: "POST") } }
         catch { failure = error }
-        guard self.client === client else { return }
+        signingOut = false
+        if self.client === client { endSession(client, failure) }
+        // Last, because a run that stores a page cannot be interrupted. Also
+        // when another answer ended the session first, but not below somebody
+        // who signed in again meanwhile.
+        if let account, user == nil { await localLibrary.remove(server: client.server, userID: account.id) }
+    }
+    private func endSession(_ client: APIClient, _ error: (any Error)?) {
+        var failure = error
         offline.detach()
         do { if !offlineMode { try client.forget() } } catch { failure = error }
+        client.invalidate()
         offlineMode = false; player.offlineOnly = false
-        client.invalidate(); self.client = nil; user = nil; generation = UUID(); clearLibrary(); player.stop()
+        self.client = nil; user = nil; generation = UUID(); clearLibrary(); player.stop()
         scopeListeningSession()
         if let failure { report(failure) }
     }
@@ -569,6 +593,7 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         serverFeatures = .none; serverVersion = nil; serverHealthKnown = false; stationPaging = nil
         preferences = ListeningPreferences(); preferencesPhase = .idle; weekStats = nil
         artistDirectory.reset()
+        localLibrary.detach()
         artworkImages.reset()
         listeningHistory.configure(server: nil, userID: nil, persist: false)
         feed.clear(); feedTask?.task.cancel(); feedTask = nil; stationBatch = nil
