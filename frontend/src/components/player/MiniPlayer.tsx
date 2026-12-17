@@ -104,7 +104,7 @@ export function MiniPlayer() {
               variant="ghost"
               size="icon-sm"
               onClick={() => void favorites.toggleFavorite(currentTrack.id)}
-              className={`hidden md:inline-flex size-8 md:pointer-coarse:size-10 shrink-0 rounded-full transition-colors ${
+              className={`hidden sm:inline-flex size-8 sm:pointer-coarse:size-10 shrink-0 rounded-full transition-colors ${
                 favorites.isFavorite(currentTrack.id)
                   ? 'text-primary hover:text-accent-foreground'
                   : 'text-muted-foreground hover:text-accent-foreground'

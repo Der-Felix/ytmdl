@@ -157,7 +157,7 @@ function ContinueListening() {
             <ResumeProgress />
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="resume-actions flex shrink-0 items-center gap-2">
           <Button onClick={togglePlayPause} className="flex-1 lg:flex-none">
             {playing ? <PauseIcon /> : <PlayIcon className="fill-current" />}
             {playing ? 'Pause' : 'Weiterhören'}
