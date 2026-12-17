@@ -486,20 +486,21 @@ struct AppNotice: Identifiable, Equatable, Sendable {
     /// Names from the copy; nil without one.
     func searchCopy(_ value: String) async throws -> SearchResults? {
         guard searchesCopy, let reader = localLibrary.search else { return nil }
-        let started = ContinuousClock.now, measured = !value.isEmpty && !LibraryReader.isShort(value)
-        do {
-            let found = try await Self.search(reader, value)
-            // Short texts are a look into an index and say nothing.
-            if measured { localLibrary.searched(in: ContinuousClock.now - started) }
-            // Another letter or another copy came meanwhile.
-            try Task.checkCancellation()
-            guard reader === localLibrary.search else { return try await searchCopy(value) }
-            return found
-        } catch is CancellationError {
-            // Somebody who types faster than the search: not only the quick ones count.
-            if measured { localLibrary.searched(in: ContinuousClock.now - started, complete: false) }
-            throw CancellationError()
-        } catch let error as SQLiteError { localLibrary.readingFailed(error, of: reader); return nil }
+        let started = ContinuousClock.now
+        // Short texts are a look into an index and say nothing. A search counts
+        // once: cut short by the next letter, it says only that it takes longer.
+        func measure(complete: Bool) {
+            if !value.isEmpty, !LibraryReader.isShort(value) { localLibrary.searched(in: ContinuousClock.now - started, complete: complete) }
+        }
+        let found: SearchResults
+        do { found = try await Self.search(reader, value) }
+        catch is CancellationError { measure(complete: false); throw CancellationError() }
+        catch let error as SQLiteError { localLibrary.readingFailed(error, of: reader); return nil }
+        measure(complete: true)
+        // Another letter or another copy came meanwhile.
+        try Task.checkCancellation()
+        guard reader === localLibrary.search else { return try await searchCopy(value) }
+        return found
     }
     /// Not on the main thread, and cancelled with the task that asks.
     @concurrent private static func search(_ reader: LibraryReader, _ value: String) async throws -> SearchResults {
