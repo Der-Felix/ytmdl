@@ -19,6 +19,12 @@ export async function check(page) {
     }
     assert(await tabs.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
   }
+  await page.route('**/lyrics*', route => route.fulfill({ json: { data: null } }))
+  await tabs.getByRole('tab', { name: 'Songtext' }).click()
+  await page.getByText('Kein Songtext verfügbar', { exact: true }).waitFor()
+  const panel = await page.getByRole('tabpanel').innerText()
+  assert.match(panel, /Für diesen Titel gibt es in der Bibliothek noch keinen Songtext/)
+  assert.doesNotMatch(panel, /Lyrics|Liedtext/i)
   await page.goto('/listen')
   const mini = page.locator('[data-slot="mini-player"]')
   const open = mini.getByRole('button', { name: 'Warteschlange öffnen', exact: true })

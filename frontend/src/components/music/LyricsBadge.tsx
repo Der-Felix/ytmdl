@@ -29,7 +29,7 @@ export function LyricsBadge({ state, onClick, className }: LyricsBadgeProps) {
         onClick={onClick}
       >
         <SparklesIcon className="size-3" />
-        Synced
+        Synchron
       </Badge>
     )
   }
@@ -46,7 +46,7 @@ export function LyricsBadge({ state, onClick, className }: LyricsBadgeProps) {
         onClick={onClick}
       >
         <FileTextIcon className="size-3" />
-        Plain
+        Text
       </Badge>
     )
   }

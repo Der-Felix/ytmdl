@@ -459,7 +459,7 @@ export function LibraryTracksList({
                     Format
                   </div>
                   <div role="columnheader" className="text-center">
-                    Lyrics
+                    Songtext
                   </div>
                   <SortHeader label="Dauer" field="duration" sort={sort} order={order} onSort={sortBy} end />
                   <div role="columnheader">

@@ -41,7 +41,7 @@ export function ArtistCardProbe() {
           W<br />W
         </span>
         <p className="text-xs">
-          <span className="whitespace-nowrap">8.888 Releases ·</span>{' '}
+          <span className="whitespace-nowrap">8.888 Alben ·</span>{' '}
           <span className="whitespace-nowrap">88.888 Titel</span>
           <span className="mt-1 block line-clamp-1">Genre · Genre</span>
         </p>

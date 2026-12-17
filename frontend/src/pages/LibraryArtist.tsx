@@ -187,7 +187,7 @@ function LibraryArtistView({ id }: LibraryArtistProps) {
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <Disc3Icon className="size-3.5" />
-                  {pluralize(detail.release_count, 'Release', 'Releases')}
+                  {pluralize(detail.release_count, 'Album', 'Alben')}
                 </span>
                 <span>·</span>
                 <span className="flex items-center gap-1">
@@ -250,7 +250,7 @@ function LibraryArtistView({ id }: LibraryArtistProps) {
           </label>
           <Button type="submit" disabled={genreSaving}>{genreSaving ? 'Speichern …' : 'Speichern'}</Button>
           <Button type="button" variant="ghost" disabled={genreSaving} onClick={() => setGenreEditing(false)}>Abbrechen</Button>
-          <p className="w-full text-xs text-muted-foreground">Bis zu 20 Genres. Die Zuordnung gilt für die Bibliotheksfilter des Künstlers, seiner Releases und Titel. Ein leeres Feld entfernt die Zuordnung.</p>
+          <p className="w-full text-xs text-muted-foreground">Bis zu 20 Genres. Die Zuordnung gilt für die Bibliotheksfilter des Künstlers, seiner Alben und Titel. Ein leeres Feld entfernt die Zuordnung.</p>
         </form>}
         {genreMessage && <p role="status" className="text-sm text-muted-foreground">{genreMessage}</p>}
       </section>

@@ -270,7 +270,7 @@ export function NowPlaying() {
       // previous track must not replace those of the one playing now.
       if (lyricsTrackIdRef.current === requestedTrackId) setLyricsData(refreshed)
     } catch (error) {
-      notifyError('Lyrics konnten nicht nachgeladen werden', error)
+      notifyError('Songtext konnte nicht nachgeladen werden', error)
     } finally {
       setLyricsRefreshing(false)
     }
@@ -828,7 +828,7 @@ export function NowPlaying() {
                       <Mic2 className="size-10 mb-3 text-muted-foreground/60" />
                       <p className="text-base font-medium text-foreground">Kein Songtext verfügbar</p>
                       <p className="text-xs text-muted-foreground/80 mt-1 max-w-xs">
-                        Für diesen Titel wurden noch keine Liedtexte in der Bibliothek gefunden.
+                        Für diesen Titel gibt es in der Bibliothek noch keinen Songtext.
                       </p>
                       <Button
                         variant="outline"
