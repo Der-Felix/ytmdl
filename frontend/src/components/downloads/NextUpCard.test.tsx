@@ -26,7 +26,7 @@ describe('NextUpCard', () => {
   it('renders empty state when queue has no next jobs', () => {
     render(<NextUpCard jobs={[]} />)
 
-    expect(screen.getByText('Keine anstehenden Jobs')).toBeDefined()
+    expect(screen.getByText('Keine anstehenden Aufträge')).toBeDefined()
     expect(screen.getByText('Keine')).toBeDefined()
   })
 

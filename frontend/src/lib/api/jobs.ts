@@ -244,7 +244,7 @@ export function progressPercent(job: Job): number | null {
 
 /** The German label of a job status. */
 export const JOB_STATUS_LABELS: Record<JobStatus, string> = {
-  queued: 'In Warteschlange',
+  queued: 'Wartet',
   resolving_artist: 'Künstler wird aufgelöst',
   resolving_releases: 'Alben werden aufgelöst',
   resolving_tracks: 'Titel werden aufgelöst',

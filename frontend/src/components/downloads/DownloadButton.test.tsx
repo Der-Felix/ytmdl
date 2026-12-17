@@ -31,7 +31,7 @@ describe('DownloadButton at the limit of waiting jobs', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: '„Titel“ herunterladen' }))
     const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toContain('Download nicht gestartet')
+    expect(alert.textContent).toContain('Auftrag nicht gestartet')
     expect(alert.textContent).toContain('50 wartende Aufträge')
   })
 })

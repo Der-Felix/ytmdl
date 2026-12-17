@@ -10,7 +10,7 @@ import type { Route } from '@/lib/router'
 export const ROUTE_TITLES: Record<Route['name'], string> = {
   home: 'Start',
   listenHome: 'Hören',
-  downloadHome: 'Suche',
+  downloadHome: 'Übersicht',
   login: 'Anmelden',
   profile: 'Profil & Sicherheit',
   users: 'Benutzerverwaltung',
@@ -18,7 +18,7 @@ export const ROUTE_TITLES: Record<Route['name'], string> = {
   mixes: 'Für dich',
   mix: 'Mix',
   offline: 'Offline-Musik',
-  discover: 'Entdecken',
+  discover: 'Suche',
   artist: 'Künstler',
   release: 'Album',
   downloads: 'Downloads',

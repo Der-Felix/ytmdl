@@ -149,14 +149,14 @@ describe('CompleteReleasesCard', () => {
     render(<CompleteReleasesCard isAdmin />)
 
     expect(await screen.findByText('Lücken gefunden')).toBeDefined()
-    expect(screen.getByText('Unvollständige Releases')).toBeDefined()
+    expect(screen.getByText('Unvollständige Alben')).toBeDefined()
     expect(screen.getByText('15,8 MB')).toBeDefined()
     expect(screen.getByText('123 GB')).toBeDefined()
-    expect(screen.getByText('1.830 Songs liegen schon im richtigen Release.')).toBeDefined()
+    expect(screen.getByText('1.830 Songs liegen schon im richtigen Album.')).toBeDefined()
     expect(screen.getByText('64 Songs fehlen der Bibliothek ganz und werden hierbei nicht geladen.')).toBeDefined()
     expect(
       screen.getByText(
-        '3 Releases konnten nicht geprüft werden: 2 × Provider nicht eingerichtet, 1 × beim Provider nicht gefunden.',
+        '3 Alben konnten nicht geprüft werden: 2 × Provider nicht eingerichtet, 1 × beim Provider nicht gefunden.',
       ),
     ).toBeDefined()
     expect(screen.getByText('Arrival')).toBeDefined()
@@ -182,7 +182,7 @@ describe('CompleteReleasesCard', () => {
     serve({ [STATUS]: () => json(scanned({ releases_incomplete: 241, releases_truncated: true })) })
     render(<CompleteReleasesCard isAdmin />)
 
-    expect(await screen.findByText('Angezeigt werden 2 von 241 Releases. Auffüllen erfasst alle.')).toBeDefined()
+    expect(await screen.findByText('Angezeigt werden 2 von 241 Alben. Auffüllen erfasst alle.')).toBeDefined()
   })
 
   it('shows a calm state without a fill action when nothing is incomplete', async () => {
@@ -213,8 +213,8 @@ describe('CompleteReleasesCard', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Auffüllen' }))
     const dialog = await screen.findByRole('dialog')
-    expect(dialog.textContent).toContain('Für 2 Releases werden 5 Dateien angelegt, zusammen etwa 15,8 MB.')
-    expect(dialog.textContent).toContain('lassen sich dort abbrechen')
+    expect(dialog.textContent).toContain('Für 2 Alben werden 5 Dateien angelegt, zusammen etwa 15,8 MB.')
+    expect(dialog.textContent).toContain('Du kannst die Kopien unter „Downloads“ abbrechen.')
     // Nothing is sent before the confirmation.
     expect(calls.some((call) => call.path.endsWith('/apply'))).toBe(false)
 
@@ -222,8 +222,8 @@ describe('CompleteReleasesCard', () => {
 
     expect(await screen.findByText('Aufgefüllt')).toBeDefined()
     const card = screen.getByRole('region', { name: /Alben vervollständigen/ })
-    expect(within(card).getByText('2 Aufträge unter Downloads eingereiht.')).toBeDefined()
-    expect(within(card).getByText('1 Release hatte schon einen offenen Auftrag.')).toBeDefined()
+    expect(within(card).getByText('2 Aufträge eingereiht.')).toBeDefined()
+    expect(within(card).getByText('1 Album hatte schon einen offenen Auftrag.')).toBeDefined()
     expect(within(card).getByRole('link', { name: /Zu den Downloads/ }).getAttribute('href')).toBe('/downloads')
     expect((await screen.findAllByText('Auffüllen gestartet')).length).toBeGreaterThan(0)
     expect(calls.filter((call) => call.path.endsWith('/apply')).length).toBe(1)
