@@ -25,6 +25,7 @@ public struct ServerFeatures: Equatable, Sendable {
     public static let listeningPreferences = "listening.preferences"
     public static let libraryChanges = "library.changes"
     public static let libraryWindows = "library.windows"
+    public static let libraryCovers = "library.covers"
 
     public let names: Set<String>
     /// The server sent the array at all (1.11 and newer), even an empty one.
@@ -48,6 +49,8 @@ public struct ServerFeatures: Equatable, Sendable {
     public var changes: Bool { has(Self.libraryChanges) }
     /// Lists by position and their index (`GET /library/index/…`, 1.15).
     public var windows: Bool { has(Self.libraryWindows) }
+    /// Covers in 128, 384 and 800 pixels (`GET /library/{kind}/{id}/cover/{size}`, 1.15).
+    public var covers: Bool { has(Self.libraryCovers) }
     /// Mixes take the listener's time zone (`tz`) and carry their group.
     public var mixTimeZone: Bool { has(Self.mixGroups) }
 }

@@ -23,12 +23,15 @@ public struct Artist: Decodable, Identifiable, Sendable {
     public let trackCount: Int?
     /// Albums with titles in the library; nil from older servers.
     public let releaseCount: Int?
-    public init(id: String, name: String, genres: [String]? = nil, trackCount: Int? = nil, releaseCount: Int? = nil) {
+    /// Changes with the picture; nil while the server does not know it.
+    public let coverHash: String?
+    public init(id: String, name: String, genres: [String]? = nil, trackCount: Int? = nil, releaseCount: Int? = nil, coverHash: String? = nil) {
+        self.coverHash = coverHash
         self.id = id; self.name = name; self.genres = genres; self.trackCount = trackCount; self.releaseCount = releaseCount
     }
 }
 extension Artist {
-    private enum CodingKeys: String, CodingKey { case id, name, genres, trackCount, releaseCount }
+    private enum CodingKeys: String, CodingKey { case id, name, genres, trackCount, releaseCount, coverHash }
     // Genres and counts are display details: an artist without genres (the
     // server leaves the key out) or an odd count must not drop the whole page.
     public init(from decoder: any Decoder) throws {
@@ -38,6 +41,7 @@ extension Artist {
         genres = (try? c.decodeIfPresent([String].self, forKey: .genres)) ?? nil
         trackCount = (try? c.decodeIfPresent(Int.self, forKey: .trackCount)) ?? nil
         releaseCount = (try? c.decodeIfPresent(Int.self, forKey: .releaseCount)) ?? nil
+        coverHash = (try? c.decodeIfPresent(String.self, forKey: .coverHash)) ?? nil
     }
 }
 public struct Release: Decodable, Identifiable, Sendable {
@@ -49,14 +53,17 @@ public struct Release: Decodable, Identifiable, Sendable {
     /// "album", "single", "ep", "live", "compilation" or "remix"; nil when unknown.
     public let releaseType: String?
     public let albumArtist: String?
+    /// Changes with the cover; nil while the server does not know it.
+    public let coverHash: String?
     public init(id: String, title: String, artists: [String], year: Int = 0, trackCountInLibrary: Int? = nil,
-                releaseType: String? = nil, albumArtist: String? = nil) {
+                releaseType: String? = nil, albumArtist: String? = nil, coverHash: String? = nil) {
+        self.coverHash = coverHash
         self.id = id; self.title = title; self.artists = artists; self.year = year
         self.trackCountInLibrary = trackCountInLibrary; self.releaseType = releaseType; self.albumArtist = albumArtist
     }
 }
 extension Release {
-    private enum CodingKeys: String, CodingKey { case id, title, artists, year, trackCountInLibrary, releaseType, albumArtist }
+    private enum CodingKeys: String, CodingKey { case id, title, artists, year, trackCountInLibrary, releaseType, albumArtist, coverHash }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
@@ -70,6 +77,7 @@ extension Release {
         releaseType = type?.isEmpty == false ? type : nil
         let albumArtist = (try? c.decodeIfPresent(String.self, forKey: .albumArtist)) ?? nil
         self.albumArtist = albumArtist?.isEmpty == false ? albumArtist : nil
+        coverHash = (try? c.decodeIfPresent(String.self, forKey: .coverHash)) ?? nil
     }
 }
 public struct Track: Codable, Identifiable, Equatable, Sendable {
@@ -88,18 +96,21 @@ public struct Track: Codable, Identifiable, Equatable, Sendable {
     /// nil from older servers and in queues saved by older app versions.
     public let artistId: String?
     public let releaseId: String?
+    /// The `cover_hash` of the album; nil while the server does not know it.
+    public let coverHash: String?
     public var artistText: String { artists.joined(separator: " · ") }
     public var duration: Double { Double(durationMs) / 1000 }
     public init(id: String, title: String, artists: [String], album: String, durationMs: Int, codec: String? = nil,
                 albumArtist: String? = nil, trackNumber: Int? = nil, discNumber: Int? = nil,
-                artistId: String? = nil, releaseId: String? = nil) {
+                artistId: String? = nil, releaseId: String? = nil, coverHash: String? = nil) {
+        self.coverHash = coverHash
         self.id = id; self.title = title; self.artists = artists
         self.album = album; self.durationMs = durationMs; self.codec = codec
         self.albumArtist = albumArtist; self.trackNumber = trackNumber; self.discNumber = discNumber
         self.artistId = artistId?.isEmpty == false ? artistId : nil
         self.releaseId = releaseId?.isEmpty == false ? releaseId : nil
     }
-    enum CodingKeys: String, CodingKey { case id, title, artists, album, durationMs, codec, albumArtist, trackNumber, discNumber, artistId, releaseId }
+    enum CodingKeys: String, CodingKey { case id, title, artists, album, durationMs, codec, albumArtist, trackNumber, discNumber, artistId, releaseId, coverHash }
     // The server serializes a track without artist tags as `"artists": null`.
     // One such row must not make a whole page of tracks undecodable.
     public init(from decoder: any Decoder) throws {
@@ -118,6 +129,7 @@ public struct Track: Codable, Identifiable, Equatable, Sendable {
         self.artistId = artistId?.isEmpty == false ? artistId : nil
         let releaseId = (try? c.decodeIfPresent(String.self, forKey: .releaseId)) ?? nil
         self.releaseId = releaseId?.isEmpty == false ? releaseId : nil
+        coverHash = (try? c.decodeIfPresent(String.self, forKey: .coverHash)) ?? nil
     }
     /// A track inside a newer answer (statistics, lyrics hits, stations):
     /// read like any track, but a missing duration or title never drops the

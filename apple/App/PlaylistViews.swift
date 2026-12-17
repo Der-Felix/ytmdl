@@ -186,7 +186,7 @@ struct PlaylistTrackPicker: View {
                 ForEach(results) { track in
                     Button { toggle(track) } label: {
                         HStack(spacing: 12) {
-                            ArtworkView(model: model, kind: "tracks", id: track.id).frame(width: 44, height: 44)
+                            ArtworkView(model: model, track: track).frame(width: 44, height: 44)
                             VStack(alignment: .leading) { Text(track.title).font(.headline); Text(track.artistText).foregroundStyle(.secondary) }
                             Spacer()
                             Image(systemName: existing.contains(track.id) ? "checkmark.circle.fill" : selected.contains(where: { $0.id == track.id }) ? "checkmark.circle.fill" : "circle")

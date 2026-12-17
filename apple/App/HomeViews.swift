@@ -379,11 +379,11 @@ struct MobileHomeView: View {
         }
     }
     @ViewBuilder private func mixCover(_ mix: PersonalMix) -> some View {
-        if let cover = mix.coverTrackIds.first { ArtworkView(model: model, kind: "tracks", id: cover, cornerRadius: 0) }
+        if !mix.coverTrackIds.isEmpty { ArtworkView(model: model, mix: mix, cover: 0, cornerRadius: 0) }
         else { QuickSymbol(name: mix.symbol) }
     }
     @ViewBuilder private func playlistCover(_ id: String) -> some View {
-        if let cover = model.playlistPreviews[id]?.first { ArtworkView(model: model, kind: "tracks", id: cover.id, cornerRadius: 0) }
+        if let cover = model.playlistPreviews[id]?.first { ArtworkView(model: model, track: cover, cornerRadius: 0) }
         else { QuickSymbol(name: "music.note.list") }
     }
     /// A pinned tile; it opens its item and is unpinned from its menu.
@@ -813,7 +813,7 @@ struct HomeTrackCard: View {
     var body: some View {
         Button(action: play) {
             VStack(alignment: .leading, spacing: 6) {
-                ArtworkView(model: model, kind: "tracks", id: track.id, cornerRadius: ListenMetrics.cardRadius).frame(width: width, height: width)
+                ArtworkView(model: model, track: track, cornerRadius: ListenMetrics.cardRadius).frame(width: width, height: width)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(track.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                     Text(track.artistText).font(.caption).foregroundStyle(.secondary)
@@ -854,7 +854,7 @@ struct HomeReleaseCard: View {
     var body: some View {
         NavigationLink(value: CollectionKind.release(release)) {
             VStack(alignment: .leading, spacing: 6) {
-                ArtworkView(model: model, kind: "releases", id: release.id, cornerRadius: ListenMetrics.cardRadius).frame(width: width, height: width)
+                ArtworkView(model: model, album: release, cornerRadius: ListenMetrics.cardRadius).frame(width: width, height: width)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(release.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                     Text(release.artists.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)

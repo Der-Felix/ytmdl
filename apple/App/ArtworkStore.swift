@@ -3,9 +3,24 @@ import CoreGraphics
 import Observation
 import YTMDLCore
 
-/// Covers fetched once per session and decoded off the main thread at the
-/// size they are shown. The API session has no URL cache, so without this a
-/// cover was fetched and decoded again every time its row scrolled back in.
+/// What a view shows the cover of. A title's cover is that of its album, so an
+/// album loads one picture, where the server makes small covers.
+struct Cover: Hashable, Sendable {
+    var kind: String
+    var id: String
+    /// The album of a title.
+    var release: String?
+    /// The `cover_hash`, as far as the view knows it.
+    var hash: String?
+    /// Whose picture is asked for.
+    fileprivate var owner: (kind: String, id: String) {
+        if kind == "tracks", let release { ("releases", release) } else { (kind, id) }
+    }
+}
+
+/// Covers decoded off the main thread at the size they are shown and kept in
+/// memory for the session. The API session has no URL cache. Small covers that
+/// the server calls immutable are also kept on the device (`CoverFiles`).
 @MainActor final class ArtworkImageCache {
     private final class Entry {
         let image: CGImage?
@@ -21,35 +36,78 @@ import YTMDLCore
     }()
     private var running: [String: Task<Outcome, Never>] = [:]
     private var generation = UUID()
+    private let files: CoverFiles
+    private var session: CoverFiles.Session?
+    /// Finds what a view does not know in the copy of the library.
+    var lookUp: (_ kind: String, _ id: String) -> (kind: String, id: String, hash: String?)? = { _, _ in nil }
 
-    /// The decoding sizes, in pixels; a cover asks for the smallest that covers its frame.
-    static let buckets = [160, 400, 800, 1400]
-    static func bucket(forPixels pixels: CGFloat) -> Int {
-        buckets.first { CGFloat($0) >= pixels } ?? buckets[buckets.count - 1]
+    static var defaultRoot: URL {
+        #if DEBUG
+        // A fixture must not touch the covers of the installed app.
+        if ProcessInfo.processInfo.arguments.contains("--fixture-server") {
+            return FileManager.default.temporaryDirectory.appendingPathComponent("YTMDL-Fixture-Covers", isDirectory: true)
+        }
+        #endif
+        return URL.cachesDirectory.appendingPathComponent("YTMDL/Covers", isDirectory: true)
     }
-    private static func key(_ kind: String, _ id: String, _ size: Int) -> String { kind + "/" + id + "@" + String(size) }
+    #if os(tvOS)
+    static let diskLimit: Int64 = 100 * 1024 * 1024
+    #else
+    static let diskLimit: Int64 = 200 * 1024 * 1024
+    #endif
+    init(root: URL = ArtworkImageCache.defaultRoot, limit: Int64 = ArtworkImageCache.diskLimit) {
+        files = CoverFiles(root: root, limit: limit)
+        clean()
+    }
+    private func clean() { Task.detached(priority: .utility) { [files] in files.clean() } }
+
+    /// The decoding sizes of originals, in pixels; a cover asks for the smallest that covers its frame.
+    static let buckets = [160, 400, 800, 1400]
+    static func bucket(forPixels pixels: CGFloat, small: Bool) -> Int {
+        if small { return CoverSize.fitting(pixels) ?? buckets[buckets.count - 1] }
+        return buckets.first { CGFloat($0) >= pixels } ?? buckets[buckets.count - 1]
+    }
+    private static func key(_ cover: Cover, _ size: Int, _ small: Bool) -> String {
+        guard small, CoverSize.all.contains(size) else { return cover.kind + "/" + cover.id + "@" + String(size) }
+        let owner = cover.owner
+        // A new picture has a new hash and takes the place of the old one.
+        return owner.kind + "/" + owner.id + "@" + String(size) + "#" + (cover.hash ?? "")
+    }
 
     /// A decoded cover from this session, `.some(nil)` when the server has none.
-    func cached(kind: String, id: String, size: Int) -> CGImage?? {
-        guard let entry = images.object(forKey: Self.key(kind, id, size) as NSString) else { return nil }
+    func cached(_ cover: Cover, size: Int, small: Bool) -> CGImage?? {
+        guard let entry = images.object(forKey: Self.key(cover, size, small) as NSString) else { return nil }
         return .some(entry.image)
     }
 
     /// The cover, fetched once even when several views ask at the same time.
-    /// A caller that goes away does not cancel the fetch: the next one finds it ready.
-    func image(kind: String, id: String, size: Int, client: APIClient) async -> CGImage? {
-        let key = Self.key(kind, id, size)
+    /// A caller that goes away does not cancel the fetch: the next one finds it
+    /// ready. `small`: the server makes covers in `CoverSize.all`.
+    func image(_ cover: Cover, size: Int, small: Bool, client: APIClient) async -> CGImage? {
+        let key = Self.key(cover, size, small)
         if let entry = images.object(forKey: key as NSString) { return entry.image }
         let task: Task<Outcome, Never>
         if let existing = running[key] { task = existing }
         else {
-            guard let request = try? client.artworkRequest(kind: kind, id: id) else { return nil }
-            let session = client.session
+            let files = files, stored = self.session, session = client.session
+            var owner = cover.owner, hash = cover.hash
+            if small, hash == nil || owner.kind == "tracks", let found = lookUp(owner.kind, owner.id) { owner = (found.kind, found.id); hash = found.hash ?? hash }
+            let sized = small && CoverSize.all.contains(size) && owner.kind != "tracks"
+            let known = sized && CoverSize.isHash(hash) ? hash : nil
+            guard let request = try? sized ? client.coverRequest(kind: owner.kind, id: owner.id, size: size, hash: known)
+                : client.artworkRequest(kind: cover.kind, id: cover.id) else { return nil }
             task = Task.detached(priority: .utility) {
-                guard let answer = try? await session.data(for: request),
-                      let status = (answer.1 as? HTTPURLResponse)?.statusCode else { return .failed }
-                if status == 404 { return .missing }
-                guard status == 200, let image = ArtworkPalette.thumbnail(answer.0, maxPixelSize: size) else { return .failed }
+                if let known, let stored, let data = files.data(known, size: size, in: stored) {
+                    if let image = ArtworkPalette.thumbnail(data, maxPixelSize: size) { return .image(image) }
+                    files.forget(known, size: size, in: stored)
+                }
+                guard let answer = try? await session.data(for: request), let response = answer.1 as? HTTPURLResponse else { return .failed }
+                if response.statusCode == 404 { return .missing }
+                guard response.statusCode == 200, let image = ArtworkPalette.thumbnail(answer.0, maxPixelSize: size) else { return .failed }
+                // With an outdated hash the server answers the picture of now, which belongs under another one.
+                if let known, let stored, response.value(forHTTPHeaderField: "Cache-Control")?.contains("immutable") == true {
+                    files.store(answer.0, hash: known, size: size, in: stored)
+                }
                 return .image(image)
             }
             running[key] = task
@@ -69,6 +127,15 @@ import YTMDLCore
         return nil
     }
 
+    /// The account whose covers may be read from and written to the device;
+    /// nil when its session is over. The files stay for the next one.
+    func open(_ profile: String?) {
+        guard let profile else { session = nil; files.close(); return }
+        session = files.open(profile)
+        clean()
+    }
+    /// The listener signs out: no cover stays on the device.
+    func removeFiles() { session = nil; files.remove(); clean() }
     /// Another server or account: nothing of the old one is shown or stored.
     func reset() {
         generation = UUID()

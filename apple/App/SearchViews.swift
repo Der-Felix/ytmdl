@@ -207,7 +207,7 @@ struct MobileSearchView: View {
                 ForEach(shown(results.releases, .releases)) { release in
                     NavigationLink(value: CollectionKind.release(release)) {
                         ResultRow(title: release.title, detail: releaseDetail(release)) {
-                            ArtworkView(model: model, kind: "releases", id: release.id, cornerRadius: 6)
+                            ArtworkView(model: model, album: release, cornerRadius: 6)
                         }
                     }.listRowInsets(ListenMetrics.rowInsets)
                 }
@@ -219,7 +219,7 @@ struct MobileSearchView: View {
                 ForEach(shown(results.artists, .artists)) { artist in
                     NavigationLink(value: CollectionKind.artist(artist)) {
                         ResultRow(title: artist.name, detail: artist.trackCount.map { "Künstler · \($0) Titel" } ?? "Künstler") {
-                            ArtworkView(model: model, kind: "artists", id: artist.id).clipShape(Circle())
+                            ArtworkView(model: model, artist: artist).clipShape(Circle())
                         }
                     }.listRowInsets(ListenMetrics.rowInsets)
                 }
@@ -244,14 +244,14 @@ struct MobileSearchView: View {
             let artist = results.artists[hit.index]
             NavigationLink(value: CollectionKind.artist(artist)) {
                 TopHitLabel(title: artist.name, detail: "Künstler") {
-                    ArtworkView(model: model, kind: "artists", id: artist.id).clipShape(Circle())
+                    ArtworkView(model: model, artist: artist).clipShape(Circle())
                 }
             }.accessibilityIdentifier("search-top-hit")
         case .release:
             let release = results.releases[hit.index]
             NavigationLink(value: CollectionKind.release(release)) {
                 TopHitLabel(title: release.title, detail: "Album · " + release.artists.joined(separator: " · ")) {
-                    ArtworkView(model: model, kind: "releases", id: release.id, cornerRadius: 10)
+                    ArtworkView(model: model, album: release, cornerRadius: 10)
                 }
             }.accessibilityIdentifier("search-top-hit")
         case .track:
@@ -259,7 +259,7 @@ struct MobileSearchView: View {
             Button { play(results.tracks, start: hit.index) } label: {
                 HStack(spacing: 12) {
                     TopHitLabel(title: track.title, detail: "Titel · " + track.artistText) {
-                        ArtworkView(model: model, kind: "tracks", id: track.id, cornerRadius: 10)
+                        ArtworkView(model: model, track: track, cornerRadius: 10)
                     }
                     Image(systemName: "play.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
                         .frame(width: 44, height: 44).background(.tint, in: Circle()).accessibilityHidden(true)

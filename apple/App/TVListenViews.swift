@@ -40,7 +40,7 @@ struct TVHomeView: View {
                 HStack(spacing: 32) {
                     Button(action: openPlayer) {
                         HStack(spacing: 28) {
-                            ArtworkView(model: model, kind: "tracks", id: track.id).frame(width: 150, height: 150)
+                            ArtworkView(model: model, track: track).frame(width: 150, height: 150)
                             VStack(alignment: .leading, spacing: 8) {
                                 Text(track.title).font(.headline).lineLimit(1)
                                 Text([track.artistText, track.album].filter { !$0.isEmpty }.joined(separator: " · "))
@@ -194,7 +194,7 @@ struct TVHomeView: View {
     private func releaseCard(_ release: Release) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             NavigationLink(value: CollectionKind.release(release)) {
-                ArtworkView(model: model, kind: "releases", id: release.id, cornerRadius: 0)
+                ArtworkView(model: model, album: release, cornerRadius: 0)
                     .frame(width: Self.cardSize, height: Self.cardSize)
             }.buttonStyle(.card)
                 .accessibilityLabel("\(release.title), \(release.artists.joined(separator: ", "))")
@@ -206,7 +206,7 @@ struct TVHomeView: View {
     private func trackCard(_ track: Track, play: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Button(action: play) {
-                ArtworkView(model: model, kind: "tracks", id: track.id, cornerRadius: 0)
+                ArtworkView(model: model, track: track, cornerRadius: 0)
                     .frame(width: Self.cardSize * 0.8, height: Self.cardSize * 0.8)
                     .overlay {
                         if model.player.current?.id == track.id {
@@ -372,7 +372,7 @@ struct TVQueueView: View {
                 }
                 Button { player.select(row.position) } label: {
                     HStack(spacing: 20) {
-                        ArtworkView(model: model, kind: "tracks", id: row.track.id).frame(width: 72, height: 72)
+                        ArtworkView(model: model, track: row.track).frame(width: 72, height: 72)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(row.track.title).font(.callout.weight(.semibold)).lineLimit(1)
                             Text(row.track.artistText).font(.caption).foregroundStyle(.secondary).lineLimit(1)

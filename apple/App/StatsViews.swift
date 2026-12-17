@@ -136,7 +136,7 @@ struct StatsView: View {
                 let track = entry.track
                 let row = StatsRankRow(rank: index + 1, title: track.title.isEmpty ? "Unbekannter Titel" : track.title, subtitle: track.artistText,
                                        plays: entry.plays, largest: largest) {
-                    ArtworkView(model: model, kind: "tracks", id: track.id, cornerRadius: 6)
+                    ArtworkView(model: model, track: track, cornerRadius: 6)
                 }
                 Group {
                     if let release = track.releaseId {

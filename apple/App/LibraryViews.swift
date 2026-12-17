@@ -409,7 +409,7 @@ struct LibraryAlbumCard: View {
     var body: some View {
         NavigationLink(value: CollectionKind.release(release)) {
             VStack(alignment: .leading, spacing: 6) {
-                ArtworkView(model: model, kind: "releases", id: release.id, cornerRadius: ListenMetrics.cardRadius)
+                ArtworkView(model: model, album: release, cornerRadius: ListenMetrics.cardRadius)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(release.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(2)
                     Text(release.artists.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -428,7 +428,7 @@ struct LibraryAlbumRow: View {
     var body: some View {
         NavigationLink(value: CollectionKind.release(release)) {
             HStack(spacing: 12) {
-                ArtworkView(model: model, kind: "releases", id: release.id, cornerRadius: 6).frame(width: 56, height: 56)
+                ArtworkView(model: model, album: release, cornerRadius: 6).frame(width: 56, height: 56)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(release.title).font(.body.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
                     Text(release.year > 0 ? "\(release.artists.joined(separator: " · ")) · \(String(release.year))" : release.artists.joined(separator: " · "))

@@ -16,6 +16,9 @@ public struct PersonalMix: Decodable, Identifiable, Hashable, Sendable {
     /// Up to four tracks for a cover collage, different releases first.
     public let coverTrackIds: [String]
     public let coverReleaseIds: [String]
+    /// The `cover_hash` of each of these releases, empty where it is not known;
+    /// none at all from older servers.
+    public let coverHashes: [String]
     /// Where "Für dich" shows the mix (`made_for_you`, `discover`, `rewind`);
     /// newer servers send it, older ones leave it out. See `MixGroup`.
     public let group: String?
@@ -25,16 +28,16 @@ public struct PersonalMix: Decodable, Identifiable, Hashable, Sendable {
     public let decade: Int?
     public let daypart: String?
     public init(id: String, kind: String, title: String, description: String = "", genre: String? = nil,
-                trackCount: Int, coverTrackIds: [String] = [], coverReleaseIds: [String] = [], group: String? = nil,
+                trackCount: Int, coverTrackIds: [String] = [], coverReleaseIds: [String] = [], coverHashes: [String] = [], group: String? = nil,
                 artistId: String? = nil, decade: Int? = nil, daypart: String? = nil) {
         self.id = id; self.kind = kind; self.title = title; self.description = description; self.genre = genre
-        self.trackCount = trackCount; self.coverTrackIds = coverTrackIds; self.coverReleaseIds = coverReleaseIds
+        self.trackCount = trackCount; self.coverTrackIds = coverTrackIds; self.coverReleaseIds = coverReleaseIds; self.coverHashes = coverHashes
         self.group = group?.isEmpty == false ? group : nil
         self.artistId = artistId?.isEmpty == false ? artistId : nil
         self.decade = decade.flatMap { $0 > 0 ? $0 : nil }
         self.daypart = daypart?.isEmpty == false ? daypart : nil
     }
-    enum CodingKeys: String, CodingKey { case id, kind, title, description, genre, trackCount, coverTrackIds, coverReleaseIds, group, artistId, decade, daypart }
+    enum CodingKeys: String, CodingKey { case id, kind, title, description, genre, trackCount, coverTrackIds, coverReleaseIds, coverHashes, group, artistId, decade, daypart }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
@@ -47,6 +50,7 @@ public struct PersonalMix: Decodable, Identifiable, Hashable, Sendable {
         // Go serializes an empty slice as null.
         coverTrackIds = try c.decodeIfPresent([String].self, forKey: .coverTrackIds) ?? []
         coverReleaseIds = try c.decodeIfPresent([String].self, forKey: .coverReleaseIds) ?? []
+        coverHashes = (try? c.decodeIfPresent([String].self, forKey: .coverHashes)) ?? []
         // Optional and new: a value the app cannot read never drops the mix.
         let group = (try? c.decodeIfPresent(String.self, forKey: .group)) ?? nil
         self.group = group?.isEmpty == false ? group : nil

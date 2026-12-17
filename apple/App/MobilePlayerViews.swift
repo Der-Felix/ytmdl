@@ -48,7 +48,7 @@ struct MobileMiniPlayer: View {
             HStack(spacing: 8) {
                 Button(action: open) {
                     HStack(spacing: 10) {
-                        ArtworkView(model: model, kind: "tracks", id: track.id, cornerRadius: 8).frame(width: 40, height: 40)
+                        ArtworkView(model: model, track: track, cornerRadius: 8).frame(width: 40, height: 40)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(track.title).font(.subheadline.weight(.semibold)).lineLimit(1)
                             HStack(spacing: 4) {
@@ -223,7 +223,7 @@ struct MobilePlayerView: View {
             MobileSpectrum(player: model.player).frame(width: side, height: side)
                 .allowsHitTesting(false).accessibilityHidden(true)
         } else {
-            ArtworkView(model: model, kind: "tracks", id: track.id, cornerRadius: 0).frame(width: side, height: side)
+            ArtworkView(model: model, track: track, cornerRadius: 0).frame(width: side, height: side)
                 .overlay(alignment: .bottom) {
                     // On the cover the bars stay inside its rounded square.
                     if model.player.visualizationEnabled {
@@ -769,7 +769,7 @@ struct MobileQueueView: View {
         return HStack(spacing: 12) {
             Button { if !isCurrent { model.player.select(position) } } label: {
                 HStack(spacing: 12) {
-                    ArtworkView(model: model, kind: "tracks", id: track.id, cornerRadius: 6)
+                    ArtworkView(model: model, track: track, cornerRadius: 6)
                         .frame(width: PlayerMetrics.queueArtwork, height: PlayerMetrics.queueArtwork)
                         .overlay {
                             if isCurrent {

@@ -381,7 +381,7 @@ struct TVNowPlayingView: View {
     @ViewBuilder private func coverColumn(_ track: Track) -> some View {
         let side: CGFloat = panel == nil ? 620 : 420
         VStack(alignment: .leading, spacing: 0) {
-            ArtworkView(model: model, kind: "tracks", id: track.id, cornerRadius: panel == nil ? 30 : 24)
+            ArtworkView(model: model, track: track, cornerRadius: panel == nil ? 30 : 24)
                 .frame(width: side, height: side)
                 .shadow(color: .black.opacity(0.5), radius: 44, y: 26)
             if panel != nil {
@@ -832,7 +832,7 @@ private struct TVNowPlayingBarLabel: View {
     var body: some View {
         let player = model.player
         HStack(spacing: 24) {
-            ArtworkView(model: model, kind: "tracks", id: track.id, cornerRadius: 12).frame(width: 76, height: 76)
+            ArtworkView(model: model, track: track, cornerRadius: 12).frame(width: 76, height: 76)
             VStack(alignment: .leading, spacing: 6) {
                 Text(track.title).font(.system(size: 28, weight: .semibold)).lineLimit(1)
                 Text(track.artistText).font(.system(size: 22, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)

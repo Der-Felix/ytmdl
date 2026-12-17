@@ -107,7 +107,7 @@ struct AppNotice: Identifiable, Equatable, Sendable {
     // MARK: Covers
 
     /// Server covers of this session, decoded once at the size they are shown.
-    let artworkImages = ArtworkImageCache()
+    let artworkImages: ArtworkImageCache
     /// The copy of the library on this device.
     let localLibrary: LocalLibrary
     /// The session is being ended: nothing is fetched for it any more.
@@ -119,7 +119,10 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         offline = offlineLibrary ?? OfflineLibrary.shared
         // Somebody who brings their own place for saved music keeps all of it there.
         self.localLibrary = localLibrary ?? offlineLibrary.map { LocalLibrary(root: $0.root.appendingPathComponent("Library", isDirectory: true)) } ?? LocalLibrary()
+        // Beside a library in a place of its own, the covers are there too.
+        artworkImages = offlineLibrary.map { ArtworkImageCache(root: $0.root.appendingPathComponent("Covers", isDirectory: true)) } ?? ArtworkImageCache()
         player.offlineLibrary = offline
+        artworkImages.lookUp = { [weak self] kind, id in (try? self?.localLibrary.rows?.cover(kind, id)) ?? nil }
         genreArtwork.fetch = { [weak self] genre in
             guard let self else { throw CancellationError() }
             return try await self.genreCoverReleases(genre)
@@ -153,7 +156,8 @@ struct AppNotice: Identifiable, Equatable, Sendable {
     /// account's Start layout and recently started sources load with it.
     private func scopeListeningSession() {
         loadHomePreferences()
-        guard let user, let client else { player.setSessionScope(nil); genreArtwork.configure(storageKey: nil); return }
+        guard let user, let client else { player.setSessionScope(nil); genreArtwork.configure(storageKey: nil); artworkImages.open(nil); return }
+        artworkImages.open(OfflineLibrary.profileID(server: client.server, userID: user.id))
         player.setSessionScope(client.server.url.absoluteString.lowercased() + "\n" + user.id)
         genreArtwork.configure(storageKey: GenreCovers.storageKey(server: client.server.url.absoluteString, userID: user.id))
     }
@@ -621,6 +625,7 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         let account = offlineMode ? nil : user
         // Otherwise the sync's next page could come back as an expired session.
         if let account { localLibrary.signOut(server: client.server, userID: account.id) } else { localLibrary.detach() }
+        if account != nil { artworkImages.removeFiles() }
         var failure: Error?
         do { if !offlineMode { try await client.mutate("/auth/logout", method: "POST") } }
         catch { failure = error }

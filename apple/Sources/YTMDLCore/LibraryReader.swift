@@ -177,33 +177,54 @@ public final class LibraryReader: @unchecked Sendable {
     public func artists(_ rows: some Sequence<Int64>) throws -> [Int64: Artist] {
         try read(rows, """
             SELECT id, name, genres, (SELECT COUNT(*) FROM tracks t WHERE t.artist_id = artists.id),
-                (SELECT COUNT(*) FROM releases r WHERE r.artist_id = artists.id) FROM artists WHERE n = ?
+                (SELECT COUNT(*) FROM releases r WHERE r.artist_id = artists.id), cover_hash FROM artists WHERE n = ?
             """) { row in
             Artist(id: LibraryID.text(row, 0), name: row.text(1), genres: row.isNull(2) ? nil : LibraryRows.strings(row.text(2)),
-                   trackCount: Int(row.int(3)), releaseCount: Int(row.int(4)))
+                   trackCount: Int(row.int(3)), releaseCount: Int(row.int(4)),
+                   coverHash: row.isNull(5) ? nil : row.text(5))
         }
     }
     public func releases(_ rows: some Sequence<Int64>) throws -> [Int64: Release] {
         try read(rows, """
-            SELECT id, title, album_artist, year, release_type, (SELECT COUNT(*) FROM tracks t WHERE t.release_id = releases.id)
+            SELECT id, title, album_artist, year, release_type, (SELECT COUNT(*) FROM tracks t WHERE t.release_id = releases.id), cover_hash
             FROM releases WHERE n = ?
             """) { row in
             let artist = row.text(2)
             return Release(id: LibraryID.text(row, 0), title: row.text(1), artists: artist.isEmpty ? [] : [artist], year: Int(row.int(3)),
-                           trackCountInLibrary: Int(row.int(5)), releaseType: row.isNull(4) ? nil : row.text(4), albumArtist: artist.isEmpty ? nil : artist)
+                           trackCountInLibrary: Int(row.int(5)), releaseType: row.isNull(4) ? nil : row.text(4), albumArtist: artist.isEmpty ? nil : artist,
+                           coverHash: row.isNull(6) ? nil : row.text(6))
         }
     }
     public func tracks(_ rows: some Sequence<Int64>) throws -> [Int64: Track] {
         try read(rows, """
-            SELECT id, title, artists, album, album_artist, duration_ms, codec, track_number, disc_number, artist_id, release_id
-            FROM tracks WHERE n = ?
+            SELECT id, title, artists, album, album_artist, duration_ms, codec, track_number, disc_number, artist_id, release_id,
+                (SELECT cover_hash FROM releases r WHERE r.id = tracks.release_id) FROM tracks WHERE n = ?
             """) { row in
             let albumArtist = row.text(4)
             let artists = row.isNull(2) ? (albumArtist.isEmpty ? [] : [albumArtist]) : LibraryRows.strings(row.text(2))
             return Track(id: LibraryID.text(row, 0), title: row.text(1), artists: artists, album: row.text(3), durationMs: Int(row.int(5)),
                          codec: row.isNull(6) ? nil : row.text(6), albumArtist: albumArtist.isEmpty ? nil : albumArtist,
                          trackNumber: Int(row.int(7)), discNumber: Int(row.int(8)),
-                         artistId: row.isNull(9) ? nil : LibraryID.text(row, 9), releaseId: row.isNull(10) ? nil : LibraryID.text(row, 10))
+                         artistId: row.isNull(9) ? nil : LibraryID.text(row, 9), releaseId: row.isNull(10) ? nil : LibraryID.text(row, 10),
+                         coverHash: row.isNull(11) ? nil : row.text(11))
+        }
+    }
+    /// The cover of an artist, an album or a title, which is that of its album.
+    /// Nil for what the copy does not have.
+    public func cover(_ kind: String, _ id: String) throws -> (kind: String, id: String, hash: String?)? {
+        let sql: String
+        switch kind {
+        case "artists": sql = "SELECT id, cover_hash FROM artists WHERE id = ?"
+        case "releases": sql = "SELECT id, cover_hash FROM releases WHERE id = ?"
+        case "tracks": sql = "SELECT r.id, r.cover_hash FROM tracks t JOIN releases r ON r.id = t.release_id WHERE t.id = ?"
+        default: return nil
+        }
+        return try lock.withLock {
+            let statement = try database.statement(sql)
+            defer { statement.reset() }
+            try statement.bind([LibraryID.value(id)])
+            guard try statement.step() else { return nil }
+            return (kind == "tracks" ? "releases" : kind, LibraryID.text(statement, 0), statement.isNull(1) ? nil : statement.text(1))
         }
     }
 }

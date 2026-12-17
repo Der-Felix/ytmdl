@@ -149,7 +149,7 @@ struct GenreArtwork: View {
         .accessibilityHidden(true)
     }
     private func cover(_ id: String, _ tint: Color) -> some View {
-        CachedArtworkImage(model: model, kind: "releases", id: id) {
+        CachedArtworkImage(model: model, cover: Cover(kind: "releases", id: id)) {
             Rectangle().fill(tint.gradient)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -217,7 +217,7 @@ struct ResumeCard: View {
             } label: {
                 let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 14))
                 layout {
-                    ArtworkView(model: model, kind: "tracks", id: state.track.id, cornerRadius: 10).frame(width: 72, height: 72)
+                    ArtworkView(model: model, track: state.track, cornerRadius: 10).frame(width: 72, height: 72)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Weiterhören").font(.caption.weight(.semibold)).foregroundStyle(.tint).textCase(.uppercase)
                         Text(state.track.title).font(.headline).foregroundStyle(.primary).lineLimit(textSize.isAccessibilitySize ? 3 : 1)
