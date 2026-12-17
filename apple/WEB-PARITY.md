@@ -1,6 +1,6 @@
 # Web/App-Abgleich: Musik hören und Sammlungen verwalten
 
-Stand: 16. Dezember 2026, native Vorschau 0.7.0 (49). Die Abschnitte zu den Builds 34 bis 37
+Stand: 16. Dezember 2026, native Vorschau 0.7.0 (50). Die Abschnitte zu den Builds 34 bis 37
 beschreiben, was seit Build 32 dazukam; installiert ist auf dem iPhone weiterhin Build 32.
 Dies ist eine Funktionsprüfung, keine Freigabe als vollständiges oder fehlerfreies
 Stable-Release. Downloads vom Provider, Serververwaltung und Bibliothekswartung
@@ -41,6 +41,13 @@ verglichen, nicht nach identischen Menünamen.
 | Künstlerseite | „Am meisten gehört“ (bis zu zehn Titel), Abspielen/Zufall, ganze Künstler einreihen | Braucht Verbindung; Offline-Künstlersammlungen bleiben abspielbar |
 | Geräteübergabe | Ausdrückliches Senden/Annehmen mit Schutz vor verspäteten Antworten | Braucht Verbindung; startet nicht eigenständig Musik |
 | Sperrbildschirm/Medientasten | Now Playing mit Cover, Seek und Transport | Verwendet lokale Cover; Hardwareprüfung bleibt erforderlich |
+
+## Ab Build 50 (0.7.0): Kleine Cover
+
+- Wie im Web lädt die App Cover in 128, 384 oder 800 Pixeln, je nach Ansicht, sobald der Server
+  `library.covers` meldet. Der laufende Titel und sehr große Ansichten behalten das Original.
+- Was im Web der Browser-Cache übernimmt, macht die App selbst: bis 200 MB (Apple TV 100 MB) im
+  Cache-Ordner, gelöscht beim Abmelden.
 
 ## Ab Build 49 (0.7.0): Suche während des Tippens
 

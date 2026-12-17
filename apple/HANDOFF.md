@@ -1,4 +1,4 @@
-# Apple app handoff — preview 0.7.0, build 49
+# Apple app handoff — preview 0.7.0, build 50
 
 The Apple client arrived in `dev` with
 [PR #42](https://github.com/Der-Felix/ytmdl/pull/42) (merged 7 October 2026).
@@ -34,6 +34,19 @@ never run on GitHub (a manually dispatched workflow is only listed once the file
 default branch; a tag triggers it from any commit), no sideloading tool was used to install
 the `.ipa`, and the `.dmg` app was deliberately not launched here because it shares its
 bundle identifier with the installed Mac preview.
+
+## Build 50: small covers (CI only, not installed)
+
+See FEATURES.md "Small covers (build 50)".
+
+- **`Cover`** (`ArtworkStore.swift`) is what a view knows: kind, id, album and hash. Give
+  `ArtworkView` the track, album or artist, not only an id. What is missing is looked up in the copy
+  (`LibraryReader.cover`); a title without either loads its original.
+- **`ArtworkImageCache`** keeps decoded covers of the session, **`CoverFiles`** (Core) the files.
+  Only an answer that says `immutable` is stored, under `<hash>-<size>`. Every read and write
+  belongs to a session, so a late answer cannot land in the folder of another account.
+- **Sign-out** first renames the folder, then deletes it; `clean` ends that at the next start.
+- **CarPlay:** the request text for Apple and a plan are in [docs/apple-carplay.md](../docs/apple-carplay.md).
 
 ## Build 49: search while typing (CI only, not installed)
 

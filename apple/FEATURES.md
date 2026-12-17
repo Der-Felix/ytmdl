@@ -1,4 +1,4 @@
-# Native listening preview 0.7.0 — build 49
+# Native listening preview 0.7.0 — build 50
 
 The native app is a player for an existing YTMDL library. Its version is independent
 of the server version. This preview does not promise full Spotify/Plexamp parity.
@@ -36,6 +36,28 @@ from implemented features and simulator verification.
 | Playback transfer | Explicit save/pause and fetch/accept via existing server handoff routes; no remote automatic playback |
 | Appearance | Light/dark/system and six mobile accent palettes; cover-derived player background |
 | Device login | Existing device-code approval; backend support/deployment required |
+
+## Small covers (build 50)
+
+Ships as 0.7.0 (50). Needs a server that reports `library.covers` in `/health`; an older server
+is asked for the original of every cover as before.
+
+- **Three sizes** (docs/api.md, "Covers"): a view takes the smallest of 128, 384 and 800 pixels
+  that it enlarges by at most 1.4. On iPhone, rows take 128, cards 384 and headers 800. Larger
+  views and the running track keep the original.
+- **A title shows the cover of its album,** so an album loads one picture, not one for each title.
+- **Kept on the device:** a cover whose hash is known is stored and shows after the next start
+  without a request. A new cover has a new hash. The hash comes with the server's answers, and
+  for mixes, pins and statistics from the copy of the library.
+- **Limits:** 200 MB, on Apple TV 100 MB; the covers that were not shown for the longest time go
+  first. The folder lies among the app's caches, which the system may empty, and is not backed
+  up. Signing out deletes it; an expired session keeps it.
+
+| Cover of 1,200 pixels | Original | 800 | 384 | 128 |
+| :--- | ---: | ---: | ---: | ---: |
+| Bytes over the network (median of 40) | 551 kB | 111 kB | 17 kB | 2 kB |
+
+The server makes a size when it is first asked for, in about 40 ms here.
 
 ## Search while typing (build 49)
 

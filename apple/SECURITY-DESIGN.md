@@ -19,7 +19,8 @@ cleared from the input. Only session/CSRF cookies are persisted in Keychain,
 scoped to the exact server origin, nonsynchronizable and device-only, accessible
 after first unlock to support background playback. Secrets are not kept in
 UserDefaults, URLs, logs, fixture screenshots or the project. Ephemeral sessions
-avoid the shared cookie jar and persistent response caches. API/artwork redirects
+avoid the shared cookie jar and persistent response caches; small covers are the one
+exception, see "Covers on the device". API/artwork redirects
 are rejected. Audio assets receive origin-scoped cookies using the public
 AVURLAsset cookie API; backend stream routes must serve audio directly without
 cross-origin redirects. User-selected server origins are trusted for the user's
@@ -196,6 +197,26 @@ origin/account. Pending events are bounded and partitioned by the same identity;
 fixtures never persist or send listening events. Disable recording/synchronization
 or explicitly clear local history to discard pending events. Device handoff is an
 explicit user action; receiving a handoff never automatically starts playback.
+
+## Covers on the device (build 50)
+
+Until build 49, covers were kept in memory only, so that no response of the server stayed on the
+device. That rule changed for small covers, for these reasons: every start fetched every cover
+again, which costs a phone data and time in a large library; the server now gives each image an
+address that never changes its content; and the names that belong to the covers are on the device
+anyway (local copy, offline library). The session still has no URL cache. The app stores files itself,
+under these rules:
+
+- Only answers marked `immutable`, only in the sizes 128, 384 and 800, only pictures that could be
+  decoded. The file name is the hash of the image and the size; a hash that is not 32
+  hexadecimal digits is not used. No address, name, cookie or other header is stored.
+- In the app's caches folder, one directory per server origin and account, excluded from backup,
+  with the protection class "until first user authentication" so that playback works while the
+  device is locked. On the Mac, the sandbox container takes the place of the protection class.
+- At most 200 MB (Apple TV 100 MB), the least recently shown go first.
+- Signing out makes them unreadable for the app at once and deletes them, also at the next start if the
+  app ended in between. Another account deletes those of the one before. An expired session keeps
+  them, unread until the same account signs in.
 
 ## Local copy of the library (build 47)
 
