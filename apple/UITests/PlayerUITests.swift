@@ -377,7 +377,9 @@ final class PlayerUITests: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap(); search.typeText("Nordlicht\n")
         XCTAssertTrue(app.staticTexts["Nordlicht"].firstMatch.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Zeitlos"].firstMatch.exists)
+        // A title of that artist. "Zeitlos" is by Mira.
+        XCTAssertTrue(app.staticTexts["Fernweh"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Zeitlos"].firstMatch.exists)
         XCTAssertFalse(app.buttons["Pause"].exists)
         XCTAssertFalse(app.alerts.firstMatch.exists)
         attach(app, name: "Favorites update and search resolves without audio")
