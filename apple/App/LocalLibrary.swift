@@ -34,9 +34,9 @@ import YTMDLCore
     /// For the search while somebody types, so that it waits for nothing else.
     private(set) var search: LibraryReader?
     /// How long the last searches of the copy took, from the letter to the hits,
-    /// since the app was started. For the settings.
+    /// since the app was started or somebody signed in. For the settings.
     private(set) var searchTimes = SearchTimes()
-    func searched(in duration: Duration) { searchTimes.add(duration) }
+    func searched(in duration: Duration, complete: Bool = true) { searchTimes.add(duration, complete: complete) }
     /// Grows with every change of the copy: lists are read again.
     private(set) var revision = 0
 

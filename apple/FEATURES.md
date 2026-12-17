@@ -47,8 +47,10 @@ pause or an answer. Without a copy, and on Apple TV, the server is asked as befo
   accents, "ß", punctuation and leading zeros do not matter, parts of words count, equal and
   beginning names come first, then album artists and albums (docs/api.md). Compared with a real
   server for 139 texts over 250,000 tracks.
-- **One or two letters** are the beginning of a name ("ar" finds "Arcade" and "Die Ärzte", not
-  "Star"). The server looks anywhere in the name.
+- **One or two letters** are the beginning of a name as it is sorted, without its article: "ar"
+  finds "Arcade" and "Die Ärzte", not "Star", and "di" does not find "Die Ärzte". The server
+  looks anywhere in the name. Short texts with digits or in other scripts ("U2", "19") are
+  looked for like longer ones.
 - **Still the server's:** lyrics (on iPhone and iPad added below the names after a short pause),
   and whatever is no name, such as an ISRC: if the copy finds nothing, the server is asked.
   Playlists are filtered from the loaded list as before. If the server does not answer, the
@@ -56,7 +58,8 @@ pause or an answer. Without a copy, and on Apple TV, the server is asked as befo
 - **"Alben filtern", "Künstler filtern"** are part of the whole list: they work with the chosen
   order and genre and are no longer cut off; a server with `library.windows` does the same.
 - **Settings** show **Suchzeit**: the median and the longest of the last 50 searches with three or
-  more letters since the start of the app, from the letter to the hits, without drawing them.
+  more letters since the start of the app or the sign-in, from the letter to the hits, without
+  drawing them. A search that the next letter cut short counts if it already took longer than the median.
   Above 50 ms on a phone, an index for words is the next step.
 
 From the letter to the hits on screen, median of five (250,000 tracks, server 60 ms away, Debug

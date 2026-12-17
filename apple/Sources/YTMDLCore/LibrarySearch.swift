@@ -2,19 +2,26 @@ import Foundation
 
 // Searching the copy of the library while somebody types. The hits and their
 // order are the server's (docs/api.md, `GET /library/search`) from three letters
-// on. One or two letters are the beginning of a name, by its sort key.
+// on. One or two letters are the beginning of a name, by its sort key. Digits are
+// padded there and other scripts say much with two characters, so "U2" and "19"
+// are looked for like longer texts.
 //
 // There is no word index: reading the folded names of 250,000 titles from front
 // to back takes some 25 ms whatever is looked for, needs nothing to be kept up
 // to date, and finds parts of words as the server does.
 
 extension LibraryReader {
+    /// `text` is found at the beginning of names only.
+    public static func isShort(_ text: String) -> Bool {
+        let text = LibraryText.fold(text)
+        return text.utf8.count <= 2 && text.utf8.allSatisfy { (UInt8(ascii: "a")...UInt8(ascii: "z")).contains($0) }
+    }
     /// Artists, albums and titles with `text` in their name, album artist or
     /// album, the best ones first. Stops when the task is cancelled.
     public func search(_ text: String, limit: Int) throws -> SearchResults {
         let text = LibraryText.fold(text)
         guard !text.isEmpty else { return SearchResults(artists: [], releases: [], tracks: []) }
-        let short = text.unicodeScalars.count <= 2
+        let short = Self.isShort(text)
         func find(_ list: LibraryQuery.List) throws -> (rows: [Int64], more: Bool) {
             // One more tells whether there are more.
             let rows = try lock.withLock { try short ? beginning(list, with: text, limit: limit + 1) : best(list, text, limit: limit + 1) }
@@ -116,8 +123,12 @@ public struct SearchTimes: Equatable, Sendable {
     public static let most = 50
     private var times: [Int] = []
     public init() {}
-    public mutating func add(_ duration: Duration) {
-        times.append(Int((duration / .milliseconds(1)).rounded(.up)))
+    /// A search that was cut short says only that it takes longer, which counts
+    /// when it was not among the quick ones already.
+    public mutating func add(_ duration: Duration, complete: Bool = true) {
+        let time = Int((duration / .milliseconds(1)).rounded(.up))
+        guard complete || time > median ?? 0 else { return }
+        times.append(time)
         if times.count > Self.most { times.removeFirst() }
     }
     public var median: Int? { times.isEmpty ? nil : times.sorted()[times.count / 2] }

@@ -432,10 +432,10 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         // The order or the account may change between the lists.
         var current: Bool { librarySource?.key == source.key }
         Task {
-            // With the text of a filter that is open.
-            await artistList.show(.artists(text: artistList.wanted?.text ?? ""), from: source, model: self)
+            // With the text of a filter while its page is open.
+            await artistList.show(.artists(text: artistList.openText), from: source, model: self)
             guard current else { return }
-            await albumList.show(.albums(sort: albumSort, genre: genre, text: albumList.wanted?.text ?? ""), from: source, model: self)
+            await albumList.show(.albums(sort: albumSort, genre: genre, text: albumList.openText), from: source, model: self)
             guard current else { return }
             let order = LibraryTrackOrder(rawValue: UserDefaults.standard.string(forKey: LibraryTrackOrder.key) ?? "") ?? .recent
             await trackList.show(order.query, from: source, model: self)
@@ -486,23 +486,32 @@ struct AppNotice: Identifiable, Equatable, Sendable {
     /// Names from the copy; nil without one.
     func searchCopy(_ value: String) async throws -> SearchResults? {
         guard searchesCopy, let reader = localLibrary.search else { return nil }
-        let started = ContinuousClock.now
+        let started = ContinuousClock.now, measured = !value.isEmpty && !LibraryReader.isShort(value)
         do {
             let found = try await Self.search(reader, value)
-            // One or two letters are a look into an index and say nothing.
-            if LibraryText.fold(value).unicodeScalars.count > 2 { localLibrary.searched(in: ContinuousClock.now - started) }
+            // Short texts are a look into an index and say nothing.
+            if measured { localLibrary.searched(in: ContinuousClock.now - started) }
+            // Another letter or another copy came meanwhile.
+            try Task.checkCancellation()
+            guard reader === localLibrary.search else { return try await searchCopy(value) }
             return found
-        }
-        catch let error as SQLiteError { localLibrary.readingFailed(error, of: reader); return nil }
+        } catch is CancellationError {
+            // Somebody who types faster than the search: not only the quick ones count.
+            if measured { localLibrary.searched(in: ContinuousClock.now - started, complete: false) }
+            throw CancellationError()
+        } catch let error as SQLiteError { localLibrary.readingFailed(error, of: reader); return nil }
     }
     /// Not on the main thread, and cancelled with the task that asks.
     @concurrent private static func search(_ reader: LibraryReader, _ value: String) async throws -> SearchResults {
         try Task.checkCancellation()
         return try reader.search(value, limit: searchLimit)
     }
-    /// Names from the copy, or from the server where the copy has none.
-    func search(_ value: String) async throws -> SearchResults? {
-        if let found = try await searchCopy(value), !found.namesNothing { return found }
+    /// For a page that shows one kind of hits: from the copy at once, from the
+    /// server after a pause while typing. Short texts ask the server, because
+    /// "JJ" should also bring the tracks of an artist of that name.
+    func search(_ value: String, pause: Duration = .zero) async throws -> SearchResults? {
+        if !LibraryReader.isShort(value), let found = try await searchCopy(value), !found.namesNothing { return found }
+        if pause > .zero { try await Task.sleep(for: pause) }
         return try await searchServer(value)
     }
     /// The server's search, which also looks into lyrics.
