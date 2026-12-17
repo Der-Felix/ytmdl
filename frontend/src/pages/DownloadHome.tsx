@@ -331,7 +331,7 @@ function LibraryOverview() {
 
   const entries = [
     { label: 'Künstler', icon: UsersIcon, value: stats?.total_artists },
-    { label: 'Releases', icon: DiscIcon, value: stats?.total_releases },
+    { label: 'Alben', icon: DiscIcon, value: stats?.total_releases },
     { label: 'Titel', icon: MusicIcon, value: stats?.total_tracks },
   ]
 
@@ -378,7 +378,7 @@ function LibraryOverview() {
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span className="flex items-center gap-1 font-medium text-foreground/80">
                   <SparklesIcon className="size-3 text-accent" />
-                  Lyrics-Abdeckung
+                  Songtexte
                 </span>
                 <span>
                   {formatNumber(syncedCount + plainCount)} / {formatNumber(totalTracks)} ({Math.round(((syncedCount + plainCount) / totalTracks) * 100)}%)

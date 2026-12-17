@@ -152,13 +152,13 @@ export function TrackDetailDialog({
               {track?.lyrics_state === 'available_synced' && (
                 <Badge variant="success" className="gap-1 text-xs">
                   <SparklesIcon className="size-3" />
-                  Synced
+                  Synchron
                 </Badge>
               )}
               {track?.lyrics_state === 'available_plain' && (
                 <Badge variant="default" className="gap-1 text-xs">
                   <FileTextIcon className="size-3" />
-                  Plain
+                  Text
                 </Badge>
               )}
               {track?.lyrics_state === 'instrumental' && (
@@ -265,7 +265,7 @@ export function TrackDetailDialog({
                     </div>
                     {detail.release?.release_type && (
                       <div>
-                        <span className="text-muted-foreground/80">Release-Typ:</span>{' '}
+                        <span className="text-muted-foreground/80">Albumtyp:</span>{' '}
                         <span className="text-foreground/80 uppercase">{detail.release.release_type}</span>
                       </div>
                     )}
@@ -275,16 +275,16 @@ export function TrackDetailDialog({
                   <div className="bg-card/50 p-3 rounded-xl border border-border/80 text-xs space-y-1.5 flex flex-col justify-between">
                     <div>
                       <div className="font-semibold text-muted-foreground uppercase tracking-wider mb-1 flex items-center justify-between">
-                        <span>Lyrics-Status</span>
+                        <span>Songtext-Status</span>
                         {track.lyrics_provider && (
                           <span className="text-muted-foreground/80 font-mono uppercase">{track.lyrics_provider}</span>
                         )}
                       </div>
                       <div className="text-foreground/80">
-                        {track.lyrics_state === 'available_synced' && 'Synchronisierte LRC-Lyrics gespeichert.'}
-                        {track.lyrics_state === 'available_plain' && 'Unsynchronisierter Text gespeichert.'}
+                        {track.lyrics_state === 'available_synced' && 'Synchronisierter Songtext im LRC-Format gespeichert.'}
+                        {track.lyrics_state === 'available_plain' && 'Songtext ohne Zeitmarken gespeichert.'}
                         {track.lyrics_state === 'instrumental' && 'Als rein instrumental markiert.'}
-                        {track.lyrics_state === 'not_found' && 'Keine Lyrics bei Providern gefunden.'}
+                        {track.lyrics_state === 'not_found' && 'Kein Songtext bei den Anbietern gefunden.'}
                         {(!track.lyrics_state || track.lyrics_state === 'unknown') && 'Noch nicht gesucht.'}
                       </div>
                       {detail.lyrics_path && (
@@ -301,7 +301,7 @@ export function TrackDetailDialog({
                       onClick={() => setLyricsOpen(true)}
                     >
                       <FileTextIcon className="size-3" />
-                      Lyrics ansehen / verwalten
+                      Songtext ansehen und verwalten
                     </Button>
                   </div>
                 </div>

@@ -215,7 +215,7 @@ describe('Subscriptions page', () => {
     ])
     const help = document.getElementById(choice.getAttribute('aria-describedby') ?? '')
     expect(help?.textContent).toBe(
-      'Lädt auch Releases anderer Künstler, an denen dieser Künstler beteiligt ist.',
+      'Lädt auch Alben anderer Künstler, an denen dieser Künstler beteiligt ist.',
     )
   })
 
@@ -224,7 +224,7 @@ describe('Subscriptions page', () => {
 
     render(<AsRole role="admin"><Subscriptions /></AsRole>)
     await screen.findByText('Daft Punk')
-    expect(screen.queryByText(/nur eigene Releases/)).toBeNull()
+    expect(screen.queryByText(/nur eigene Alben/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Filter und Priorität für Daft Punk' }))
 
     const choice = (await screen.findByLabelText('Beteiligungen laden:')) as HTMLSelectElement
@@ -232,7 +232,7 @@ describe('Subscriptions page', () => {
     expect(choice.options[0].textContent).toBe('Wie in den Einstellungen')
   })
 
-  it('shows "nur eigene Releases" in the summary when the effective value is off', async () => {
+  it('shows "nur eigene Alben" in the summary when the effective value is off', async () => {
     stubFetch(
       listing([
         // Off through the server-wide setting, without a choice of its own.
@@ -250,7 +250,7 @@ describe('Subscriptions page', () => {
 
     render(<AsRole role="admin"><Subscriptions /></AsRole>)
 
-    expect((await screen.findAllByText('Standard, nur eigene Releases')).length).toBe(1)
+    expect((await screen.findAllByText('Standard, nur eigene Alben')).length).toBe(1)
     expect(screen.getByText('Kevin MacLeod')).toBeDefined()
   })
 
@@ -304,7 +304,7 @@ describe('Subscriptions page', () => {
         ).toBe(sent)
       })
       if (!sent) {
-        expect((await screen.findAllByText('Standard, nur eigene Releases')).length).toBe(1)
+        expect((await screen.findAllByText('Standard, nur eigene Alben')).length).toBe(1)
       }
     })
   }
@@ -336,7 +336,7 @@ describe('Subscriptions page', () => {
       expect(body !== undefined && 'include_appearances' in body).toBe(true)
       expect(body.include_appearances).toBeNull()
     })
-    await waitFor(() => expect(screen.queryByText(/nur eigene Releases/)).toBeNull())
+    await waitFor(() => expect(screen.queryByText(/nur eigene Alben/)).toBeNull())
   })
 
   it('pauses and resumes a subscription', async () => {

@@ -111,7 +111,7 @@ export function TracksTable({
           <span>{selected.length} ausgewählt</span>
           {selected.length > 100 && <span className="text-xs text-muted-foreground">Für Playlist und Metadaten maximal 100 Titel auswählen.</span>}
           <Button size="sm" onClick={() => addToQueue(selected)}>
-            Zur Queue
+            Zur Warteschlange
           </Button>
           <Button size="sm" variant="outline" disabled={selected.length > 100} onClick={() => setBulkPlaylist(true)}>
             Zur Playlist

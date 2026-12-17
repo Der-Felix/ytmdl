@@ -721,7 +721,7 @@ function SettingsForm({
             checked={subAppearances}
             onChange={setSubAppearances}
             label="Beteiligungen laden"
-            description="Lädt bei Abos auch Releases anderer Künstler, an denen der abonnierte Künstler beteiligt ist. Gilt für alle Abos ohne eigene Einstellung."
+            description="Lädt bei Abos auch Alben anderer Künstler, an denen der abonnierte Künstler beteiligt ist. Gilt für alle Abos ohne eigene Einstellung."
           />
 
           <p className="px-2 pt-1 text-xs font-medium text-foreground">
@@ -849,14 +849,14 @@ function SettingsForm({
           <Switch
             checked={lyricsEnabled}
             onChange={setLyricsEnabled}
-            label="Lyrics automatisch suchen"
-            description="Sucht nach synchronisierten (LRC) und Plain-Text Lyrics bei LRCLIB und YouTube Music."
+            label="Songtexte automatisch suchen"
+            description="Sucht bei LRCLIB und YouTube Music nach Songtexten mit und ohne Zeitmarken."
           />
           <Switch
             checked={lyricsWriteSidecar}
             onChange={setLyricsWriteSidecar}
-            label="Lyrics als Sidecar-Datei speichern (.lrc / .txt)"
-            description="Legt synchronisierte Songtexte (.lrc) oder ungesyncte Texte (.txt) neben die Audiodatei."
+            label="Songtexte als separate Datei speichern (.lrc / .txt)"
+            description="Legt synchronisierte Songtexte (.lrc) oder Songtexte ohne Zeitmarken (.txt) neben die Audiodatei."
           />
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl px-2 py-3 transition-colors hover:bg-muted">
             <div className="flex-1">
@@ -864,7 +864,7 @@ function SettingsForm({
                 checked={lyricsGeniusEnabled}
                 onChange={setLyricsGeniusEnabled}
                 label="Genius-Fallback"
-                description="Optionaler Fallback für unsynchronisierte Liedtexte."
+                description="Nutzt Genius als zusätzliche Quelle für Songtexte ohne Zeitmarken."
               />
             </div>
             <div className="flex shrink-0 items-center pl-9 sm:pl-0 sm:pr-2">

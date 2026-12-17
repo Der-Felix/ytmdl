@@ -830,7 +830,7 @@ function AppearancesChoice({
         <option value="never">Nie laden</option>
       </select>
       <p id="sub-appearances-help" className="text-xs text-muted-foreground">
-        Lädt auch Releases anderer Künstler, an denen dieser Künstler beteiligt ist.
+        Lädt auch Alben anderer Künstler, an denen dieser Künstler beteiligt ist.
       </p>
     </div>
   )
@@ -920,7 +920,7 @@ function SubscriptionTableRow({
     // the server-wide setting. An older backend sends no effective value.
     const effective =
       subscription.effective_include_appearances ?? subscription.include_appearances !== false
-    const ownOnly = effective ? '' : ', nur eigene Releases'
+    const ownOnly = effective ? '' : ', nur eigene Alben'
     if (!f) return `Standard${ownOnly}`
     const active: string[] = []
     if (f.albums) active.push('Alben')

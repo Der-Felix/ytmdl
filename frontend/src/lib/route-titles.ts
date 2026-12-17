@@ -20,7 +20,7 @@ export const ROUTE_TITLES: Record<Route['name'], string> = {
   offline: 'Offline-Musik',
   discover: 'Suche',
   artist: 'Künstler',
-  release: 'Release',
+  release: 'Album',
   downloads: 'Downloads',
   library: 'Bibliothek',
   libraryArtist: 'Künstler',

@@ -260,7 +260,7 @@ export function syncStatusTone(
 /**
  * The one-line summary of a finished run.
  *
- * A run that found nothing says so: "0 neue Releases · 0 neue Tracks" reads as
+ * A run that found nothing says so: "0 neue Alben · 0 neue Titel" reads as
  * a failure at a glance, while "Keine Neuigkeiten" is what actually happened.
  */
 export function summarizeSync(result: {
@@ -272,13 +272,13 @@ export function summarizeSync(result: {
   if (result.new_releases > 0) {
     parts.push(
       result.new_releases === 1
-        ? '1 neues Release'
-        : `${result.new_releases} neue Releases`,
+        ? '1 neues Album'
+        : `${result.new_releases} neue Alben`,
     )
   }
   if (result.new_tracks > 0) {
     parts.push(
-      result.new_tracks === 1 ? '1 neuer Track' : `${result.new_tracks} neue Tracks`,
+      result.new_tracks === 1 ? '1 neuer Titel' : `${result.new_tracks} neue Titel`,
     )
   }
   if (parts.length === 0) return 'Keine Neuigkeiten'
@@ -286,8 +286,8 @@ export function summarizeSync(result: {
   if (result.queued_tracks > 0) {
     parts.push(
       result.queued_tracks === 1
-        ? '1 Track in der Warteschlange'
-        : `${result.queued_tracks} Tracks in der Warteschlange`,
+        ? '1 Titel vorgemerkt'
+        : `${result.queued_tracks} Titel vorgemerkt`,
     )
   }
   return parts.join(' · ')
