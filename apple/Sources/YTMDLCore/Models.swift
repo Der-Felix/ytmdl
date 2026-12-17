@@ -131,6 +131,15 @@ public struct Track: Codable, Identifiable, Equatable, Sendable {
         self.releaseId = releaseId?.isEmpty == false ? releaseId : nil
         coverHash = (try? c.decodeIfPresent(String.self, forKey: .coverHash)) ?? nil
     }
+    /// Without the hash of the cover: in a saved queue it would outlive the cover.
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id); try c.encode(title, forKey: .title); try c.encode(artists, forKey: .artists)
+        try c.encode(album, forKey: .album); try c.encode(durationMs, forKey: .durationMs)
+        try c.encodeIfPresent(codec, forKey: .codec); try c.encodeIfPresent(albumArtist, forKey: .albumArtist)
+        try c.encodeIfPresent(trackNumber, forKey: .trackNumber); try c.encodeIfPresent(discNumber, forKey: .discNumber)
+        try c.encodeIfPresent(artistId, forKey: .artistId); try c.encodeIfPresent(releaseId, forKey: .releaseId)
+    }
     /// A track inside a newer answer (statistics, lyrics hits, stations):
     /// read like any track, but a missing duration or title never drops the
     /// row; only the id is required.

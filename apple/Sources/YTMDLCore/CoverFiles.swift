@@ -23,9 +23,10 @@ public final class CoverFiles: @unchecked Sendable {
     /// The signed-in account. What another one left is not read, and what a
     /// fetch of before brings is not written.
     public final class Session: Sendable { let folder: URL; init(_ folder: URL) { self.folder = folder } }
-    private struct File { var bytes: Int64; var used: Date }
+    /// `written` is the date of the file, which the next start reads.
+    private struct File { var bytes: Int64; var used: Date; var written: Date }
 
-    private let root: URL, limit: Int64
+    private let root: URL, limit: Int64, block: Int64
     // Everything below is only touched while `lock` is held.
     private let lock = NSLock()
     private var session: Session?
@@ -33,9 +34,11 @@ public final class CoverFiles: @unchecked Sendable {
     private var total: Int64 = 0
     private static let leaving = "removed-"
 
-    public init(root: URL, limit: Int64) {
-        self.root = root; self.limit = limit
+    /// A file takes whole blocks of the disk, and that is what counts for the limit.
+    public init(root: URL, limit: Int64, block: Int64 = 4_096) {
+        self.root = root; self.limit = limit; self.block = block
     }
+    private func space(_ bytes: Int) -> Int64 { (Int64(bytes) + block - 1) / block * block }
 
     public func open(_ profile: String) -> Session {
         lock.withLock {
@@ -76,15 +79,20 @@ public final class CoverFiles: @unchecked Sendable {
         guard let name = Self.name(hash, size) else { return nil }
         let url = session.folder.appendingPathComponent(name)
         let now = Date()
+        var gone: [URL] = []
         let known = lock.withLock { () -> Bool in
             guard self.session === session else { return false }
-            scan()
+            gone = scan()
             guard let file = files?[name] else { return false }
             files?[name]?.used = now
             // For the next start; once a day is exact enough.
-            if now.timeIntervalSince(file.used) > 86_400 { try? FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: url.path) }
+            if now.timeIntervalSince(file.written) > 86_400 {
+                files?[name]?.written = now
+                try? FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: url.path)
+            }
             return true
         }
+        delete(gone)
         guard known else { return nil }
         if let data = try? Data(contentsOf: url) { return data }
         // The system emptied the folder.
@@ -93,16 +101,18 @@ public final class CoverFiles: @unchecked Sendable {
     }
     public func store(_ data: Data, hash: String, size: Int, in session: Session) {
         guard let name = Self.name(hash, size), !data.isEmpty, Int64(data.count) <= limit / 20 else { return }
-        lock.withLock {
-            guard self.session === session else { return }
-            scan()
-            guard files?[name] == nil else { return }
+        let gone = lock.withLock { () -> [URL] in
+            guard self.session === session else { return [] }
+            let gone = scan()
+            guard files?[name] == nil else { return gone }
             if !FileManager.default.fileExists(atPath: session.folder.path) { makeFolder(session.folder) }
             // Without space on the device there is simply no cache.
-            guard (try? data.write(to: session.folder.appendingPathComponent(name), options: Self.options)) != nil else { return }
-            files?[name] = File(bytes: Int64(data.count), used: Date()); total += Int64(data.count)
-            if total > limit { shrink(session.folder) }
+            guard (try? data.write(to: session.folder.appendingPathComponent(name), options: Self.options)) != nil else { return gone }
+            let now = Date(), bytes = space(data.count)
+            files?[name] = File(bytes: bytes, used: now, written: now); total += bytes
+            return total > limit ? gone + shrink(session.folder) : gone
         }
+        delete(gone)
     }
     /// A file that is no picture, or is gone.
     public func forget(_ hash: String, size: Int, in session: Session) {
@@ -130,26 +140,32 @@ public final class CoverFiles: @unchecked Sendable {
         try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: folder.path)
         #endif
     }
-    private func scan() {
-        guard files == nil, let session else { return }
+    /// Nobody waits for the lock meanwhile. A cover that is stored again at this
+    /// moment may be lost, and is then fetched once more.
+    private func delete(_ urls: [URL]) { for url in urls { try? FileManager.default.removeItem(at: url) } }
+    /// Answers the files to delete, like `shrink`.
+    private func scan() -> [URL] {
+        guard files == nil, let session else { return [] }
         let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
         var found: [String: File] = [:]
         total = 0
         for url in (try? FileManager.default.contentsOfDirectory(at: session.folder, includingPropertiesForKeys: Array(keys))) ?? [] {
             let values = try? url.resourceValues(forKeys: keys)
-            let bytes = Int64(values?.fileSize ?? 0)
-            found[url.lastPathComponent] = File(bytes: bytes, used: values?.contentModificationDate ?? .distantPast)
+            let bytes = space(values?.fileSize ?? 0), date = values?.contentModificationDate ?? .distantPast
+            found[url.lastPathComponent] = File(bytes: bytes, used: date, written: date)
             total += bytes
         }
         files = found
-        if total > limit { shrink(session.folder) }
+        return total > limit ? shrink(session.folder) : []
     }
     /// The covers that were not shown for the longest time go first.
-    private func shrink(_ folder: URL) {
+    private func shrink(_ folder: URL) -> [URL] {
+        var gone: [URL] = []
         for (name, file) in (files ?? [:]).sorted(by: { $0.value.used < $1.value.used }) {
-            guard total > limit * 9 / 10 else { return }
-            try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+            guard total > limit * 9 / 10 else { break }
+            gone.append(folder.appendingPathComponent(name))
             files?[name] = nil; total -= file.bytes
         }
+        return gone
     }
 }

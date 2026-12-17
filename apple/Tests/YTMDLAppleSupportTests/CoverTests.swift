@@ -110,9 +110,11 @@ private final class CoverProtocol: URLProtocol, @unchecked Sendable {
         #expect(await cache.image(Cover(kind: "tracks", id: "t"), size: 128, small: true, client: client) != nil)
         #expect(CoverProtocol.requests == ["releases/r/cover/128?v=" + hash])
     }
-    @Test func queuesKeepTheHashAndOldOnesStillOpen() throws {
+    @Test func savedQueuesForgetTheHashAndOldOnesStillOpen() throws {
         let track = Track(id: "t", title: "T", artists: [], album: "", durationMs: 1, releaseId: "r", coverHash: hash)
-        #expect(try JSONDecoder().decode(Track.self, from: JSONEncoder().encode(track)) == track)
+        #expect(try JSONDecoder().decode(Track.self, from: JSONEncoder().encode(track)) == Track(id: "t", title: "T", artists: [], album: "", durationMs: 1, releaseId: "r"))
+        let whole = Track(id: "t", title: "T", artists: ["A"], album: "B", durationMs: 1, codec: "c", albumArtist: "D", trackNumber: 2, discNumber: 3, artistId: "e", releaseId: "r")
+        #expect(try JSONDecoder().decode(Track.self, from: JSONEncoder().encode(whole)) == whole)
         #expect(try JSONDecoder().decode(Track.self, from: Data(#"{"id":"t","title":"T","durationMs":1}"#.utf8)).coverHash == nil)
         let decoder = JSONDecoder(); decoder.keyDecodingStrategy = .convertFromSnakeCase
         let mix = try decoder.decode(PersonalMix.self, from: Data(#"{"id":"m","title":"M","cover_track_ids":["t"],"cover_release_ids":["r"],"cover_hashes":[""]}"#.utf8))
