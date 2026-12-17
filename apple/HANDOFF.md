@@ -35,6 +35,23 @@ default branch; a tag triggers it from any commit), no sideloading tool was used
 the `.ipa`, and the `.dmg` app was deliberately not launched here because it shares its
 bundle identifier with the installed Mac preview.
 
+## Build 49: search while typing (CI only, not installed)
+
+See FEATURES.md "Search while typing (build 49)".
+
+- **`LibraryText`** folds like `library_fold` of the server. Both sides test against
+  `backend/internal/database/repository/testdata/library_fold.json`; CI runs the Apple tests when
+  that file changes. Whoever changes the server's functions changes the file, then `LibraryText`,
+  and raises `schemaVersion` in `LibraryCopy.swift` so that copies are folded anew.
+- **`*_search` tables** hold one narrow row per entry with the folded names between marks
+  (`LibraryRows.names`). `LibrarySearch.swift` reads them from front to back with `memmem` and
+  keeps the best 26. Tried instead: FTS5 with trigrams costs 18 to 58 MB and half a second for
+  frequent texts, ranking in SQL 75 ms. If **Suchzeit** in the settings is above 50 ms on a phone, an index is next.
+- **Who asks:** `AppModel.searchCopy`, then `searchServer` for lyrics or when no name was found.
+  Views do not wait for a pause when `searchesCopy` is true. A search is cancelled by the next letter.
+- **Tests:** `LibrarySearchTests`; `LibraryServerTests.searchesLikeTheServer` compares hits,
+  order and filters with the real server.
+
 ## Build 48: lists of the whole library (CI only, not installed)
 
 See FEATURES.md "Lists of the whole library (build 48)".

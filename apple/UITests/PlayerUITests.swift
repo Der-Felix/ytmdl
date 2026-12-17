@@ -832,7 +832,7 @@ final class PlayerUITests: XCTestCase {
         XCTAssertEqual(layout.label, "Als Raster anzeigen")
         XCTAssertTrue(app.staticTexts["Zeitlos"].firstMatch.waitForExistence(timeout: 10))
         attach(app, name: "Library as list")
-        // The filter asks the server and shows only matching albums.
+        // The filter shows only matching albums.
         // "Lichtblick" leads by year: the newest album is of 2025.
         XCTAssertTrue(app.staticTexts["Lichtblick"].firstMatch.exists)
         let filter = app.textFields["library-filter"]
@@ -1616,10 +1616,23 @@ final class PlayerUITests: XCTestCase {
         func row(_ text: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch }
         XCTAssertTrue(row("6 Titel · 6 Alben · 5 Künstler").waitForExistence(timeout: 10))
         XCTAssertTrue(row("Aktuell").exists)
+        XCTAssertTrue(row("Noch nicht gemessen").exists)
         attach(app, name: "Bibliothek auf diesem Gerät")
         // Nothing new: the copy is up to date again afterwards.
         sync.tap()
         XCTAssertTrue(row("Aktuell").waitForExistence(timeout: 10))
+        // A search of the copy leaves its time here.
+        selectTab(app, "Suche")
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        search.tap(); search.typeText("nacht")
+        XCTAssertTrue(app.buttons["search-top-hit"].waitForExistence(timeout: 10))
+        search.typeText("\n")
+        openSettings(app)
+        reveal(sync, in: app)
+        XCTAssertTrue(row("Suchzeit").waitForExistence(timeout: 10))
+        XCTAssertTrue(row(" ms, längste ").exists)
+        attach(app, name: "Suchzeit")
         XCTAssertFalse(app.alerts.firstMatch.exists)
     }
     /// Server 1.10: no statistics, lyrics search or exclusions anywhere, one
