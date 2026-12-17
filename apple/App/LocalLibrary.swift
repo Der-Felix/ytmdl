@@ -107,7 +107,8 @@ import YTMDLCore
             afterwards {
                 $0.removeOthers(than: profile)
                 // Signed in again: a mark that is left was for the session before.
-                try? FileManager.default.removeItem(at: directory.appendingPathComponent(Self.mark))
+                // Not the one of a sign-out since then.
+                if $0.profile == profile { try? FileManager.default.removeItem(at: directory.appendingPathComponent(Self.mark)) }
             }
         }
         sync()
