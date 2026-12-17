@@ -26,7 +26,7 @@ describe('NextUpCard', () => {
   it('renders empty state when queue has no next jobs', () => {
     render(<NextUpCard jobs={[]} />)
 
-    expect(screen.getByText('Keine anstehenden Jobs')).toBeDefined()
+    expect(screen.getByText('Keine anstehenden Aufträge')).toBeDefined()
     expect(screen.getByText('Keine')).toBeDefined()
   })
 
@@ -35,11 +35,11 @@ describe('NextUpCard', () => {
 
     expect(screen.getByText('Metallica')).toBeDefined()
     expect(screen.getByText('Master of Puppets')).toBeDefined()
-    expect(screen.getByText('8 Tracks offen')).toBeDefined()
+    expect(screen.getByText('8 Titel offen')).toBeDefined()
 
     expect(screen.getByText('Iron Maiden')).toBeDefined()
     expect(screen.getByText('The Number of the Beast')).toBeDefined()
-    expect(screen.getByText('1 Track offen')).toBeDefined()
+    expect(screen.getByText('1 Titel offen')).toBeDefined()
 
     expect(screen.getByText('2 in Vorschau')).toBeDefined()
   })
@@ -66,6 +66,6 @@ describe('NextUpCard', () => {
 
     const unknownBadges = screen.getAllByText('Anzahl unbekannt')
     expect(unknownBadges.length).toBe(2)
-    expect(screen.queryByText('0 Tracks offen')).toBeNull()
+    expect(screen.queryByText('0 Titel offen')).toBeNull()
   })
 })

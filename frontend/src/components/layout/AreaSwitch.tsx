@@ -68,7 +68,7 @@ function AreaSwitch({ area, activeDownloads, onNavigate, className }: AreaSwitch
                       {formatNumber(count)}
                     </span>
                     <span className="sr-only">
-                      {`, ${formatNumber(count)} ${count === 1 ? 'offener Download' : 'offene Downloads'}`}
+                      {`, ${formatNumber(count)} ${count === 1 ? 'offener Auftrag' : 'offene Aufträge'}`}
                     </span>
                   </>
                 )}

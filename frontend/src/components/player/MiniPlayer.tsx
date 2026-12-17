@@ -244,8 +244,8 @@ export function MiniPlayer() {
                 ? 'text-primary bg-primary/15'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted'
             }`}
-            title="Wiedergabeliste / Queue öffnen"
-            aria-label="Wiedergabeliste / Queue öffnen"
+            title="Warteschlange öffnen"
+            aria-label="Warteschlange öffnen"
           >
             <ListMusic className="size-4" strokeWidth={1.8} />
             {queue.length > 1 && (

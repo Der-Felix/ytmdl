@@ -34,7 +34,7 @@ function Discover({ query }: { query: string }) {
       <header className="space-y-5">
         <div className="space-y-1.5">
           <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-            Entdecken
+            Suche
           </h1>
           <p className="text-sm text-muted-foreground">
             Künstler und Alben suchen oder einen Link einfügen.

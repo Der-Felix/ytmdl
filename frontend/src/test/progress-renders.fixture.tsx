@@ -85,7 +85,7 @@ describe('rendering while a track plays', () => {
       </PlayerProvider>,
     )
     act(() => fireEvent.click(screen.getByText('start')))
-    act(() => fireEvent.click(screen.getByRole('button', { name: 'Wiedergabeliste / Queue öffnen' })))
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Warteschlange öffnen' })))
     await screen.findByText('Warteschlange')
 
     coverRenders = 0
@@ -108,7 +108,7 @@ describe('rendering while a track plays', () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
     // The queue tab shows every queued track with its artwork.
-    act(() => fireEvent.click(screen.getAllByRole('tab', { name: /^Queue/ })[0]!))
+    act(() => fireEvent.click(screen.getAllByRole('tab', { name: /^Warteschlange/ })[0]!))
     expect(screen.getByText('Titel 3')).toBeTruthy()
 
     coverRenders = 0

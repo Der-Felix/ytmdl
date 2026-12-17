@@ -91,10 +91,10 @@ function DownloadHome() {
 
       <section aria-labelledby="active-downloads" className="space-y-3">
         <PanelHeader
-          title={<span id="active-downloads">Aktive Downloads</span>}
+          title={<span id="active-downloads">Aktive Aufträge</span>}
           description={
             openJobsCount !== undefined && openJobsCount > 0
-              ? `${formatNumber(openJobsCount)} ${openJobsCount === 1 ? 'offener Job' : 'offene Jobs'}`
+              ? `${formatNumber(openJobsCount)} ${openJobsCount === 1 ? 'offener Auftrag' : 'offene Aufträge'}`
               : undefined
           }
           action={
@@ -104,14 +104,14 @@ function DownloadHome() {
               nativeButton={false}
               render={<Link href={paths.downloads()} />}
             >
-              Alle Downloads
+              Alle Aufträge
               <ArrowRightIcon />
             </Button>
           }
         />
 
         {running.state.status === 'loading' && (
-          <LoadingRegion label="Downloads werden geladen">
+          <LoadingRegion label="Aufträge werden geladen">
             <ListSkeleton rows={2} />
           </LoadingRegion>
         )}
@@ -132,7 +132,7 @@ function DownloadHome() {
             </span>
             <p className="text-sm text-muted-foreground">
               {openJobsCount
-                ? 'Gerade läuft kein Download; die Warteschlange ist pausiert oder wartet.'
+                ? 'Die offenen Aufträge warten oder sind pausiert.'
                 : 'Zurzeit läuft kein Download.'}
             </p>
           </Panel>
@@ -159,9 +159,8 @@ function DownloadHome() {
               href={paths.downloads()}
               className="focus-ring rounded text-foreground underline-offset-4 hover:underline"
             >
-              {`${formatNumber(more)} ${more === 1 ? 'weiterer Job' : 'weitere Jobs'}`}
-            </Link>{' '}
-            in der Warteschlange
+              {`${formatNumber(more)} ${more === 1 ? 'weiterer Auftrag' : 'weitere Aufträge'}`}
+            </Link>
           </p>
         )}
       </section>
@@ -185,10 +184,10 @@ function Greeting() {
   return (
     <header className="space-y-1.5">
       <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-        Laden
+        Übersicht
       </h1>
       <p className="text-sm text-muted-foreground">
-        Diskografien auflösen, Musik herunterladen, Bibliothek füllen.
+        Musik finden und Downloads im Blick behalten.
       </p>
     </header>
   )
@@ -208,7 +207,7 @@ function NextUp({ jobs }: { jobs: NextUpJob[] }) {
             >
               <Cover src={job.cover_url} alt="" className="size-8 shrink-0 rounded-lg" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm text-foreground">{job.release || 'Unbenannter Job'}</span>
+                <span className="block truncate text-sm text-foreground">{job.release || 'Unbekanntes Album'}</span>
                 {job.artist && (
                   <span className="block truncate text-xs text-muted-foreground">{job.artist}</span>
                 )}
@@ -246,7 +245,7 @@ function RecentDownloads({
     <Panel className="flex flex-col gap-4 p-5">
       <PanelHeader
         title="Zuletzt geladen"
-        description="Die zuletzt abgeschlossenen Jobs"
+        description="Die zuletzt abgeschlossenen Aufträge"
       />
 
       {loading && <ListSkeleton rows={3} />}
@@ -257,7 +256,7 @@ function RecentDownloads({
         <EmptyState
           icon={<CheckCircle2Icon />}
           title="Noch nichts heruntergeladen"
-          description="Abgeschlossene Downloads erscheinen hier."
+          description="Abgeschlossene Aufträge erscheinen hier."
           className="py-7"
         />
       )}
@@ -274,10 +273,10 @@ function RecentDownloads({
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-foreground">
-                  {job.label || 'Unbenannter Job'}
+                  {job.label || 'Unbenannter Auftrag'}
                 </p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {formatNumber(job.completed)} von {formatNumber(job.total)} Tracks
+                  {formatNumber(job.completed)} von {formatNumber(job.total)} Titel
                   {job.finished_at && ` · ${formatRelative(job.finished_at)}`}
                 </p>
               </div>
@@ -332,7 +331,7 @@ function LibraryOverview() {
 
   const entries = [
     { label: 'Künstler', icon: UsersIcon, value: stats?.total_artists },
-    { label: 'Releases', icon: DiscIcon, value: stats?.total_releases },
+    { label: 'Alben', icon: DiscIcon, value: stats?.total_releases },
     { label: 'Titel', icon: MusicIcon, value: stats?.total_tracks },
   ]
 
@@ -379,7 +378,7 @@ function LibraryOverview() {
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span className="flex items-center gap-1 font-medium text-foreground/80">
                   <SparklesIcon className="size-3 text-accent" />
-                  Lyrics-Abdeckung
+                  Songtexte
                 </span>
                 <span>
                   {formatNumber(syncedCount + plainCount)} / {formatNumber(totalTracks)} ({Math.round(((syncedCount + plainCount) / totalTracks) * 100)}%)

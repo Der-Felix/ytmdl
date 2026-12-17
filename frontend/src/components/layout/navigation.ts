@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react'
 import {
   BellIcon,
-  CompassIcon,
+  LayoutDashboardIcon,
   DownloadIcon,
   HeadphonesIcon,
   HeartIcon,
@@ -71,19 +71,20 @@ export const LISTEN_NAV: NavItem[] = [
   },
 ]
 
-/** The download area, in the order of the sidebar; "Suche" is its start page. */
+/** The download area, in the order of the sidebar. */
 export const DOWNLOAD_NAV: NavItem[] = [
   {
-    label: 'Suche',
+    label: 'Übersicht',
     href: paths.downloadHome(),
-    icon: SearchIcon,
+    icon: LayoutDashboardIcon,
     matches: ['downloadHome'],
     keywords: ['start', 'startseite', 'dashboard', 'laden'],
   },
   {
-    label: 'Entdecken',
+    label: 'Suche',
     href: paths.discover(),
-    icon: CompassIcon,
+    icon: SearchIcon,
+    keywords: ['entdecken'],
     matches: ['discover', 'artist', 'release'],
   },
   {
@@ -111,11 +112,11 @@ export const AREA_NAV: Record<Area, NavItem[]> = {
  * wordmark lead there); the command menu offers it.
  */
 export const LISTEN_HOME: NavItem = {
-  label: 'Übersicht',
+  label: 'Start',
   href: paths.listenHome(),
   icon: HeadphonesIcon,
   matches: ['listenHome'],
-  keywords: ['start', 'startseite', 'hören', 'weiterhören'],
+  keywords: ['übersicht', 'startseite', 'hören', 'weiterhören'],
 }
 
 /**
@@ -139,13 +140,17 @@ function find(items: NavItem[], label: string): NavItem {
  */
 export const BOTTOM_NAV: Record<Area, BottomNavEntry[]> = {
   listen: [
-    { ...LISTEN_HOME, label: 'Start', kind: 'link' },
+    { ...LISTEN_HOME, kind: 'link' },
     { ...find(LISTEN_NAV, 'Für dich'), kind: 'link' },
     { ...find(LISTEN_NAV, 'Bibliothek'), kind: 'link' },
     { ...find(LISTEN_NAV, 'Playlists'), kind: 'link' },
     { kind: 'search', label: 'Suche', icon: SearchIcon },
   ],
-  download: DOWNLOAD_NAV.map((item) => ({ ...item, kind: 'link' as const })),
+  download: DOWNLOAD_NAV.map((item) => ({
+    ...item,
+    label: item.href === paths.subscriptions() ? 'Abos' : item.label,
+    kind: 'link' as const,
+  })),
 }
 
 /** Views only administrators can open; the routes enforce the same split. */
