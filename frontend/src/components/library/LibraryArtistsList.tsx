@@ -61,20 +61,12 @@ export function LibraryArtistsList({ filters, updateUrl, listKey, opening, refre
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between group-data-[filters-open=false]/library:max-lg:hidden gap-2 text-xs">
         {q ? (
           <div className="flex items-center gap-2">
             <FilterChip removeLabel="Suchbegriff entfernen" onRemove={() => updateUrl({ q: undefined })}>
               <span>Suche: „{q}“</span>
             </FilterChip>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-6 text-xs text-muted-foreground hover:text-accent px-1.5"
-              onClick={resetFilters}
-            >
-              Filter zurücksetzen
-            </Button>
           </div>
         ) : (
           <div />
@@ -89,7 +81,7 @@ export function LibraryArtistsList({ filters, updateUrl, listKey, opening, refre
           <SortSelect value={sort} onChange={(value) => updateUrl({ sort: value, order: undefined })}>
             <option value="name">Name (A–Z)</option>
             <option value="recent">Zuletzt hinzugefügt</option>
-            <option value="release_count">Anzahl Releases</option>
+            <option value="release_count">Anzahl Alben</option>
           </SortSelect>
         </div>
       </div>

@@ -74,7 +74,7 @@ export function LibraryReleasesList({ filters, updateUrl, listKey, opening, refr
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between group-data-[filters-open=false]/library:max-lg:hidden gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-1.5">
           <Button
             variant={!type ? 'secondary' : 'ghost'}
@@ -100,7 +100,7 @@ export function LibraryReleasesList({ filters, updateUrl, listKey, opening, refr
         <div className="flex flex-wrap items-center gap-3">
           {snapshot.index && (
             <span role="status" className="figures text-muted-foreground">
-              {pluralize(total, 'Release', 'Releases')}
+              {pluralize(total, 'Album', 'Alben')}
             </span>
           )}
           <SortSelect value={sort} onChange={(value) => updateUrl({ sort: value, order: undefined })}>
@@ -135,14 +135,6 @@ export function LibraryReleasesList({ filters, updateUrl, listKey, opening, refr
               <span>Künstler gewählt</span>
             </FilterChip>
           )}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-6 text-xs text-muted-foreground hover:text-accent px-1.5"
-            onClick={resetFilters}
-          >
-            Filter zurücksetzen
-          </Button>
         </div>
       )}
 
@@ -154,12 +146,12 @@ export function LibraryReleasesList({ filters, updateUrl, listKey, opening, refr
         <Panel>
           <EmptyState
             icon={<Disc3Icon />}
-            title={hasFilters ? 'Keine Treffer für deine Suche' : 'Keine Releases in der Bibliothek'}
+            title={hasFilters ? 'Keine Treffer für deine Suche' : 'Keine Alben in der Bibliothek'}
             description={
               hasFilters
                 ? q
-                  ? `Keine Releases für „${q}“ gefunden.`
-                  : 'Keine Releases mit den ausgewählten Filtern gefunden.'
+                  ? `Keine Alben für „${q}“ gefunden.`
+                  : 'Keine Alben mit den ausgewählten Filtern gefunden.'
                 : genre || genreMissing
                   ? 'Kein Künstler entspricht dem ausgewählten Genre.'
                   : 'Lade Musik über Discover herunter.'
@@ -182,8 +174,8 @@ export function LibraryReleasesList({ filters, updateUrl, listKey, opening, refr
           columns={columns}
           gap={GAP}
           probe={{ node: <ReleaseCardProbe />, estimate: estimateReleaseCard }}
-          label={q ? `Releases für „${q}“` : `Releases der Bibliothek${total ? `, ${formatNumber(total)}` : ''}`}
-          noun={['Release', 'Releases']}
+          label={q ? `Alben für „${q}“` : `Alben der Bibliothek${total ? `, ${formatNumber(total)}` : ''}`}
+          noun={['Album', 'Alben']}
           refreshToken={refreshToken}
           itemClassName="rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           renderItem={(release) => <ReleaseCard release={release} isLocal />}
