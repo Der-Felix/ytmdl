@@ -22,7 +22,7 @@ export function MixCover({ mix, showTitle = true, className }: { mix: PersonalMi
     : (mix.cover_track_ids ?? []).map((id) => libraryArtwork('tracks', id))
   const tiles = covers.length > 1 ? Array.from({ length: 4 }, (_, i) => covers[i % covers.length]!) : covers
   return (
-    <div className={cn('relative isolate aspect-square overflow-hidden rounded-xl border border-border bg-muted', className)}>
+    <div className={cn('@container/cover relative isolate aspect-square overflow-hidden rounded-xl border border-border bg-muted', className)}>
       {tiles.length > 0 ? (
         <div className={cn('grid size-full', tiles.length > 1 && 'grid-cols-2 grid-rows-2')} aria-hidden>
           {tiles.map((src, index) => (
@@ -37,9 +37,9 @@ export function MixCover({ mix, showTitle = true, className }: { mix: PersonalMi
       {showTitle && (
         <>
           <div className="mix-scrim pointer-events-none absolute inset-0" aria-hidden />
-          <div className="absolute inset-x-0 bottom-0 space-y-0.5 p-2.5 sm:p-4">
-            <p className="truncate text-xs font-semibold tracking-wide text-accent-foreground uppercase">{mixLabel(mix)}</p>
-            <h3 className="font-heading text-base leading-tight font-semibold text-foreground sm:text-xl">{mix.title}</h3>
+          <div className="absolute inset-x-0 bottom-0 space-y-0.5 p-2 @[10rem]/cover:p-3 @[13rem]/cover:p-4">
+            <p className="truncate text-[10px] @[10rem]/cover:text-xs font-semibold tracking-wide text-accent-foreground uppercase">{mixLabel(mix)}</p>
+            <h3 className="font-heading line-clamp-3 text-sm leading-tight font-semibold text-foreground [overflow-wrap:anywhere] @[9rem]/cover:text-base @[12rem]/cover:text-xl">{mix.title}</h3>
           </div>
         </>
       )}
@@ -50,7 +50,7 @@ export function MixCover({ mix, showTitle = true, className }: { mix: PersonalMi
 /** One mix: its cover links to the mix, the button plays it right away. */
 export function MixCard({ mix, busy, disabled, onPlay }: { mix: PersonalMix; busy: boolean; disabled: boolean; onPlay: (event: MouseEvent, mix: PersonalMix) => void }) {
   return (
-    <article className="panel panel-interactive relative flex min-w-0 flex-col p-2.5 sm:p-3">
+    <article className="@container/mix panel panel-interactive relative flex min-w-0 flex-col p-2 sm:p-3">
       <Link href={paths.mix(mix.id)} className="focus-ring block rounded-xl after:absolute after:inset-0 after:rounded-2xl after:content-['']">
         <MixCover mix={mix} />
       </Link>
@@ -60,14 +60,14 @@ export function MixCard({ mix, busy, disabled, onPlay }: { mix: PersonalMix; bus
         <Button
           variant="secondary"
           size="sm"
-          // Icon only on phones: a square at touch height (see Button size sm).
-          className="relative z-10 gap-2 max-sm:w-10 max-sm:px-0"
+          // Use the card width, since a sidebar or another column can narrow it.
+          className="relative z-10 gap-2 @max-[12rem]/mix:w-10 @max-[12rem]/mix:px-0"
           disabled={disabled}
           aria-label={`${mix.title} abspielen`}
           onClick={(event) => onPlay(event, mix)}
         >
           {busy ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4 fill-current" />}
-          <span className="max-sm:sr-only">Abspielen</span>
+          <span className="@max-[12rem]/mix:sr-only">Abspielen</span>
         </Button>
       </div>
     </article>
