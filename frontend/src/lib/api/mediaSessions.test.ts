@@ -32,7 +32,7 @@ describe('mediaSessions api client', () => {
       message: 'Session is in use',
       status: 409,
     })
-    expect(mapMediaSessionError(inUseErr)).toContain('wird gerade für einen Auftrag verwendet')
+    expect(mapMediaSessionError(inUseErr)).toContain('wird gerade für einen Download verwendet')
 
     const rateLimitErr = new ApiError({
       code: 'SESSION_RATE_LIMITED',

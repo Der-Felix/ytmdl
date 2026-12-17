@@ -214,7 +214,7 @@ describe('CompleteReleasesCard', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Auffüllen' }))
     const dialog = await screen.findByRole('dialog')
     expect(dialog.textContent).toContain('Für 2 Alben werden 5 Dateien angelegt, zusammen etwa 15,8 MB.')
-    expect(dialog.textContent).toContain('Du kannst die Kopien unter „Aufträge“ abbrechen.')
+    expect(dialog.textContent).toContain('Du kannst die Kopien unter „Downloads“ abbrechen.')
     // Nothing is sent before the confirmation.
     expect(calls.some((call) => call.path.endsWith('/apply'))).toBe(false)
 
@@ -224,7 +224,7 @@ describe('CompleteReleasesCard', () => {
     const card = screen.getByRole('region', { name: /Alben vervollständigen/ })
     expect(within(card).getByText('2 Aufträge eingereiht.')).toBeDefined()
     expect(within(card).getByText('1 Album hatte schon einen offenen Auftrag.')).toBeDefined()
-    expect(within(card).getByRole('link', { name: /Zu den Aufträgen/ }).getAttribute('href')).toBe('/downloads')
+    expect(within(card).getByRole('link', { name: /Zu den Downloads/ }).getAttribute('href')).toBe('/downloads')
     expect((await screen.findAllByText('Auffüllen gestartet')).length).toBeGreaterThan(0)
     expect(calls.filter((call) => call.path.endsWith('/apply')).length).toBe(1)
   })

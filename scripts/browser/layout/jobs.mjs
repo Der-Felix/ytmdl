@@ -44,4 +44,23 @@ export async function check(page) {
     await page.keyboard.press('Escape')
     await dialog.waitFor({ state: 'hidden' })
   }
+
+  // The provider probe and each error concern a single track, even for
+  // an artist request containing several tracks.
+  const failed = jobs.map((job, i) => ({
+    ...job, status: 'failed', failed: 1, completed: 9,
+    error_code: i === 0 ? 'DOWNLOAD_FAILED' : 'TRACK_TIMEOUT',
+  }))
+  await page.route(/\/api\/v1\/jobs(\?|$)/, data(failed, { total: 2, limit: 20, offset: 0 }))
+  await page.route('**/api/v1/jobs/summary', data({
+    ...summary, active_jobs: 0, failed_jobs: 2, active_items: 0, remaining_items: 0,
+    eta_confidence: 'provider_paused',
+    provider_pauses: [{ provider: 'youtube', reason_code: 'SESSION_BOT_CHALLENGE', phase: 'probing' }],
+  }))
+  await page.goto('/downloads')
+  await page.getByRole('heading', { name: jobs[0].label }).waitFor()
+  await page.getByText('YouTube wird erneut geprüft', { exact: true }).waitFor()
+  assert.equal(await page.getByText('Titel konnte nicht heruntergeladen werden', { exact: true }).count(), 1)
+  assert.equal(await page.getByText('Zeitlimit für diesen Titel überschritten', { exact: true }).count(), 1)
+  assert.match(await page.locator('main').innerText(), /prüft gerade an einem einzelnen Titel/)
 }

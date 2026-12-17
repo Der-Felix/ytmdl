@@ -133,7 +133,7 @@ function DownloadHome() {
             <p className="text-sm text-muted-foreground">
               {openJobsCount
                 ? 'Die offenen Aufträge warten oder sind pausiert.'
-                : 'Zurzeit läuft kein Auftrag.'}
+                : 'Zurzeit läuft kein Download.'}
             </p>
           </Panel>
         )}
@@ -187,7 +187,7 @@ function Greeting() {
         Übersicht
       </h1>
       <p className="text-sm text-muted-foreground">
-        Musik finden und Aufträge im Blick behalten.
+        Musik finden und Downloads im Blick behalten.
       </p>
     </header>
   )
@@ -207,7 +207,7 @@ function NextUp({ jobs }: { jobs: NextUpJob[] }) {
             >
               <Cover src={job.cover_url} alt="" className="size-8 shrink-0 rounded-lg" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm text-foreground">{job.release || 'Unbenannter Auftrag'}</span>
+                <span className="block truncate text-sm text-foreground">{job.release || 'Unbekanntes Album'}</span>
                 {job.artist && (
                   <span className="block truncate text-xs text-muted-foreground">{job.artist}</span>
                 )}
@@ -276,7 +276,7 @@ function RecentDownloads({
                   {job.label || 'Unbenannter Auftrag'}
                 </p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {formatNumber(job.completed)} von {formatNumber(job.total)} Tracks
+                  {formatNumber(job.completed)} von {formatNumber(job.total)} Titel
                   {job.finished_at && ` · ${formatRelative(job.finished_at)}`}
                 </p>
               </div>

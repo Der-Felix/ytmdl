@@ -503,16 +503,16 @@ export function Subscriptions() {
 
               {/* Auto Download filter */}
               <select
-                aria-label="Nach Automatische Aufträge filtern"
+                aria-label="Nach automatischen Downloads filtern"
                 value={autoDownloadFilter}
                 onChange={(e) =>
                   setAutoDownloadFilter(e.target.value as 'all' | 'on' | 'off')
                 }
                 className="h-9 rounded-xl border border-border bg-background px-2.5 text-xs text-foreground focus-ring"
               >
-                <option value="all">Automatische Aufträge: Alle</option>
-                <option value="on">Automatische Aufträge: Aktiviert</option>
-                <option value="off">Automatische Aufträge: Deaktiviert</option>
+                <option value="all">Automatische Downloads: Alle</option>
+                <option value="on">Automatische Downloads: Aktiviert</option>
+                <option value="off">Automatische Downloads: Deaktiviert</option>
               </select>
 
               {/* Provider filter */}
@@ -670,7 +670,7 @@ export function Subscriptions() {
                     <th scope="col" className={cn('py-3 px-3', !isAdmin && 'pl-4')}>Künstler</th>
                     <th scope="col" className="hidden py-3 px-3 md:table-cell">Provider</th>
                     <th scope="col" className="py-3 px-3">Status</th>
-                    <th scope="col" className="py-3 px-3">Aufträge</th>
+                    <th scope="col" className="py-3 px-3">Downloads</th>
                     <th scope="col" className="hidden py-3 px-3 xl:table-cell">Filter</th>
                     <th scope="col" className="py-3 px-3">Zuletzt geprüft</th>
                     <th scope="col" className="hidden py-3 px-3 lg:table-cell">Nächste Prüfung</th>
@@ -1028,7 +1028,7 @@ function SubscriptionTableRow({
             )}
             {subscription.auto_download && (
               <Badge variant="outline" className="text-[10px]">
-                Automatische Aufträge
+                Automatische Downloads
               </Badge>
             )}
           </div>
@@ -1039,7 +1039,7 @@ function SubscriptionTableRow({
           {canManage ? (
             <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
               <Checkbox
-                aria-label={`Automatische Aufträge für ${subscription.artist_name}`}
+                aria-label={`Automatische Downloads für ${subscription.artist_name}`}
                 checked={subscription.auto_download}
                 onCheckedChange={(checked) =>
                   onUpdate({ auto_download: checked === true })
@@ -1177,7 +1177,7 @@ function SubscriptionTableRow({
                     checked={editAutoDownload}
                     onCheckedChange={(checked) => setEditAutoDownload(checked === true)}
                   />
-                  Neue Titel automatisch laden
+                  Neue Titel automatisch herunterladen
                 </label>
               </div>
 

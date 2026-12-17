@@ -353,7 +353,7 @@ describe('Downloads page tab counts', () => {
       runnableQueued,
     ]
 
-    // Aufträge.tsx paused tab predicate: j.paused && !isTerminal(j)
+    // Downloads.tsx paused tab predicate: j.paused && !isTerminal(j)
     const pausedTabPredicate = (j: Job) => j.paused && !isTerminal(j)
     const pausedJobs = jobs.filter(pausedTabPredicate)
 

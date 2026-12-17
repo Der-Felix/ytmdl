@@ -250,7 +250,7 @@ export function StoragePanel({ initialData, onReload }: StoragePanelProps) {
       <Panel className="flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="flex items-center gap-3">
           <div className="text-xs">
-            <span className="text-muted-foreground">Aufträge: </span>
+            <span className="text-muted-foreground">Downloads: </span>
             <span className={queue.paused ? 'font-semibold text-warning' : 'font-semibold text-success'}>
               {queue.paused ? 'Pausiert' : 'Aktiv'}
             </span>
@@ -281,12 +281,12 @@ export function StoragePanel({ initialData, onReload }: StoragePanelProps) {
             {queue.paused ? (
               <>
                 <PlayIcon className="size-3.5" />
-                <span>Aufträge fortsetzen</span>
+                <span>Downloads fortsetzen</span>
               </>
             ) : (
               <>
                 <PauseIcon className="size-3.5" />
-                <span>Aufträge anhalten</span>
+                <span>Downloads anhalten</span>
               </>
             )}
           </Button>

@@ -113,7 +113,7 @@ describe('StoragePanel', () => {
 
     render(<StoragePanel initialData={sampleStorageData} />)
 
-    const pauseBtn = screen.getByRole('button', { name: /Aufträge anhalten/i })
+    const pauseBtn = screen.getByRole('button', { name: /Downloads anhalten/i })
     fireEvent.click(pauseBtn)
 
     await waitFor(() => {

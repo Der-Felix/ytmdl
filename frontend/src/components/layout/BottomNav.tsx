@@ -52,7 +52,7 @@ function BottomNav({ route, area, activeDownloads, onOpenCommandMenu }: BottomNa
           }
 
           const active = entry.matches.includes(route.name)
-          const count = entry.label === 'Aufträge' ? pending : undefined
+          const count = entry.label === 'Downloads' ? pending : undefined
           return (
             <li key={entry.href} className="flex min-w-0 flex-1 p-0.5">
               <Link

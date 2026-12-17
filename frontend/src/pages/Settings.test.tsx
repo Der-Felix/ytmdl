@@ -165,7 +165,7 @@ describe('Settings Page Local Tabs', () => {
 
     const select = (await screen.findByLabelText('Parallele Verarbeitung')) as HTMLSelectElement
     expect(select.value).toBe('auto')
-    expect(screen.getByText(/Ein Worker pro nutzbarem Account/)).toBeDefined()
+    expect(screen.getByText(/Mit eingerichteten Konten richtet sich die Zahl der Worker nach den gleichzeitig möglichen Downloads/)).toBeDefined()
     expect(screen.getByText('5')).toBeDefined()
 
     fireEvent.change(select, { target: { value: '8' } })
@@ -326,7 +326,7 @@ describe('Settings Page Local Tabs', () => {
 
     // 4 Local Tabs
     expect(screen.getByRole('button', { name: /Allgemein/i })).toBeDefined()
-    expect(screen.getByRole('button', { name: /Aufträge/i })).toBeDefined()
+    expect(screen.getByRole('button', { name: /Downloads/i })).toBeDefined()
     expect(screen.getByRole('button', { name: /Speicher/i })).toBeDefined()
     expect(screen.getByRole('button', { name: /Provider/i })).toBeDefined()
   })
@@ -335,18 +335,20 @@ describe('Settings Page Local Tabs', () => {
     render(<Settings />)
 
     expect(screen.getByText('Systemdiagnose')).toBeDefined()
-    expect(screen.queryByText('Aufträge und Automatisierung')).toBeNull()
+    expect(screen.queryByText('Downloads und Automatisierung')).toBeNull()
     expect(screen.queryByText('Speicher & Netzwerk-Storage')).toBeNull()
   })
 
   it('switches to Downloads tab when clicked', async () => {
     render(<Settings />)
 
-    const downloadsTab = screen.getByRole('button', { name: /Aufträge/i })
+    const downloadsTab = screen.getByRole('button', { name: /Downloads/i })
     fireEvent.click(downloadsTab)
 
     expect(window.location.hash).toBe('#downloads')
-    expect(await screen.findByText('Aufträge und Automatisierung')).toBeDefined()
+    expect(await screen.findByText('Downloads und Automatisierung')).toBeDefined()
+    expect(screen.getByText('Bandbreite pro Titel')).toBeDefined()
+    expect(screen.getByText(/Das Limit gilt für jeden yt-dlp-Aufruf pro Titel/)).toBeDefined()
     expect(screen.queryByText('Systemdiagnose')).toBeNull()
   })
 
@@ -370,7 +372,7 @@ describe('Settings Page Local Tabs', () => {
     expect(window.location.hash).toBe('#providers')
     expect(await screen.findByText('Woher Metadaten kommen und woher die Audioquellen.')).toBeDefined()
     expect(screen.getByText('YouTube Music')).toBeDefined()
-    expect(screen.queryByText('Aufträge und Automatisierung')).toBeNull()
+    expect(screen.queryByText('Downloads und Automatisierung')).toBeNull()
   })
 
   it('respects initial hashes: #health, #updates, #startup, #downloads, #storage, #providers', async () => {
@@ -395,7 +397,7 @@ describe('Settings Page Local Tabs', () => {
     // #downloads -> downloads tab
     window.location.hash = '#downloads'
     const { unmount: u4 } = render(<Settings />)
-    expect(await screen.findByText('Aufträge und Automatisierung')).toBeDefined()
+    expect(await screen.findByText('Downloads und Automatisierung')).toBeDefined()
     u4()
 
     // #storage -> storage tab
@@ -419,13 +421,13 @@ describe('Settings Page Local Tabs', () => {
     // Simulate browser back/forward to #downloads
     window.location.hash = '#downloads'
     fireEvent(window, new Event('popstate'))
-    expect(await screen.findByText('Aufträge und Automatisierung')).toBeDefined()
+    expect(await screen.findByText('Downloads und Automatisierung')).toBeDefined()
     expect(screen.queryByText('Systemdiagnose')).toBeNull()
 
     // Simulate browser back to #general
     window.location.hash = '#health'
     fireEvent(window, new Event('popstate'))
     expect(await screen.findByText('Systemdiagnose')).toBeDefined()
-    expect(screen.queryByText('Aufträge und Automatisierung')).toBeNull()
+    expect(screen.queryByText('Downloads und Automatisierung')).toBeNull()
   })
 })

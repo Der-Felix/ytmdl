@@ -306,7 +306,7 @@ describe('App Layout Consolidation and Route Permissions', () => {
     )
     const sidebar = screen.getByRole('navigation', { name: 'Hauptnavigation' })
     expect(within(sidebar).getByRole('link', { name: /Abonnements/ }).getAttribute('aria-current')).toBe('page')
-    expect(within(sidebar).getByRole('link', { name: /Aufträge/ })).toBeDefined()
+    expect(within(sidebar).getByRole('link', { name: /Downloads/ })).toBeDefined()
     expect(within(sidebar).queryByRole('link', { name: /Für dich/ })).toBeNull()
     await waitFor(() => expect(loadArea()).toBe('download'))
     resetStoredArea()

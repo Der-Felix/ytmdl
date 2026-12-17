@@ -62,7 +62,7 @@ function Sidebar({ route, area, activeDownloads, onNavigate, onOpenCommandMenu }
                 route={route}
                 onNavigate={onNavigate}
                 badge={
-                  item.label === 'Aufträge' && activeDownloads !== undefined && activeDownloads > 0
+                  item.label === 'Downloads' && activeDownloads !== undefined && activeDownloads > 0
                     ? activeDownloads
                     : undefined
                 }

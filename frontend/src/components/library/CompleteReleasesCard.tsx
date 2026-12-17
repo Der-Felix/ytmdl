@@ -401,7 +401,7 @@ export function CompleteReleasesCard({ isAdmin, refreshMs = REFRESH_MS }: Comple
                 href={paths.downloads()}
                 className={buttonVariants({ variant: 'outline', size: 'sm', className: 'max-sm:h-11' })}
               >
-                Zu den Aufträgen
+                Zu den Downloads
                 <ArrowRightIcon aria-hidden="true" />
               </Link>
             )}
@@ -427,7 +427,7 @@ export function CompleteReleasesCard({ isAdmin, refreshMs = REFRESH_MS }: Comple
               </DialogDescription>
             </DialogHeader>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Du kannst die Kopien unter „Aufträge“ abbrechen.
+              Du kannst die Kopien unter „Downloads“ abbrechen.
             </p>
             {tooBig && result.free_bytes !== undefined && (
               <p className="flex items-start gap-2 text-xs leading-relaxed text-warning">

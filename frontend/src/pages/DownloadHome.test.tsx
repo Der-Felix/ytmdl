@@ -173,6 +173,6 @@ describe('Laden start page', () => {
   it('says so when nothing is running', async () => {
     queue = summary({ active_jobs: 0, queued_jobs: 0 })
     renderPage()
-    expect(await screen.findByText('Zurzeit läuft kein Auftrag.')).toBeDefined()
+    expect(await screen.findByText('Zurzeit läuft kein Download.')).toBeDefined()
   })
 })

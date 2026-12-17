@@ -193,7 +193,7 @@ describe('CommandMenu ranking', () => {
     for (const label of ['Start', 'Für dich', 'Player', 'Bibliothek', 'Playlists', 'Favoriten', 'Offline-Musik']) {
       expect(groupOf(label)).toBe('Hören')
     }
-    for (const label of ['Übersicht', 'Suche', 'Aufträge', 'Abonnements']) {
+    for (const label of ['Übersicht', 'Suche', 'Downloads', 'Abonnements']) {
       expect(groupOf(label)).toBe('Laden')
     }
   })

@@ -57,18 +57,18 @@ export function pauseMessage(pause: ProviderPause, now: Date = new Date(), timeZ
   const extraction = EXTRACTION_CODES.has(pause.reason_code)
   if (pause.phase === 'probing') {
     return extraction
-      ? `${reason} Ein einzelner Auftrag prüft gerade, ob wieder Tonspuren kommen.`
-      : `${reason} Ein einzelner Auftrag prüft gerade, ob die Sperre aufgehoben ist.`
+      ? `${reason} YTMDL prüft gerade an einem einzelnen Titel, ob wieder Tonspuren verfügbar sind.`
+      : `${reason} YTMDL prüft gerade an einem einzelnen Titel, ob die Sperre aufgehoben ist.`
   }
   if (!resumeKnown(pause)) {
     return extraction
-      ? `${reason} Der nächste Auftrag prüft, ob wieder Tonspuren kommen. Hilft meist ein Update des Servers.`
-      : `${reason} Der nächste Auftrag prüft, ob die Sperre aufgehoben ist.`
+      ? `${reason} YTMDL prüft am nächsten Titel, ob wieder Tonspuren verfügbar sind. Hilft meist ein Update des Servers.`
+      : `${reason} YTMDL prüft am nächsten Titel, ob die Sperre aufgehoben ist.`
   }
   const until = formatResume(pause.resumes_at, now, timeZone)
   return extraction
-    ? `${reason} Aufträge pausieren bis ${until}, dann wird erneut geprüft. Hilft meist ein Update des Servers.`
-    : `${reason} Aufträge pausieren bis ${until}, dann wird erneut geprüft.`
+    ? `${reason} Downloads pausieren bis ${until}, dann wird erneut geprüft. Hilft meist ein Update des Servers.`
+    : `${reason} Downloads pausieren bis ${until}, dann wird erneut geprüft.`
 }
 
 /** The short state shown in place of an estimate. */

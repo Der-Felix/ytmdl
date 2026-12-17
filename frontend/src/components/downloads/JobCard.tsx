@@ -193,7 +193,7 @@ function JobCard({
                   <span className="truncate">{currentTrack}</span>
                 </span>
               ) : job.paused ? (
-                'Pausiert (aktive Aufträge laufen aus)'
+                'Pausiert (laufende Downloads werden abgeschlossen)'
               ) : isWaitingForProvider(job) ? (
                 'Wartet auf Provider'
               ) : (
@@ -228,7 +228,7 @@ function JobCard({
           onClick={() => void showDetails('failed')}
           className="flex w-full items-center justify-between gap-3 rounded-lg border border-warning/20 bg-warning/5 px-3 py-2.5 text-left text-xs text-foreground transition-colors hover:bg-warning/10 focus-visible:outline-2 focus-visible:outline-ring"
         >
-          <span className="flex items-center gap-2"><AlertCircleIcon aria-hidden className="size-4 shrink-0 text-warning" />{formatNumber(job.failed)} {job.failed === 1 ? 'Track braucht' : 'Tracks brauchen'} Prüfung</span>
+          <span className="flex items-center gap-2"><AlertCircleIcon aria-hidden className="size-4 shrink-0 text-warning" />{formatNumber(job.failed)} {job.failed === 1 ? 'Titel braucht' : 'Titel brauchen'} Prüfung</span>
           <span className="shrink-0 text-muted-foreground">Ansehen</span>
         </button>
       )}
@@ -322,21 +322,21 @@ function JobCard({
       </div>
 
       {/* Expanded Items Drawer */}
-      {expanded && loadingItems && <p role="status" className="text-xs text-muted-foreground">Tracks werden geladen …</p>}
+      {expanded && loadingItems && <p role="status" className="text-xs text-muted-foreground">Titel werden geladen …</p>}
       {expanded && detailError !== null && <ErrorState error={detailError} onRetry={() => void showDetails(itemFilter)} />}
       {expanded && items && (
         <div className="mt-3 space-y-2 rounded-lg border border-border/60 bg-muted/20 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h4 className="text-xs font-semibold text-foreground">Tracks ({formatNumber(items.length)})</h4>
-            <div role="group" aria-label="Tracks filtern" className="flex gap-1">
+            <h4 className="text-xs font-semibold text-foreground">Titel ({formatNumber(items.length)})</h4>
+            <div role="group" aria-label="Titel filtern" className="flex gap-1">
               {(['all', 'failed'] as const).map((filter) => (
                 <button key={filter} type="button" aria-pressed={itemFilter === filter} onClick={() => setItemFilter(filter)} className={cn('rounded-md px-2.5 py-1.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-ring', itemFilter === filter ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:text-foreground')}>
-                  {filter === 'all' ? 'Alle Tracks' : `Fehlgeschlagene (${items.filter((item) => item.status === 'failed').length})`}
+                  {filter === 'all' ? 'Alle Titel' : `Fehlgeschlagene (${items.filter((item) => item.status === 'failed').length})`}
                 </button>
               ))}
             </div>
           </div>
-          {itemFilter === 'failed' && !items.some((item) => item.status === 'failed') && <p className="py-3 text-xs text-muted-foreground">Keine fehlgeschlagenen Tracks in diesen Details.</p>}
+          {itemFilter === 'failed' && !items.some((item) => item.status === 'failed') && <p className="py-3 text-xs text-muted-foreground">Keine fehlgeschlagenen Titel in diesen Details.</p>}
           <div className="max-h-96 space-y-3 overflow-y-auto">
             {items.filter((item) => itemFilter === 'all' || item.status === 'failed').map((item) => (
               <div
@@ -346,7 +346,7 @@ function JobCard({
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
                   <div className="min-w-0 flex-1 break-words">
                     <span className="font-medium text-foreground">
-                      {item.track?.title || item.label || 'Track'}
+                      {item.track?.title || item.label || 'Titel'}
                     </span>
                     {item.track?.artists?.length ? (
                       <span className="text-muted-foreground">
@@ -364,8 +364,8 @@ function JobCard({
                         onClick={() => handleRetryItem(item.id)}
                         disabled={actionPending}
                         className="h-6 px-1.5 text-[0.6875rem]"
-                        title="Track jetzt wiederholen"
-                        aria-label={`${item.track?.title || item.label || 'Track'} erneut versuchen`}
+                        title="Titel jetzt wiederholen"
+                        aria-label={`${item.track?.title || item.label || 'Titel'} erneut versuchen`}
                       >
                         <RotateCcwIcon className="size-2.5" />
                       </Button>

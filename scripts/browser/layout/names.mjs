@@ -11,7 +11,7 @@ export async function check(page) {
     assert.equal(await page.getByRole('searchbox', { name: 'Name oder Link – Künstler, Album oder URL suchen', exact: true }).count(), 1)
     await page.evaluate(() => document.fonts.ready)
     const nav = page.getByRole('navigation', { name: width < 768 ? 'Schnellzugriff' : 'Hauptnavigation' })
-    assert.match(await nav.locator('a[href="/downloads"]').innerText(), /Aufträge/)
+    assert.match(await nav.locator('a[href="/downloads"]').innerText(), /Downloads/)
     const home = nav.locator('a[href="/search"]')
     const search = nav.locator('a[href="/discover"]')
     assert.equal((await home.innerText()).trim(), 'Übersicht')

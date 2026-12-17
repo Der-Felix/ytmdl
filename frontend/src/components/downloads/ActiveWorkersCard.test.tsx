@@ -33,7 +33,7 @@ describe('ActiveWorkersCard', () => {
   it('renders empty state when no workers are active', () => {
     render(<ActiveWorkersCard workers={[]} />)
 
-    expect(screen.getByText('Keine Aufträge in Bearbeitung')).toBeDefined()
+    expect(screen.getByText('Keine Downloads in Bearbeitung')).toBeDefined()
     expect(screen.getByText('0 Worker aktiv')).toBeDefined()
   })
 

@@ -74,15 +74,15 @@ describe('BottomNav', () => {
       { label: 'Übersicht', href: '/search', current: 'page' },
       { label: 'Suche', href: '/discover', current: null },
       // The badge on the icon, then the label and the spoken count.
-      { label: '3Aufträge, 3 offene Aufträge', href: '/downloads', current: null },
+      { label: '3Downloads, 3 offene Aufträge', href: '/downloads', current: null },
       { label: 'Abos', href: '/subscriptions', current: null },
     ])
-    expect(within(nav).getByRole('link', { name: /Aufträge.*3 offene Aufträge/ })).toBeDefined()
+    expect(within(nav).getByRole('link', { name: /Downloads.*3 offene Aufträge/ })).toBeDefined()
   })
 
   it('leaves the count out while nothing is queued', () => {
     const nav = renderNav({ name: 'downloads' }, 'download', 0)
-    expect(within(nav).getByRole('link', { name: 'Aufträge' }).getAttribute('aria-current')).toBe('page')
+    expect(within(nav).getByRole('link', { name: 'Downloads' }).getAttribute('aria-current')).toBe('page')
   })
 
   it('is a phone-only bar with 48px targets and the bottom safe area', () => {

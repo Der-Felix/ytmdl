@@ -88,7 +88,7 @@ export const DOWNLOAD_NAV: NavItem[] = [
     matches: ['discover', 'artist', 'release'],
   },
   {
-    label: 'Aufträge',
+    label: 'Downloads',
     href: paths.downloads(),
     icon: DownloadIcon,
     matches: ['downloads'],

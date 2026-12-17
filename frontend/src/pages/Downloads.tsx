@@ -157,8 +157,8 @@ function Downloads({ jobId }: DownloadsPageProps) {
       setCleanupSuccess(
         `${pluralize(res.deleted_jobs, 'Auftrag', 'Aufträge')} und ${pluralize(
           res.deleted_items,
-          'Track',
-          'Tracks',
+          'Titel',
+          'Titel',
         )} erfolgreich aus dem Verlauf entfernt.`,
       )
       reload()
@@ -193,7 +193,7 @@ function Downloads({ jobId }: DownloadsPageProps) {
             Deine Aufträge
           </h1>
           <p className="hidden text-sm text-muted-foreground lg:block">
-            Fortschritt verfolgen, Wartezeiten verstehen und fehlgeschlagene Tracks prüfen.
+            Fortschritt verfolgen, Wartezeiten verstehen und fehlgeschlagene Titel prüfen.
           </p>
         </div>
 

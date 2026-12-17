@@ -265,7 +265,7 @@ export const JOB_STATUS_LABELS: Record<JobStatus, string> = {
 export const ITEM_STATUS_LABELS: Record<string, string> = {
   pending: 'Ausstehend',
   matching: 'Quellensuche',
-  downloading: 'Wird geladen',
+  downloading: 'Download',
   tagging: 'Tagging',
   finalizing: 'Finalisierung',
   retry_wait: 'Wiederholung geplant',

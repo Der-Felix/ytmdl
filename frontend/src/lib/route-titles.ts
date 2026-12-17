@@ -21,7 +21,7 @@ export const ROUTE_TITLES: Record<Route['name'], string> = {
   discover: 'Suche',
   artist: 'Künstler',
   release: 'Release',
-  downloads: 'Deine Aufträge',
+  downloads: 'Downloads',
   library: 'Bibliothek',
   libraryArtist: 'Künstler',
   libraryRelease: 'Album',

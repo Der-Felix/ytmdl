@@ -67,7 +67,7 @@ const SETTINGS_TABS: SettingsTab[] = [
   },
   {
     id: 'downloads',
-    label: 'Aufträge',
+    label: 'Downloads',
     hash: '#downloads',
     icon: ZapIcon,
   },
@@ -257,7 +257,7 @@ function Settings() {
         <section id="storage" aria-labelledby="storage-heading" className="space-y-3 scroll-mt-24">
           <PanelHeader
             title={<span id="storage-heading">Speicher & Netzwerk-Storage</span>}
-            description="Storage Identity Guard, Mount-Status, Staging und Auftragssteuerung."
+            description="Storage Identity Guard, Mount-Status, Staging und Download-Steuerung."
           />
 
           {storageStatus.state.status === 'loading' && (
@@ -282,8 +282,8 @@ function Settings() {
       {activeTab === 'downloads' && (
         <section id="downloads" aria-labelledby="downloads-automation-heading" className="space-y-3 scroll-mt-24">
           <PanelHeader
-            title={<span id="downloads-automation-heading">Aufträge und Automatisierung</span>}
-            description="Worker-Pool, Bandbreitenbegrenzung, Zeitfenster für Aufträge und Abo-Vorgaben."
+            title={<span id="downloads-automation-heading">Downloads und Automatisierung</span>}
+            description="Worker-Pool, Bandbreitenbegrenzung, Download-Zeitfenster und Abo-Vorgaben."
           />
 
           {settings.state.status === 'loading' && (
@@ -548,7 +548,7 @@ function SettingsForm({
               className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus-ring"
             >
               {initialSettings.auto_workers !== undefined && (
-                <option value="auto">Automatisch (1 je YouTube-Account)</option>
+                <option value="auto">Automatisch nach Kapazität</option>
               )}
               {Array.from({ length: 16 }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>
@@ -559,12 +559,12 @@ function SettingsForm({
             <p className="text-[0.6875rem] text-muted-foreground">
               {autoWorkers ? (
                 <>
-                  Ein Worker pro nutzbarem Account, mindestens 2, höchstens 16. Jeder weitere Account
-                  beschleunigt die Bearbeitung der Aufträge.
+                  Mit eingerichteten Konten richtet sich die Zahl der Worker nach den gleichzeitig möglichen Downloads.
+                  Im Automatikmodus sind es dann mindestens 2 und höchstens 16.
                   {initialAutoWorkers && initialSettings.effective_workers !== undefined && (
                     <>
                       {' '}
-                      Gerade aktiv:{' '}
+                      Aktuelles Limit:{' '}
                       <span className="font-medium text-foreground tabular-nums">
                         {initialSettings.effective_workers}
                       </span>
@@ -574,8 +574,7 @@ function SettingsForm({
                 </>
               ) : (
                 <>
-                  Mehr Worker als Accounts warten auf einen freien Account. Gilt sofort für neu
-                  gestartete Aufträge ohne Server-Neustart.
+                  Die Einstellung gilt ohne Neustart für neu gestartete Downloads. Zusätzliche Worker warten bei Bedarf auf ein freies Konto.
                 </>
               )}
             </p>
@@ -615,7 +614,7 @@ function SettingsForm({
 
           <div className="space-y-1.5">
             <label htmlFor="rate-limit" className="text-xs font-medium text-foreground">
-              Bandbreite pro Auftrag
+              Bandbreite pro Titel
             </label>
             <div className="flex gap-2">
               <select
@@ -650,7 +649,7 @@ function SettingsForm({
               />
             </div>
             <p className="text-[0.6875rem] text-muted-foreground">
-              Wird via yt-dlp <code>--limit-rate</code> pro Auftrag angewendet.
+              Das Limit gilt für jeden yt-dlp-Aufruf pro Titel (<code>--limit-rate</code>). Parallele Downloads können zusammen mehr Bandbreite nutzen.
             </p>
           </div>
         </div>
@@ -660,13 +659,13 @@ function SettingsForm({
       <div className="space-y-4 border-t border-border/40 pt-4">
         <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
           <ClockIcon className="size-4 text-primary" />
-          Zeitfenster für Aufträge
+          Download-Zeitfenster
         </h3>
         <Switch
           checked={scheduleEnabled}
           onChange={setScheduleEnabled}
-          label="Aufträge nur im Zeitfenster ausführen"
-          description="Startet neue Aufträge nur im definierten Zeitraum (z.B. nachts). Staging-Finalisierungen in die Bibliothek werden auch außerhalb abgeschlossen."
+          label="Downloads nur im Zeitfenster starten"
+          description="Neue Downloads starten nur im gewählten Zeitraum. Bereits heruntergeladene Titel können auch außerhalb des Zeitfensters in die Bibliothek übernommen werden."
         />
 
         {scheduleEnabled && (
@@ -731,7 +730,7 @@ function SettingsForm({
           <Switch
             checked={subAutoDownload}
             onChange={setSubAutoDownload}
-            label="Automatische Aufträge standardmäßig aktivieren"
+            label="Automatische Downloads standardmäßig aktivieren"
             description="Neue Abonnements laden gefundene Neuerscheinungen direkt automatisch herunter."
           />
 
@@ -826,8 +825,8 @@ function SettingsForm({
           <Switch
             checked={skipExisting}
             onChange={setSkipExisting}
-            label="Bereits vorhandene Tracks überspringen"
-            description="Tracks, die schon in der Bibliothek liegen, werden nicht erneut geladen."
+            label="Bereits vorhandene Titel überspringen"
+            description="Titel, die schon in der Bibliothek liegen, werden nicht erneut geladen."
           />
           <Switch
             checked={completeReleases}
