@@ -3,23 +3,38 @@ import assert from 'node:assert/strict'
 // Let the browser resolve OKLCH and composite alpha before computing WCAG
 // contrast. A translucent accent used as text should fail this check.
 function contrast(element) {
-  const panel = element.closest('[data-testid="library-search-flyout"]')
+  // The left pixel contains text, the right one only its backdrop. Paint
+  // outwards so opacity applies to each layer together with its children.
   const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
-  function luminance() {
-    const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, byte => {
+  ctx.fillStyle = getComputedStyle(element).color
+  ctx.fillRect(0, 0, 1, 1)
+  for (let layer = element; layer; layer = layer.parentElement) {
+    const style = getComputedStyle(layer)
+    ctx.globalCompositeOperation = 'destination-over'
+    ctx.fillStyle = style.backgroundColor
+    ctx.fillRect(0, 0, 2, 1)
+    if (Number(style.opacity) < 1) {
+      ctx.globalCompositeOperation = 'destination-in'
+      ctx.fillStyle = 'black'
+      ctx.globalAlpha = Number(style.opacity)
+      ctx.fillRect(0, 0, 2, 1)
+      ctx.globalAlpha = 1
+    }
+  }
+  // An opaque inner background blocks all further background colors.
+  // If the root itself is translucent, back it with the white viewport.
+  ctx.globalCompositeOperation = 'destination-over'
+  ctx.fillStyle = 'white'
+  ctx.fillRect(0, 0, 2, 1)
+  function luminance(x) {
+    const [r, g, b] = Array.from(ctx.getImageData(x, 0, 1, 1).data, byte => {
       const c = byte / 255
       return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
     })
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
   }
-  ctx.fillStyle = getComputedStyle(panel).backgroundColor
-  ctx.fillRect(0, 0, 1, 1)
-  const background = luminance()
-  const style = getComputedStyle(element)
-  ctx.globalAlpha = Number(style.opacity)
-  ctx.fillStyle = style.color
-  ctx.fillRect(0, 0, 1, 1)
-  const text = luminance()
+  const text = luminance(0)
+  const background = luminance(1)
   return (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05)
 }
 
@@ -51,6 +66,27 @@ export async function check(page, tracks) {
   const ratio = await probe.evaluate(contrast)
   await probe.evaluate(sample => sample.parentElement.remove())
   assert(ratio > 1.99 && ratio < 2.06, 'Deckkraft muss im Kontrast enthalten sein')
+  // Half-transparent black inside a 30% opaque group over white leaves
+  // 85% white behind the text. Ignoring the backdrop would report 21:1.
+  const layered = await results.evaluateHandle(panel => {
+    const base = document.createElement('div')
+    base.style.backgroundColor = 'white'
+    const group = document.createElement('div')
+    group.style.opacity = '0.3'
+    const flyout = document.createElement('div')
+    flyout.dataset.testid = 'library-search-flyout'
+    flyout.style.backgroundColor = 'rgb(0 0 0 / 50%)'
+    const sample = document.createElement('span')
+    sample.style.color = 'white'
+    flyout.append(sample)
+    group.append(flyout)
+    base.append(group)
+    panel.after(base)
+    return sample
+  })
+  const layeredRatio = await layered.evaluate(contrast)
+  await layered.evaluate(sample => sample.parentElement.parentElement.parentElement.remove())
+  assert(layeredRatio > 1.36 && layeredRatio < 1.47, 'Hintergrundebenen und Deckkraft berücksichtigen')
   for (const width of [320, 360, 390, 768]) {
     await page.setViewportSize({ width, height: 844 })
     assert(await title.evaluate(contrast) >= 4.5, 'Kontrast des aktiven Titels bei ' + width + ' px')
