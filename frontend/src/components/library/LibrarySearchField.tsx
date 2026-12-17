@@ -372,14 +372,14 @@ export function LibrarySearchField({
                           {formatDuration(track.duration_ms)}
                         </span>
                         {playerActions && (
-                          <div className="flex items-center gap-0.5 pointer-fine:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+                          <div className="flex items-center gap-0.5 pointer-coarse:[&>button]:size-10 pointer-fine:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
                             <button
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation()
                                 playerActions.playNext(track)
                               }}
-                              className="size-7 pointer-coarse:size-10 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
+                              className="size-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
                               title="Als Nächstes abspielen"
                               aria-label="Als Nächstes abspielen"
                             >
@@ -391,7 +391,7 @@ export function LibrarySearchField({
                                 e.stopPropagation()
                                 playerActions.addToQueue(track)
                               }}
-                              className="size-7 pointer-coarse:size-10 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
+                              className="size-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
                               title="Zur Queue hinzufügen"
                               aria-label="Zur Queue hinzufügen"
                             >
