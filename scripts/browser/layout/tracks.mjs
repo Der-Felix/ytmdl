@@ -22,6 +22,9 @@ export async function check(page, tracks) {
     assert.equal(await table.getByRole('row').count(), songs.length + 1)
     assert((await table.boundingBox()).width <= width - 32, 'Titeltabelle zu breit bei ' + width + ' px')
     assert(await table.evaluate(el => el.parentElement.scrollWidth <= el.parentElement.clientWidth))
+    if (await table.getByRole('combobox', { name: 'Titel sortieren nach' }).isVisible()) {
+      await checkColumns(table, 'Künstler')
+    }
     if (width === 320) {
       const by = table.getByRole('combobox', { name: 'Titel sortieren nach' })
       await by.selectOption('track_number')
@@ -40,4 +43,34 @@ export async function check(page, tracks) {
     await page.getByRole('menuitem', { name: 'Details anzeigen' }).waitFor()
     await page.keyboard.press('Escape')
   }
+
+  await page.route('**/api/v1/library/artists/artist-columns', route => route.fulfill({
+    json: { data: {
+      artist: { id: 'artist-columns', name: 'Nordlicht' }, tracks: songs, releases: [],
+      track_count: songs.length, release_count: 0, total_size_bytes: 0, subscribed: false,
+    } },
+  }))
+  await page.route('**/api/v1/library/artists/artist-columns/top-tracks*', route => route.fulfill({ json: { data: [] } }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/library/artists/artist-columns')
+  await first.waitFor()
+  await checkColumns(table, 'Album')
+}
+
+async function checkColumns(table, metadata) {
+  const expected = ['Auswahl', 'Titelnummer und Wiedergabe', 'Titel', metadata, 'Dauer', 'Aktionen']
+  const headers = table.getByRole('columnheader')
+  assert.equal(await headers.count(), expected.length)
+  for (const [index, name] of expected.entries()) {
+    const heading = table.getByRole('columnheader', { name, exact: true })
+    assert.equal(await heading.count(), 1)
+    const id = await heading.getAttribute('id')
+    assert(id && await heading.evaluate(el => document.getElementById(el.id) === el))
+    for (const row of await table.locator('[data-track-row]').all()) {
+      const cells = row.getByRole('cell')
+      assert.equal(await cells.count(), expected.length)
+      assert.equal(await cells.nth(index).getAttribute('headers'), id)
+    }
+  }
+  assert.equal(await headers.getByRole('button', { name: /Künstler|Album|Dauer|#/ }).count(), 0)
 }
