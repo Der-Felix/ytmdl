@@ -806,7 +806,8 @@ export function NowPlaying() {
             )}
             {/* One panel whose value follows the selected tab: the content
                 below switches inside it, and it stays labelled by that tab. */}
-            <Tabs.Panel value={activeTab} ref={lyricsContainerRef} className="p-5 sm:p-6 min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            <Tabs.Panel value={activeTab} ref={lyricsContainerRef}
+              className={`${activeTab === 'queue' ? 'p-3' : 'p-5'} sm:p-6 min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
               onWheel={() => { if (activeTab === 'lyrics') setFollowLyrics(false) }}
               onTouchMove={() => { if (activeTab === 'lyrics') setFollowLyrics(false) }}>
               
@@ -894,12 +895,13 @@ export function NowPlaying() {
               {/* ---------------------------------------------------- */}
               {activeTab === 'queue' && (
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between pb-2 border-b border-border">
+                  <div className="flex flex-wrap items-center justify-between gap-1 pb-2 border-b border-border">
                     <div className="flex items-center gap-1 bg-muted p-1 rounded-xl">
                       <button
                         type="button"
+                        aria-pressed={!showHistory}
                         onClick={() => setShowHistory(false)}
-                        className={`text-xs font-semibold px-2.5 py-1 rounded-lg transition-colors ${
+                        className={`text-xs font-semibold px-2.5 py-1 pointer-coarse:min-h-10 rounded-lg transition-colors ${
                           !showHistory ? 'bg-input text-foreground' : 'text-muted-foreground hover:text-foreground'
                         }`}
                       >
@@ -907,8 +909,9 @@ export function NowPlaying() {
                       </button>
                       <button
                         type="button"
+                        aria-pressed={showHistory}
                         onClick={() => setShowHistory(true)}
-                        className={`text-xs font-semibold px-2.5 py-1 rounded-lg transition-colors ${
+                        className={`text-xs font-semibold px-2.5 py-1 pointer-coarse:min-h-10 rounded-lg transition-colors ${
                           showHistory ? 'bg-input text-foreground' : 'text-muted-foreground hover:text-foreground'
                         }`}
                       >
@@ -923,7 +926,7 @@ export function NowPlaying() {
                             variant="ghost"
                             size="sm"
                             onClick={clearUpcomingQueue}
-                            className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground rounded-lg hover:bg-input"
+                            className="h-7 pointer-coarse:h-10 px-2 text-xs text-muted-foreground hover:text-foreground rounded-lg hover:bg-input"
                             title="Kommende Titel entfernen (bereits gespielte und aktuellen Titel beibehalten)"
                           >
                             Nächste leeren
@@ -934,7 +937,7 @@ export function NowPlaying() {
                             variant="ghost"
                             size="sm"
                             onClick={clearQueue}
-                            className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10 rounded-lg"
+                            className="h-7 pointer-coarse:h-10 px-2 text-xs text-destructive hover:bg-destructive/10 rounded-lg"
                             title="Komplette Warteschlange leeren und Wiedergabe stoppen"
                           >
                             <Trash2 className="size-3.5 mr-1" />
