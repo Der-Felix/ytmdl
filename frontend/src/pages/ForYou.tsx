@@ -32,7 +32,7 @@ function MixSection({ title, mixes, playing, onPlay }: { title: string; mixes: P
   return (
     <section className="space-y-3" aria-label={title}>
       <h2 className="font-heading text-lg font-semibold text-foreground">{title}</h2>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 sm:gap-6">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4 sm:gap-6">
         {mixes.map((mix) => (
           <MixCard key={mix.id} mix={mix} busy={playing === mix.id} disabled={playing !== null} onPlay={onPlay} />
         ))}
@@ -62,7 +62,7 @@ export function ForYou() {
 
       {state.status === 'loading' && (
         <LoadingRegion label="Mixe werden zusammengestellt">
-          <GridSkeleton tiles={8} className="grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 sm:gap-6" />
+          <GridSkeleton tiles={8} className="grid-cols-2 gap-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 sm:gap-6" />
         </LoadingRegion>
       )}
 

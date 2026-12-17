@@ -40,7 +40,7 @@ const MIX_LIMIT = 4
  */
 // Every breakpoint is spelled out so these also override GridSkeleton's own.
 const MIX_ROW =
-  'grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-6 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 max-md:[&>*:nth-child(n+3)]:hidden md:max-xl:[&>*:nth-child(n+4)]:hidden'
+  'grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 max-lg:[&>*:nth-child(n+3)]:hidden lg:max-xl:[&>*:nth-child(n+4)]:hidden'
 const RELEASE_ROW =
   'grid grid-cols-3 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-6 max-md:[&>*:nth-child(n+4)]:hidden md:max-xl:[&>*:nth-child(n+5)]:hidden'
 
@@ -68,7 +68,7 @@ function ListenHome() {
     isEmpty(releases.state)
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-7 sm:space-y-10">
       <header className="space-y-1.5">
         <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Hören</h1>
         <p className="text-sm text-muted-foreground">Weiterhören, deine Mixe und was neu in der Mediathek ist.</p>
@@ -136,7 +136,7 @@ function ContinueListening() {
 
   return (
     <Section id="listen-continue" title="Weiterhören">
-      <Panel className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
+      <Panel className="flex flex-col gap-4 p-4 lg:flex-row lg:items-center sm:p-5">
         <div className="flex min-w-0 flex-1 items-center gap-4">
           <Cover
             src={trackCover(currentTrack, 384)}
@@ -157,8 +157,8 @@ function ContinueListening() {
             <ResumeProgress />
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Button onClick={togglePlayPause} className="flex-1 sm:flex-none">
+        <div className="resume-actions flex shrink-0 items-center gap-2">
+          <Button onClick={togglePlayPause} className="flex-1 lg:flex-none">
             {playing ? <PauseIcon /> : <PlayIcon className="fill-current" />}
             {playing ? 'Pause' : 'Weiterhören'}
           </Button>
