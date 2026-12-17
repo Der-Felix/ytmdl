@@ -31,9 +31,9 @@ function BottomNav({ route, area, activeDownloads, onOpenCommandMenu }: BottomNa
     <nav
       aria-label="Schnellzugriff"
       data-slot="bottom-nav"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] md:hidden"
+      className="@container/bottom fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] md:hidden"
     >
-      <ul className="mx-auto flex h-14 max-w-lg items-stretch px-1">
+      <ul className="mx-auto flex h-14 max-w-lg items-stretch px-1 @max-[20rem]/bottom:px-0 @max-[20rem]/bottom:[&>li]:flex-auto @max-[20rem]/bottom:[&>li]:px-0">
         {BOTTOM_NAV[area].map((entry) => {
           if (entry.kind === 'search') {
             return (
@@ -90,7 +90,7 @@ function EntryIcon({
     <span
       aria-hidden="true"
       className={cn(
-        'relative flex h-7 w-12 items-center justify-center rounded-full border transition-colors duration-(--duration-fast)',
+        'relative flex h-7 w-12 @max-[20rem]/bottom:w-10 items-center justify-center rounded-full border transition-colors duration-(--duration-fast)',
         active ? 'border-primary/25 bg-accent text-primary' : 'border-transparent',
       )}
     >

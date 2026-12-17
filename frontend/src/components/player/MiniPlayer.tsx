@@ -71,7 +71,7 @@ export function MiniPlayer() {
         <div className="flex min-w-0 items-center gap-3 sm:gap-3.5 flex-1 sm:flex-initial sm:w-64 lg:w-72">
           <Link
             href={paths.player ? paths.player() : '/player'}
-            className="group relative shrink-0 overflow-hidden rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="mini-artwork group relative shrink-0 overflow-hidden rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             title="Now Playing öffnen"
           >
             <Cover

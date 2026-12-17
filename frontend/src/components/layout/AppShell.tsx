@@ -123,18 +123,18 @@ function AppShell({ route, activeDownloads, children }: AppShellProps) {
         {!isPlayerRoute && (
           <header
             className={cn(
-              // Three columns with equal outer tracks keep the switch centred.
+              // On narrow screens give the logo its own space beside the switch.
               // The top safe area (a status bar drawn over the page in an
               // installed app) is added above the bar, the side ones beside it.
               'sticky top-0 z-40 grid h-[calc(3.5rem+env(safe-area-inset-top))] grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-border pt-[env(safe-area-inset-top)] pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))]',
-              'panel-blur rounded-none border-x-0 border-t-0 bg-background md:hidden',
+              'panel-blur rounded-none border-x-0 border-t-0 bg-background md:hidden max-sm:grid-cols-[auto_1fr_auto] max-sm:gap-[4px]',
             )}
           >
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2 max-sm:gap-[4px]">
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="pointer-coarse:size-10"
+                className="pointer-coarse:size-10 max-sm:max-w-[40px]"
                 aria-label="Navigation öffnen"
                 aria-expanded={drawerOpen}
                 onClick={() => setDrawerOpen(true)}
@@ -152,7 +152,7 @@ function AppShell({ route, activeDownloads, children }: AppShellProps) {
                   alt=""
                   aria-hidden="true"
                   data-testid="brand-logo-mobile"
-                  className="size-6 shrink-0 object-contain"
+                  className="size-6 shrink-0 object-contain max-sm:max-w-[22px]"
                 />
                 {/* The name only where it fits beside the switch. */}
                 <span aria-hidden="true" className="hidden font-heading text-sm font-semibold text-foreground sm:inline">
@@ -161,12 +161,16 @@ function AppShell({ route, activeDownloads, children }: AppShellProps) {
               </Link>
             </div>
 
-            <AreaSwitch area={area} activeDownloads={activeDownloads} />
+            <AreaSwitch
+              area={area}
+              activeDownloads={activeDownloads}
+              className="justify-self-center max-sm:[&_[data-area]]:gap-1 max-sm:[&_[data-area]]:px-[7px]"
+            />
 
             <Button
               variant="ghost"
               size="icon-sm"
-              className="justify-self-end pointer-coarse:size-10"
+              className="justify-self-end pointer-coarse:size-10 max-sm:max-w-[40px]"
               aria-label="Suchen und Befehle"
               onClick={() => setCommandOpen(true)}
             >
