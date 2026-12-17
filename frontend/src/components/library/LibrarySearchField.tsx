@@ -3,6 +3,7 @@ import type { KeyboardEvent } from 'react'
 import type { QueueContext } from '@/lib/audio/types'
 import {
   ArrowRight,
+  AudioLines,
   Disc3Icon,
   ListPlus,
   Loader2,
@@ -189,10 +190,10 @@ export function LibrarySearchField({
             aria-label="Bibliothek durchsuchen"
             aria-expanded={isOpen}
             className={cn(
-              'w-full h-11 pl-10 pr-10 text-sm rounded-xl border border-border bg-card/90 text-foreground',
+              'w-full h-11 pl-10 pr-10 text-base sm:text-sm rounded-xl border border-border bg-card/90 text-foreground',
               'placeholder:text-muted-foreground/80 transition-colors outline-none',
               'hover:border-border',
-              'focus:border-accent/60 focus:bg-card focus:ring-1 focus:ring-accent/40',
+              'focus:border-primary/60 focus:bg-card focus:ring-1 focus:ring-primary/40',
               '[&::-webkit-search-cancel-button]:appearance-none',
             )}
           />
@@ -219,11 +220,11 @@ export function LibrarySearchField({
       {isOpen && (
         <div
           data-testid="library-search-flyout"
-          className="absolute z-50 left-0 right-0 top-full mt-1.5 max-h-[75vh] overflow-y-auto rounded-xl border border-border bg-card/95 shadow-2xl p-2 space-y-4"
+          className="absolute z-50 left-0 right-0 top-full mt-1.5 max-h-[75dvh] overflow-y-auto rounded-xl border border-border bg-popover shadow-2xl p-2 space-y-4"
         >
           {isLoading && !hasResults && (
             <div className="flex items-center justify-center py-8 text-xs text-muted-foreground gap-2">
-              <Loader2 className="size-4 animate-spin text-accent" />
+              <Loader2 className="size-4 animate-spin text-accent-foreground" />
               <span>Suche in der Bibliothek...</span>
             </div>
           )}
@@ -318,14 +319,15 @@ export function LibrarySearchField({
               </div>
               <div className="space-y-0.5">
                 {results.tracks.map((track, idx) => {
-                  const isPlaying = currentTrack?.id === track.id && status === 'playing'
+                  const isCurrent = currentTrack?.id === track.id
+                  const isPlaying = isCurrent && status === 'playing'
                   return (
                     <div
                       key={track.id}
                       onClick={() => handleTrackRowClick(track, idx)}
-                      className="w-full flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg text-left transition-colors hover:bg-muted/60 cursor-pointer group"
+                      className="w-full flex items-center justify-between gap-1 px-1 py-1.5 sm:gap-3 sm:px-2.5 rounded-lg text-left transition-colors hover:bg-muted/60 cursor-pointer group"
                     >
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
                         <button
                           type="button"
                           onClick={(e) => handleTrackPlayClick(e, track, idx)}
@@ -353,13 +355,10 @@ export function LibrarySearchField({
                         </button>
                         <div className="min-w-0 flex-1">
                           <p
-                            className={cn(
-                              'text-sm font-medium truncate',
-                              currentTrack?.id === track.id
-                                ? 'text-accent'
-                                : 'text-foreground group-hover:text-foreground',
-                            )}
+                            aria-current={isCurrent ? 'true' : undefined}
+                            className={cn('truncate text-sm font-medium', isCurrent ? 'text-accent-foreground' : 'text-foreground')}
                           >
+                            {isCurrent && <AudioLines aria-hidden className="mr-1 inline-block size-3.5 align-text-bottom" />}
                             {track.title}
                           </p>
                           <p className="text-xs text-muted-foreground truncate">
@@ -369,18 +368,18 @@ export function LibrarySearchField({
                         </div>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
-                        <span className="text-xs text-muted-foreground/80 figures mr-1">
+                        <span className="hidden sm:inline text-xs text-muted-foreground/80 figures mr-1">
                           {formatDuration(track.duration_ms)}
                         </span>
                         {playerActions && (
-                          <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                          <div className="flex items-center gap-0.5 pointer-fine:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
                             <button
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation()
                                 playerActions.playNext(track)
                               }}
-                              className="size-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
+                              className="size-7 pointer-coarse:size-10 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
                               title="Als Nächstes abspielen"
                               aria-label="Als Nächstes abspielen"
                             >
@@ -392,7 +391,7 @@ export function LibrarySearchField({
                                 e.stopPropagation()
                                 playerActions.addToQueue(track)
                               }}
-                              className="size-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
+                              className="size-7 pointer-coarse:size-10 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
                               title="Zur Queue hinzufügen"
                               aria-label="Zur Queue hinzufügen"
                             >
@@ -414,7 +413,7 @@ export function LibrarySearchField({
               <button
                 type="button"
                 onClick={() => handleSubmit()}
-                className="w-full flex items-center justify-center gap-2 py-2 text-xs font-medium text-accent hover:text-accent/80 hover:bg-muted/40 rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-2 py-2 text-xs font-medium text-accent-foreground hover:text-foreground hover:bg-muted/40 rounded-lg transition-colors"
               >
                 <span>Alle Ergebnisse in Titeln anzeigen</span>
                 <ArrowRight className="size-3.5" />
