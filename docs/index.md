@@ -42,7 +42,7 @@ features:
 
 <div class="hero-showcase">
   <div class="hero-showcase-window">
-    <img src="/screenshots/dashboard.webp" alt="YTMDL dashboard with active downloads — v0.27.0" />
+    <img src="/screenshots/listen.png" alt="YTMDL mit Hören und Laden, persönlichen Mixen und Mini-Player" />
   </div>
 </div>
 
