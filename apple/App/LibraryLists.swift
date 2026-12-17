@@ -80,6 +80,7 @@ extension AppModel {
 
     /// A list that does not fit together is fetched again, but not all the time.
     @ObservationIgnored var repairPause = Duration.seconds(10)
+    @ObservationIgnored private var repaired: LibraryListIndex?
 
     /// There is something to show.
     var filled: Bool { phase == .ready && count > 0 && item(at: 0) != nil }
@@ -123,7 +124,8 @@ extension AppModel {
                         requests.values.forEach { $0.cancel() }
                         requests = [:]; generation += 1; version += 1
                     }
-                    failed.remove(nil); if failed.isEmpty { windowFailure = nil }
+                    if reload { failed = [] } else { failed.remove(nil) }
+                    if failed.isEmpty { windowFailure = nil }
                     return
                 }
                 retire()
@@ -193,9 +195,10 @@ extension AppModel {
         guard case .server(let client, _) = source, let query, let index, row < count else { return }
         let number = row / size
         guard windows[number] == nil, requests[number] == nil else { return }
-        if count > size { try? await Task.sleep(for: .milliseconds(60)) }
-        guard !Task.isCancelled, windows[number] == nil, requests[number] == nil, self.index != nil else { return }
+        // Another list may take the place of this one during the pause.
         let generation = generation
+        if count > size { try? await Task.sleep(for: .milliseconds(60)) }
+        guard !Task.isCancelled, self.generation == generation, windows[number] == nil, requests[number] == nil else { return }
         requests[number] = Task {
             do {
                 let items = try await Self.window(number, query, index, client)
@@ -208,7 +211,9 @@ extension AppModel {
                 // window has as well: the library changed.
                 let ids = Set(items.map(\.id))
                 let twice = [number - 1, number + 1].contains { windows[$0]?.contains { ids.contains($0.id) } == true }
-                if twice || items.count < min(size, count - number * size), wanted == query, indexRefreshed.duration(to: .now) > repairPause, let source = model.librarySource {
+                if twice || items.count < min(size, count - number * size), wanted == query, repaired != index, indexRefreshed.duration(to: .now) > repairPause, let source = model.librarySource {
+                    // Once for each index: a server that stays at odds is not asked for ever.
+                    repaired = index
                     await show(query, from: source, reload: true, model: model)
                 }
             } catch {
