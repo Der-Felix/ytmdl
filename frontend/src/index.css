@@ -536,7 +536,7 @@
 }
 
 /* Allow the two resume actions to stack when large text needs more room. */
-section[aria-labelledby="listen-continue"] [data-slot="panel"] > :last-child {
+.resume-actions {
     flex-wrap: wrap;
 }
 
@@ -544,7 +544,7 @@ section[aria-labelledby="listen-continue"] [data-slot="panel"] > :last-child {
    width to the title. The title still links to the full player. */
 [data-slot="mini-player"] { container: mini / inline-size; }
 @container mini (width < 20rem) {
-    [data-slot="mini-player"] button { max-width: 44px; max-height: 44px; }
+    .mini-transport { max-width: 44px; max-height: 44px; }
     [data-slot="mini-player"] .mini-artwork { display: none; }
 }
 

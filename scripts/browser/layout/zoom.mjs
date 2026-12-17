@@ -11,6 +11,8 @@ export async function check(page) {
   const logo = page.getByTestId('brand-logo-mobile')
   const areas = page.locator('header nav[aria-label="Bereich"]')
   const player = page.locator('[data-slot="mini-player"]')
+  assert.equal(await player.locator('button.mini-transport').count(), 4)
+  assert.equal(await page.locator('.resume-actions').count(), 1)
   const title = player.locator('a[title*=" · "]')
   for (const width of [320, 360, 390]) {
     await page.setViewportSize({ width, height: 844 })
