@@ -535,6 +535,19 @@
     }
 }
 
+/* Allow the two resume actions to stack when large text needs more room. */
+.resume-actions {
+    flex-wrap: wrap;
+}
+
+/* At large text sizes preserve the 44px touch targets and give the remaining
+   width to the title. The title still links to the full player. */
+[data-slot="mini-player"] { container: mini / inline-size; }
+@container mini (width < 20rem) {
+    .mini-transport { max-width: 44px; max-height: 44px; }
+    [data-slot="mini-player"] .mini-artwork { display: none; }
+}
+
 /* The player owns its panel scroll; lyric updates never move the document. */
 .player-panel { height: min(68dvh, 680px); min-height: 320px; }
 .player-tabs button { min-width: 0; justify-content: center; padding-inline: 0.5rem; }
