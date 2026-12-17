@@ -42,7 +42,7 @@ features:
 
 <div class="hero-showcase">
   <div class="hero-showcase-window">
-    <img src="/screenshots/listen.png" alt="YTMDL mit Hören und Laden, persönlichen Mixen und Mini-Player" />
+    <img src="/screenshots/listen.png" alt="YTMDL listening page with personal mixes and the mini player" />
   </div>
 </div>
 

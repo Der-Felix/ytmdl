@@ -31,6 +31,7 @@ try {
       'Logo und Name sind versetzt bei ' + width + ' px')
   }
   assert.match(await preview.getAttribute('src'), /\/listen\.png$/)
+  assert.equal(await preview.getAttribute('alt'), 'YTMDL listening page with personal mixes and the mini player')
   console.log('PASS: Dokumentationsstartseite')
 } finally {
   await browser.close()
