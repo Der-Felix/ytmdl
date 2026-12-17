@@ -42,6 +42,8 @@ import YTMDLCore
 
     /// Called with a 401 of the sync; the copy and its place stay.
     @ObservationIgnored var onSessionExpired: (any Error) -> Void = { _ in }
+    /// The copy can be read, or holds something else than before.
+    @ObservationIgnored var onNewContent: () -> Void = {}
     @ObservationIgnored private let root: URL
     @ObservationIgnored private let constrained: () -> Bool
     @ObservationIgnored private let pause: Duration
@@ -58,6 +60,8 @@ import YTMDLCore
     @ObservationIgnored private var failures = 0
     /// The changes of the copy that the lists know about.
     @ObservationIgnored private var known = 0
+    /// Reading found what a sync does not notice.
+    @ObservationIgnored private var damaged = false
     /// The listener tapped "Jetzt laden" in Low Data Mode.
     @ObservationIgnored private var insisted = false
 
@@ -137,12 +141,20 @@ import YTMDLCore
             }
         }
     }
+    /// A list could not be read. Of a damaged copy nothing is used any more: the
+    /// lists ask the server until the next run has fetched a new one.
+    func readingFailed(_ error: any Error, of reader: LibraryReader) {
+        // A reader of before says nothing about the copy that replaced its own.
+        guard let failure = error as? SQLiteError, failure.isDamage, reader === rows || reader === lists else { return }
+        rows = nil; lists = nil; info = nil; damaged = true; revision += 1
+        sync()
+    }
     /// Stops using the copy and keeps it: the session expired, another server
     /// was chosen, or the app plays saved music only.
     func detach() {
         if let task { task.cancel(); ending = task }
         task = nil; timer?.cancel(); timer = nil
-        profile = nil; source = nil; writer = nil; again = false; insisted = false; failures = 0
+        profile = nil; source = nil; writer = nil; again = false; insisted = false; failures = 0; damaged = false
         rows = nil; lists = nil; info = nil; copied = LibraryCopyInfo(); expected = nil
         phase = .off; revision += 1
     }
@@ -195,6 +207,7 @@ import YTMDLCore
 
     private func run(_ client: APIClient, _ writer: LibraryCopyWriter) async {
         do {
+            if damaged { damaged = false; await writer.removeAll() }
             try await open(writer)
             let full = try await LibrarySync.needsFullCopy(writer)
             if full, mayCopy, expected == nil { await loadExpected(client) }
@@ -245,12 +258,15 @@ import YTMDLCore
         let info = file == nil ? nil : try await writer.info()
         let changes = await writer.changes
         guard !Task.isCancelled, self.writer === writer else { return }
+        // Found while this run was on its way: the next one fetches a new copy.
+        guard !damaged else { return }
         self.info = info
         guard let file else { return }
         if rows?.url != file {
             let rows = try LibraryReader(url: file), lists = try LibraryReader(url: file)
             self.rows = rows; self.lists = lists; known = changes; revision += 1
-        } else if changes != known { known = changes; revision += 1 }
+            onNewContent()
+        } else if changes != known { known = changes; revision += 1; onNewContent() }
     }
     private struct Totals: Decodable, Sendable { let totalArtists: Int?, totalReleases: Int?, totalTracks: Int? }
     /// Only for the progress, so a failure does not matter.

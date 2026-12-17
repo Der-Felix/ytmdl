@@ -46,6 +46,14 @@ struct AppNotice: Identifiable, Equatable, Sendable {
     private(set) var albumSort = LibraryPreferences.sort()
     /// Every artist A–Z for the iPhone and iPad artist list, loaded page by page.
     let artistDirectory = ArtistDirectory()
+    /// The whole lists, kept while signed in: opened again, they are there at once.
+    let artistList = LibraryList<Artist>()
+    /// Grows whenever the server answers anew, at the start, on return to the
+    /// app and when the library is refreshed: whole lists that come from the
+    /// server are checked again.
+    private(set) var libraryRevision = 0
+    let albumList = LibraryList<Release>()
+    let trackList = LibraryList<Track>()
     var device: DeviceStart?
     var player = PlayerModel()
     var listeningHistory = ListeningHistory()
@@ -117,6 +125,7 @@ struct AppNotice: Identifiable, Equatable, Sendable {
             return try await self.genreCoverReleases(genre)
         }
         self.localLibrary.onSessionExpired = { [weak self] in self?.report($0) }
+        self.localLibrary.onNewContent = { [weak self] in self?.prepareLists() }
         player.onTrackPlayed = { [weak self] track in
             guard let self else { return }
             listeningHistory.record(track)
@@ -167,6 +176,7 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         #if !os(tvOS)
         if let client, let user, !signingOut { localLibrary.update(client: client, userID: user.id, available: health.features.changes) }
         #endif
+        libraryRevision += 1
         if !health.features.stations { stationPaging = nil }
         if !health.features.statistics { weekStats = nil }
         if !health.features.preferences { preferences = ListeningPreferences(); preferencesPhase = .idle }
@@ -345,7 +355,7 @@ struct AppNotice: Identifiable, Equatable, Sendable {
     private func fetch<T: Decodable & Sendable>(_ client: APIClient, _ path: String, query: [URLQueryItem] = []) async -> Result<T, any Error> {
         do { return .success(try await client.get(path, query: query)) } catch { return .failure(error) }
     }
-    nonisolated private static func isCancellation(_ error: any Error) -> Bool {
+    nonisolated static func isCancellation(_ error: any Error) -> Bool {
         if error is CancellationError { return true }
         if let transport = error as? URLError, transport.code == .cancelled { return true }
         return false
@@ -411,6 +421,21 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         await refreshOfflineCollections()
         await flushListeningHistory()
     }
+    /// The whole lists as their pages will show them, so that they are there
+    /// when a page opens. An order of 250,000 titles takes some milliseconds and 2 MB.
+    private func prepareLists() {
+        guard let source = librarySource else { return }
+        // The order or the account may change between the lists.
+        var current: Bool { librarySource?.key == source.key }
+        Task {
+            await artistList.show(LibraryQuery(.artists, sort: .name), from: source, model: self)
+            guard current else { return }
+            await albumList.show(.albums(sort: albumSort, genre: genre), from: source, model: self)
+            guard current else { return }
+            let order = LibraryTrackOrder(rawValue: UserDefaults.standard.string(forKey: LibraryTrackOrder.key) ?? "") ?? .recent
+            await trackList.show(order.query, from: source, model: self)
+        }
+    }
     func loadMore() async {
         guard let client, !connecting, moreReleases else { return }
         let generation = generation
@@ -424,7 +449,8 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         } catch { if self.generation == generation, self.catalogGeneration == catalogGeneration { report(error) } }
     }
     func filterGenre(_ value: String) async {
-        guard let client else { return }
+        // The whole list follows `genre` and `albumSort` by itself.
+        guard let client, librarySource == nil else { return }
         let generation = generation
         let catalogGeneration = UUID(); self.catalogGeneration = catalogGeneration
         connecting = true; defer { if self.catalogGeneration == catalogGeneration { connecting = false } }
@@ -592,7 +618,7 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         genres = []; genre = ""; releaseOffset = 0; moreReleases = false; libraryError = nil; releasesLoaded = false
         serverFeatures = .none; serverVersion = nil; serverHealthKnown = false; stationPaging = nil
         preferences = ListeningPreferences(); preferencesPhase = .idle; weekStats = nil
-        artistDirectory.reset()
+        artistDirectory.reset(); artistList.reset(); albumList.reset(); trackList.reset()
         localLibrary.detach()
         artworkImages.reset()
         listeningHistory.configure(server: nil, userID: nil, persist: false)

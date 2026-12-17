@@ -184,7 +184,7 @@ public enum CollectionSummary {
         let minutes = max(0, milliseconds / 60_000)
         return minutes >= 60 ? "\(minutes / 60) Std. \(minutes % 60) Min." : "\(minutes) Min."
     }
-    public static func tracks(_ count: Int) -> String { "\(count) Titel" }
+    public static func tracks(_ count: Int) -> String { count.formatted(.number.locale(Locale(identifier: "de_DE"))) + " Titel" }
     public static func line(year: Int? = nil, trackCount: Int, durationMs: Int, partial: Bool = false) -> String {
         var parts: [String] = []
         if let year, year > 0 { parts.append(String(year)) }

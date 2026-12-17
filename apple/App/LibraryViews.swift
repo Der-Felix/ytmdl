@@ -84,6 +84,7 @@ struct MobileLibraryView: View {
     @State private var filtered: [Release]?
     @State private var filterFailure: String?
     @State private var filtering = false
+    @State private var albumsReached = false
     @FocusState private var filterFocused: Bool
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var textSize
@@ -91,7 +92,25 @@ struct MobileLibraryView: View {
     private var query: String { filterText.trimmingCharacters(in: .whitespacesAndNewlines) }
     private struct FilterKey: Equatable { let text: String; let genre: String; let sort: LibraryAlbumSort }
 
+    private var list: LibraryList<Release> { model.albumList }
+    private var albumQuery: LibraryQuery { .albums(sort: model.albumSort, genre: model.genre) }
+    /// The whole list is there to scroll; without it, pages are loaded.
+    private var whole: Bool { model.librarySource != nil }
+
     var body: some View {
+        ScrollViewReader { proxy in
+            page
+                .overlay(alignment: .bottom) { if whole && query.isEmpty { LibraryWindowFailure(model: model, list: list) } }
+                .overlay(alignment: .trailing) {
+                    // Not beside the shortcuts and genres above the albums.
+                    if whole && query.isEmpty && albumsReached && LetterBar.worthwhile(list.letters) {
+                        LetterBar(letters: list.letters) { proxy.scrollTo($0.start, anchor: .top) }.transition(.opacity)
+                    }
+                }
+        }
+        .shows(albumQuery, in: list, model: model)
+    }
+    private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if tabRoot { MobilePageHeader(title: "Bibliothek").padding(.bottom, ListenMetrics.headerGap) }
@@ -101,6 +120,9 @@ struct MobileLibraryView: View {
                 filterField.padding(.horizontal, ListenMetrics.pageMargin).padding(.top, ListenMetrics.headerGap)
                 if !visibleGenres.isEmpty { genreChips.padding(.top, ListenMetrics.headerGap) }
                 albums.padding(.top, ListenMetrics.shelfGap + 4)
+                    .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < 160 } action: { reached in
+                        withAnimation(.easeOut(duration: 0.15)) { albumsReached = reached }
+                    }
             }
             .padding(.top, 4).padding(.bottom, 32)
             .frame(maxWidth: 1000, alignment: .leading).frame(maxWidth: .infinity)
@@ -108,10 +130,10 @@ struct MobileLibraryView: View {
         .background(Color(uiColor: .systemGroupedBackground))
         .scrollEdgeEffectStyle(.hard, for: .bottom)
         .scrollDismissesKeyboard(.interactively)
-        .measured("albums", when: !shown.isEmpty)
+        .measured("albums", when: whole ? list.filled : !shown.isEmpty)
         .navigationTitle("Bibliothek")
         .modifier(TabRootChrome(active: tabRoot))
-        .refreshable { await model.loadLibrary() }
+        .refreshable { if whole { await list.refresh(model) } else { await model.loadLibrary() } }
         // Nothing has answered yet and nothing is running: load instead of
         // waiting for a load that was never started.
         .task { if !model.releasesLoaded && model.libraryError == nil && !model.connecting { await model.loadLibrary() } }
@@ -202,6 +224,9 @@ struct MobileLibraryView: View {
             ListenSectionFailure(message: filterFailure) { Task { await runFilter() } }.padding(.horizontal, ListenMetrics.pageMargin)
         } else if !query.isEmpty, let filtered, filtered.isEmpty {
             NoMatchesView(query: query).padding(.top, 24)
+        } else if whole, filtered == nil {
+            // Also while a filter is on its way.
+            wholeList
         } else if query.isEmpty, let message = model.libraryError, !model.connecting {
             // A failed load is never shown as an empty library: "Noch keine
             // Alben" needs an answer from the server with an empty list.
@@ -219,20 +244,61 @@ struct MobileLibraryView: View {
         } else if shown.isEmpty && (model.connecting || !model.releasesLoaded || filtering) {
             skeleton
         } else if shown.isEmpty {
-            ContentUnavailableView {
-                Label("Noch keine Alben", systemImage: "square.stack")
-            } description: {
-                Text(model.genre.isEmpty ? "Füge im Web Musik hinzu. Sie erscheint dann hier." : "In diesem Genre gibt es noch keine Alben.")
-            } actions: {
-                if !model.genre.isEmpty {
-                    Button("Alle Genres zeigen") { model.genre = ""; Task { await model.filterGenre("") } }.buttonStyle(.bordered)
-                }
-            }.padding(.top, 24)
+            noAlbums
         } else {
             albumList(shown)
             if filtered == nil && model.moreReleases {
                 Button("Weitere Alben laden") { Task { await model.loadMore() } }
                     .disabled(model.connecting).frame(maxWidth: .infinity, minHeight: 44).padding(.top, 16)
+            }
+        }
+    }
+
+    private var noAlbums: some View {
+        ContentUnavailableView {
+            Label("Noch keine Alben", systemImage: "square.stack")
+        } description: {
+            Text(model.genre.isEmpty ? "Füge im Web Musik hinzu. Sie erscheint dann hier." : "In diesem Genre gibt es noch keine Alben.")
+        } actions: {
+            if !model.genre.isEmpty {
+                Button("Alle Genres zeigen") { model.genre = ""; Task { await model.filterGenre("") } }.buttonStyle(.bordered)
+            }
+        }.padding(.top, 24)
+    }
+    /// Every album of the library or the genre; covers and names are read as
+    /// they come on screen.
+    @ViewBuilder private var wholeList: some View {
+        switch list.phase {
+        case .idle, .loading: skeleton
+        case .failed(let message):
+            ContentUnavailableView {
+                Label("Alben konnten nicht geladen werden", systemImage: "exclamationmark.triangle")
+            } description: { Text(message) } actions: {
+                Button("Erneut laden", systemImage: "arrow.clockwise") { Task { await list.tryAgain(albumQuery, model: model) } }
+                    .buttonStyle(.borderedProminent).accessibilityIdentifier("library-retry")
+            }.accessibilityIdentifier("library-error")
+        case .ready where list.count == 0: noAlbums
+        case .ready:
+            if layout == .grid {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: gridMinimum, maximum: 260), spacing: ListenMetrics.shelfGap, alignment: .top)],
+                          alignment: .leading, spacing: 20) {
+                    ForEach(0..<list.count, id: \.self) { row in
+                        LibrarySlot(model: model, list: list, row: row) { LibraryAlbumCard(model: model, release: $0) } placeholder: { AlbumCardSkeleton() }
+                    }
+                }.padding(.horizontal, ListenMetrics.pageMargin)
+            } else {
+                LazyVStack(spacing: 0) {
+                    ForEach(0..<list.count, id: \.self) { row in
+                        VStack(spacing: 0) {
+                            LibrarySlot(model: model, list: list, row: row) { LibraryAlbumRow(model: model, release: $0) } placeholder: {
+                                TrackRowSkeleton().padding(.horizontal, 16).padding(.vertical, 8)
+                            }
+                            if row < list.count - 1 { Divider().padding(.leading, 16 + 56 + 12) }
+                        }
+                    }
+                }
+                .background(ListenMetrics.surface, in: RoundedRectangle(cornerRadius: ListenMetrics.cardRadius, style: .continuous))
+                .padding(.horizontal, ListenMetrics.pageMargin)
             }
         }
     }
@@ -396,7 +462,11 @@ struct MobileArtistListView: View {
     @State private var filterText = ""
     @State private var filtered: [Artist]?
     @State private var filterFailure: String?
+    /// Every artist page by page, for a server without whole lists.
     private var directory: ArtistDirectory { model.artistDirectory }
+    private var list: LibraryList<Artist> { model.artistList }
+    private var whole: Bool { model.librarySource != nil }
+    private static let artists = LibraryQuery(.artists, sort: .name)
     private var query: String { filterText.trimmingCharacters(in: .whitespacesAndNewlines) }
     var body: some View {
         List {
@@ -406,6 +476,8 @@ struct MobileArtistListView: View {
             }
             if !query.isEmpty {
                 filterResults
+            } else if whole {
+                wholeList
             } else if directory.artists.isEmpty {
                 if let failure = directory.failure {
                     ContentUnavailableView {
@@ -414,20 +486,14 @@ struct MobileArtistListView: View {
                         Button("Erneut laden", systemImage: "arrow.clockwise") { Task { await directory.retry(model) } }.buttonStyle(.borderedProminent)
                     }.listRowSeparator(.hidden)
                 } else if directory.complete {
-                    ContentUnavailableView("Noch keine Künstler", systemImage: "music.microphone",
-                                           description: Text("Künstler erscheinen, sobald ihre Musik in der Bibliothek ist.")).listRowSeparator(.hidden)
+                    noArtists
                 } else {
                     ForEach(0..<10, id: \.self) { _ in skeletonRow }
                 }
             } else {
                 ForEach(directory.sections) { section in
                     Section {
-                        // A row, not a pinned header: nothing shows through
-                        // below the tab bar's hard edge.
-                        Text(section.letter).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                            .accessibilityAddTraits(.isHeader)
-                            .listRowInsets(EdgeInsets(top: 12, leading: ListenMetrics.pageMargin, bottom: 2, trailing: ListenMetrics.pageMargin))
-                            .listRowSeparator(.hidden).listRowBackground(Color.clear)
+                        LetterRow(letter: section.letter)
                         ForEach(section.items) { artist in row(artist) }
                     }
                     .sectionIndexLabel(section.letter)
@@ -445,11 +511,39 @@ struct MobileArtistListView: View {
         .modifier(ReadableContentWidth(maxWidth: 760))
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Künstler")
-        .measured("artists", when: !directory.sections.isEmpty)
-        .measured("artists-complete", when: directory.complete)
-        .task { await directory.load(model) }
+        .overlay(alignment: .bottom) { if whole && query.isEmpty { LibraryWindowFailure(model: model, list: list) } }
+        .measured("artists", when: whole ? list.filled : !directory.sections.isEmpty)
+        .measured("artists-complete", when: whole ? list.filled : directory.complete)
+        .shows(Self.artists, in: list, model: model)
+        .task(id: whole) { if !whole { await directory.load(model) } }
         .task(id: query) { await runFilter() }
-        .refreshable { directory.reset(); await directory.load(model) }
+        .refreshable { if whole { await list.refresh(model) } else { directory.reset(); await directory.load(model) } }
+    }
+    private var noArtists: some View {
+        ContentUnavailableView("Noch keine Künstler", systemImage: "music.microphone",
+                               description: Text("Künstler erscheinen, sobald ihre Musik in der Bibliothek ist.")).listRowSeparator(.hidden)
+    }
+    @ViewBuilder private var wholeList: some View {
+        switch list.phase {
+        case .idle, .loading: ForEach(0..<10, id: \.self) { _ in skeletonRow }
+        case .failed(let message):
+            ContentUnavailableView {
+                Label("Künstler konnten nicht geladen werden", systemImage: "exclamationmark.triangle")
+            } description: { Text(message) } actions: {
+                Button("Erneut laden", systemImage: "arrow.clockwise") { Task { await list.tryAgain(Self.artists, model: model) } }.buttonStyle(.borderedProminent)
+            }.listRowSeparator(.hidden)
+        case .ready where list.count == 0: noArtists
+        case .ready:
+            ForEach(list.letters, id: \.letter) { group in
+                Section {
+                    LetterRow(letter: group.letter)
+                    ForEach(group.start..<(group.start + group.count), id: \.self) { index in
+                        LibrarySlot(model: model, list: list, row: index) { row($0) } placeholder: { skeletonRow }
+                    }
+                }
+                .sectionIndexLabel(group.letter)
+            }
+        }
     }
     private var filterField: some View {
         HStack(spacing: 10) {
@@ -518,18 +612,28 @@ struct MobileArtistListView: View {
     }
 }
 
+/// The letter above its group. A row, not a pinned header: nothing shows
+/// through below the tab bar's hard edge.
+private struct LetterRow: View {
+    var letter: String
+    var body: some View {
+        Text(letter).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+            .accessibilityAddTraits(.isHeader)
+            .listRowInsets(EdgeInsets(top: 12, leading: ListenMetrics.pageMargin, bottom: 2, trailing: ListenMetrics.pageMargin))
+            .listRowSeparator(.hidden).listRowBackground(Color.clear)
+    }
+}
+
 // MARK: - Titel
 
-/// "Titel": every title of the library, paged by the server in the chosen order.
+/// "Titel": every title of the library in the chosen order. A server without
+/// whole lists sends it page by page.
 struct LibraryTracksView: View {
     var model: AppModel
-    private enum Order: String, CaseIterable, Identifiable {
-        case recent, title, artist, album
-        var id: String { rawValue }
-        var label: String { switch self { case .recent: "Zuletzt hinzugefügt"; case .title: "Titel"; case .artist: "Künstler"; case .album: "Album" } }
-        var direction: String { self == .recent ? "desc" : "asc" }
-    }
-    @AppStorage("libraryTrackSort") private var orderName = Order.recent.rawValue
+    private typealias Order = LibraryTrackOrder
+    private var list: LibraryList<Track> { model.trackList }
+    private var whole: Bool { model.librarySource != nil }
+    @AppStorage(LibraryTrackOrder.key) private var orderName = Order.recent.rawValue
     @State private var tracks: [Track] = []
     @State private var more = true
     @State private var busy = false
@@ -540,15 +644,15 @@ struct LibraryTracksView: View {
         List {
             Section {
                 HStack(spacing: ListenMetrics.shelfGap) {
-                    Button { play(tracks) } label: { Label("Abspielen", systemImage: "play.fill") }
+                    Button { if whole { Task { await model.playTitles(from: 0) } } else { play(tracks) } } label: { Label("Abspielen", systemImage: "play.fill") }
                         .buttonStyle(MobileActionStyle(prominent: true)).accessibilityIdentifier("tracks-play")
-                    Button { play(tracks.shuffled()) } label: { Label("Zufall", systemImage: "shuffle") }
+                    Button { if whole { Task { await model.shuffleTitles() } } else { play(tracks.shuffled()) } } label: { Label("Zufall", systemImage: "shuffle") }
                         .buttonStyle(MobileActionStyle()).accessibilityIdentifier("tracks-shuffle")
-                }.disabled(tracks.isEmpty)
+                }.disabled(whole ? !list.filled : tracks.isEmpty)
                     .listRowInsets(EdgeInsets(top: 8, leading: ListenMetrics.pageMargin, bottom: 16, trailing: ListenMetrics.pageMargin))
                     .listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
-            Section {
+            if whole { wholeList } else { Section {
                 ForEach(Array(tracks.enumerated()), id: \.offset) { index, track in
                     TrackRow(model: model, track: track) { play(tracks, index: index) }
                         .listRowInsets(CollectionMetrics.rowInsets)
@@ -563,13 +667,14 @@ struct LibraryTracksView: View {
                         Label(failure, systemImage: "exclamationmark.triangle").font(.subheadline).foregroundStyle(.secondary)
                         Button("Erneut laden", systemImage: "arrow.clockwise") { Task { await load() } }.buttonStyle(.bordered)
                     }.listRowSeparator(.hidden)
-                } else if tracks.isEmpty {
-                    ContentUnavailableView("Noch keine Titel", systemImage: "music.note", description: Text("Füge im Web Musik hinzu. Sie erscheint dann hier."))
-                        .listRowSeparator(.hidden)
-                }
-            }
+                } else if tracks.isEmpty { noTitles }
+            } }
         }
         .listStyle(.plain)
+        .listSectionIndexVisibility(whole && LetterBar.worthwhile(list.letters) ? .visible : .hidden)
+        // Another order begins at its top.
+        .id(whole ? list.query : nil)
+        .overlay(alignment: .bottom) { if whole { LibraryWindowFailure(model: model, list: list) } }
         .modifier(ReadableContentWidth())
         .navigationTitle("Titel")
         .toolbar {
@@ -583,10 +688,49 @@ struct LibraryTracksView: View {
                     .accessibilityIdentifier("tracks-sort")
             }
         }
-        .measured("tracks-" + orderName, when: !tracks.isEmpty)
-        .task(id: orderName) { await reload() }
-        .refreshable { await reload() }
+        .measured("tracks-" + orderName, when: whole ? list.filled && list.query == order.query : !tracks.isEmpty)
+        .shows(order.query, in: list, model: model)
+        .task(id: Paging(order: orderName, needed: !whole)) { if !whole { await reload() } }
+        .refreshable { if whole { await list.refresh(model) } else { await reload() } }
     }
+    private struct Paging: Equatable { let order: String; let needed: Bool }
+    private var noTitles: some View {
+        ContentUnavailableView("Noch keine Titel", systemImage: "music.note", description: Text("Füge im Web Musik hinzu. Sie erscheint dann hier."))
+            .listRowSeparator(.hidden)
+    }
+    @ViewBuilder private var wholeList: some View {
+        switch list.phase {
+        case .idle, .loading: ForEach(0..<8, id: \.self) { _ in skeletonRow }
+        case .failed(let message):
+            VStack(alignment: .leading, spacing: 12) {
+                Label(message, systemImage: "exclamationmark.triangle").font(.subheadline).foregroundStyle(.secondary)
+                Button("Erneut laden", systemImage: "arrow.clockwise") { Task { await list.tryAgain(order.query, model: model) } }.buttonStyle(.bordered)
+            }.listRowSeparator(.hidden)
+        case .ready where list.count == 0: noTitles
+        case .ready where list.letters.isEmpty:
+            // In blocks: a single group of 250,000 rows opens and jumps slower.
+            ForEach(Array(stride(from: 0, to: list.count, by: 5_000)), id: \.self) { start in
+                Section { rows(start..<min(list.count, start + 5_000)) }
+            }
+        case .ready:
+            ForEach(list.letters, id: \.letter) { group in
+                Section {
+                    LetterRow(letter: group.letter)
+                    rows(group.start..<(group.start + group.count))
+                }
+                .sectionIndexLabel(group.letter)
+            }
+        }
+    }
+    private func rows(_ range: Range<Int>) -> some View {
+        ForEach(range, id: \.self) { row in
+            LibrarySlot(model: model, list: list, row: row) { track in
+                TrackRow(model: model, track: track) { Task { await model.playTitles(from: row) } }
+            } placeholder: { TrackRowSkeleton() }
+                .listRowInsets(CollectionMetrics.rowInsets)
+        }
+    }
+    private var skeletonRow: some View { TrackRowSkeleton().listRowInsets(CollectionMetrics.rowInsets).listRowSeparator(.hidden) }
     /// Starts over in the current order. A newer generation supersedes a load
     /// still in flight, so changing the sort mid-load never leaves the list empty.
     private func reload() async {
@@ -678,6 +822,9 @@ struct GenreAlbumsView: View {
     @State private var more = true
     @State private var busy = false
     @State private var failure: String?
+    @State private var list = LibraryList<Release>()
+    private var whole: Bool { model.librarySource != nil }
+    private var query: LibraryQuery { .albums(sort: model.albumSort, genre: genre) }
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var textSize
     var body: some View {
@@ -687,13 +834,14 @@ struct GenreAlbumsView: View {
                     header
                     radioButton
                 }
-                if releases.isEmpty && busy {
-                    LazyVGrid(columns: columns, spacing: 20) { ForEach(0..<6, id: \.self) { _ in AlbumCardSkeleton() } }
-                        .accessibilityElement(children: .ignore).accessibilityLabel("Alben werden geladen")
+                if whole {
+                    wholeList
+                } else if releases.isEmpty && busy {
+                    skeleton
                 } else if let failure, releases.isEmpty {
                     ListenSectionFailure(message: failure) { Task { await load() } }
                 } else if releases.isEmpty {
-                    ContentUnavailableView("Keine Alben", systemImage: "square.stack", description: Text("In diesem Genre gibt es noch keine Alben."))
+                    noAlbums
                 } else {
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
                         ForEach(releases) { release in
@@ -711,7 +859,12 @@ struct GenreAlbumsView: View {
         .navigationTitle(genre == "__none__" ? "Ohne Genre" : genre)
         // The header shows the name large; the bar keeps it small.
         .navigationBarTitleDisplayMode(genre == "__none__" ? .automatic : .inline)
-        .refreshable { guard !busy else { return }; releases = []; more = true; failure = nil; await load() }
+        .overlay(alignment: .bottom) { if whole { LibraryWindowFailure(model: model, list: list) } }
+        .shows(query, in: list, model: model)
+        .refreshable {
+            if whole { await list.refresh(model); return }
+            guard !busy else { return }; releases = []; more = true; failure = nil; await load()
+        }
         .toolbar {
             if genre != "__none__" {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -725,7 +878,27 @@ struct GenreAlbumsView: View {
                 }
             }
         }
-        .task { if releases.isEmpty { await load() } }
+        .task(id: whole) { if !whole && releases.isEmpty { await load() } }
+    }
+    private var skeleton: some View {
+        LazyVGrid(columns: columns, spacing: 20) { ForEach(0..<6, id: \.self) { _ in AlbumCardSkeleton() } }
+            .accessibilityElement(children: .ignore).accessibilityLabel("Alben werden geladen")
+    }
+    private var noAlbums: some View {
+        ContentUnavailableView("Keine Alben", systemImage: "square.stack", description: Text("In diesem Genre gibt es noch keine Alben."))
+    }
+    @ViewBuilder private var wholeList: some View {
+        switch list.phase {
+        case .idle, .loading: skeleton
+        case .failed(let message): ListenSectionFailure(message: message) { Task { await list.tryAgain(query, model: model) } }
+        case .ready where list.count == 0: noAlbums
+        case .ready:
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+                ForEach(0..<list.count, id: \.self) { row in
+                    LibrarySlot(model: model, list: list, row: row) { LibraryAlbumCard(model: model, release: $0) } placeholder: { AlbumCardSkeleton() }
+                }
+            }
+        }
     }
     /// The genre's covers beside its name: the page's one large element.
     private var header: some View {
@@ -744,6 +917,7 @@ struct GenreAlbumsView: View {
         .accessibilityIdentifier("genre-header")
     }
     private var albumSummary: String {
+        if whole { return list.phase == .ready ? (list.count == 1 ? "1 Album" : "\(list.count) Alben") : "Alben werden geladen" }
         if releases.isEmpty { return busy ? "Alben werden geladen" : "Alben und Genre-Radio" }
         let count = more ? "\(releases.count)+" : "\(releases.count)"
         return releases.count == 1 && !more ? "1 Album" : "\(count) Alben"

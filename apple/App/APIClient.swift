@@ -134,6 +134,11 @@ final class OriginSessionDelegate: NSObject, URLSessionTaskDelegate, @unchecked 
             return try decoder.decode(Envelope<T>.self, from: data).data
         }.value
     }
+    /// A page of a list by position, and where the next one begins.
+    func window<T: Decodable & Sendable>(_ path: String, query: [URLQueryItem]) async throws -> (rows: [T], next: String?) {
+        let page = try decoder.decode(WindowEnvelope<T>.self, from: try await perform(request(path, query: query)))
+        return (page.data, page.meta.next)
+    }
     /// One page for the copy of the library (`library.changes`). 5,000 rows are
     /// about 2 MB, much longer names than usual may make them several times that.
     func libraryChanges(cursor: String?, limit: Int) async throws -> LibraryChangesPage {
@@ -195,4 +200,10 @@ final class OriginSessionDelegate: NSObject, URLSessionTaskDelegate, @unchecked 
         request.setValue("image/*", forHTTPHeaderField: "Accept")
         return request
     }
+}
+
+private struct WindowEnvelope<T: Decodable>: Decodable {
+    struct Meta: Decodable { let next: String? }
+    let data: [T]
+    let meta: Meta
 }

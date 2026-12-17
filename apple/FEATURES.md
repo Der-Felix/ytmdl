@@ -1,4 +1,4 @@
-# Native listening preview 0.7.0 — build 47
+# Native listening preview 0.7.0 — build 48
 
 The native app is a player for an existing YTMDL library. Its version is independent
 of the server version. This preview does not promise full Spotify/Plexamp parity.
@@ -37,6 +37,45 @@ from implemented features and simulator verification.
 | Appearance | Light/dark/system and six mobile accent palettes; cover-derived player background |
 | Device login | Existing device-code approval; backend support/deployment required |
 
+## Lists of the whole library (build 48)
+
+Ships as 0.7.0 (48). Needs a server that reports `library.windows` in `/health`; with
+`library.changes` too, the lists come from the copy on the device. With an older server the
+lists stay as they were: pages that grow while scrolling, and "#" behind Z.
+
+- **Künstler, Alben, Titel** are complete from the start: their length is known, a row is read
+  when it comes on screen, and a placeholder stands there until then. A queue still holds 500
+  tracks: a tap on a row plays from there, *Zufall* takes tracks from the whole library.
+- **Letters:** iPhone and iPad use the system's index in Künstler and Titel, and a bar beside the
+  albums once the covers reach the top. Mac has the bar beside all three, and on Apple TV it
+  takes the focus: right from a row, then up and down, and a click jumps. It shows when a list
+  is sorted by a name and has more than three groups. "#" is first, other scripts ("…") last.
+- **Order:** exactly the server's (docs/api.md, "Sort order"), from the copy and in windows.
+- **New on Mac and Apple TV:** a page **Titel**, sorted by date added, title, artist or album, and
+  the order of the album page.
+- **What the server still answers:** favorites, an artist's and an album's tracks, and everything
+  on Apple TV, in windows by position. The text filters "Alben filtern" and "Künstler filtern"
+  ask the server as before.
+- **Changes** of the library appear when the next sync brings them; a list that is open stays at
+  its place. If a window does not arrive, the rows stay and **Erneut laden** asks again.
+
+Measured like the copy (250,000 tracks, server 60 ms away, Debug build with optimisation). "First"
+is the first opening after the start, the slowest of five:
+
+| Opening | iPhone 17 simulator before | after | first | Mac before | after | first |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Alben | 12 ms | 24 ms | 176 ms | 77 ms | 73 ms | 80 ms |
+| Künstler | 242 ms | 49 ms | 264 ms | 117 ms | 70 ms | 78 ms |
+| Künstler, complete | 2,154 ms | 41 ms | 64 ms | – | – | – |
+| Titel, newest first | 126 ms | 68 ms | 199 ms | – | 87 ms | 118 ms |
+| Titel by title | 128 ms | 66 ms | 149 ms | – | 86 ms | 118 ms |
+| Titel by artist | 112 ms | 64 ms | 125 ms | – | 88 ms | 106 ms |
+| Titel by album | 128 ms | 74 ms | 121 ms | – | 97 ms | 103 ms |
+
+"Before" showed the first page of 60 or 100 rows, "after" has all of them. Memory at the end of
+the run: 51 MB on iPhone (before 49 MB) and 155 MB on the Mac (before 130 MB). On Apple TV each press of the remote
+takes the same time anywhere in the list.
+
 ## Local copy of the library (build 47)
 
 Ships as 0.7.0 (47). Needs a server that reports `library.changes` in `/health` (1.15.0-rc.2).
@@ -61,7 +100,7 @@ Measured with 250,000 tracks, 30,000 albums and 2,500 artists, server 60 ms away
 with optimisation, iPhone 17 simulator on an Apple M5: 13 seconds for the first copy, at most
 53 MB of memory meanwhile, 134 MB on the device. A phone was not measured; it will take longer.
 
-The lists and the search do not use the copy yet.
+The lists use the copy since build 48. The search does not yet.
 
 ## Apple TV now playing and visible playback (build 46)
 

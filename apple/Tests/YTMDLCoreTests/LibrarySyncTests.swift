@@ -276,6 +276,19 @@ struct LibrarySyncTests {
         #expect(try reader.tracks([9_999]).isEmpty)
     }
 
+    @Test func positionsOfRows() throws {
+        let index = LibraryListIndex(total: 2_345, step: 1_000, positions: ["a", "b"], letters: [])
+        func place(_ row: Int) -> [String?] { index.place(of: row).map(\.value) }
+        #expect(place(0) == ["", "0"] && place(999) == ["", "999"])
+        #expect(place(1_000) == ["a", "0"] && place(1_999) == ["a", "999"] && place(2_300) == ["b", "300"])
+        #expect(LibraryListIndex(total: 3, step: 0, positions: [], letters: []).place(of: 2).map(\.value) == ["", "2"])
+        func items(_ query: LibraryQuery) -> [String] { query.queryItems.map { $0.name + "=" + ($0.value ?? "") } }
+        #expect(items(.albums(sort: .artist, genre: "")) == ["sort=artist", "order=asc"])
+        #expect(items(.albums(sort: .year, genre: "__none__")) == ["sort=year", "order=desc", "genre_missing=true"])
+        #expect(items(.albums(sort: .recent, genre: "Hip-Hop & Rap")) == ["sort=recent", "order=desc", "genre=Hip-Hop & Rap"])
+        #expect(LibraryQuery(.tracks, sort: .title).indexPath == "/library/index/tracks")
+        #expect(CollectionSummary.tracks(250_000) == "250.000 Titel" && CollectionSummary.tracks(6) == "6 Titel")
+    }
     @Test func timesKeepMicroseconds() {
         #expect(LibraryTime.microseconds("1970-01-01T00:00:00Z") == 0)
         #expect(LibraryTime.microseconds("2024-02-29T12:34:56.123456Z") == 1_709_210_096_123_456)

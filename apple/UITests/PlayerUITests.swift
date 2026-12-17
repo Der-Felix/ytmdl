@@ -833,14 +833,16 @@ final class PlayerUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Zeitlos"].firstMatch.waitForExistence(timeout: 10))
         attach(app, name: "Library as list")
         // The filter asks the server and shows only matching albums.
+        // "Lichtblick" leads by year: the newest album is of 2025.
+        XCTAssertTrue(app.staticTexts["Lichtblick"].firstMatch.exists)
         let filter = app.textFields["library-filter"]
         filter.tap(); filter.typeText("Zeit")
-        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["Nachtfahrt"].firstMatch)
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["Lichtblick"].firstMatch)
         waitForExpectations(timeout: 10)
-        XCTAssertTrue(app.staticTexts["Zeitlos"].firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["Zeitlos"].firstMatch.waitForExistence(timeout: 10))
         attach(app, name: "Library filtered")
         app.buttons["Filter leeren"].tap()
-        XCTAssertTrue(app.staticTexts["Nachtfahrt"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Lichtblick"].firstMatch.waitForExistence(timeout: 10))
         // Genre chips filter in place and say which one is chosen.
         let pop = app.buttons["library-genre-Pop"]
         XCTAssertTrue(pop.waitForExistence(timeout: 10))
@@ -941,6 +943,7 @@ final class PlayerUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts[letter].firstMatch.exists, "Section " + letter)
         }
         XCTAssertLessThan(app.buttons["artist-row-a2"].frame.minY, app.buttons["artist-row-a1"].frame.minY, "A before M.")
+        XCTAssertLessThan(app.buttons["artist-row-a4"].frame.minY, app.buttons["artist-row-a2"].frame.minY, "Numbers first, like the server.")
         attach(app, name: "Artists A to Z")
         let filter = app.textFields["artist-filter"]
         filter.tap(); filter.typeText("Mir")
@@ -955,8 +958,20 @@ final class PlayerUITests: XCTestCase {
         selectTab(app, "Bibliothek")
         app.buttons["library-shortcut-tracks"].tap()
         XCTAssertTrue(app.navigationBars["Titel"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["Aktionen für Nachtfahrt"].waitForExistence(timeout: 10))
+        let first = app.buttons["Aktionen für Nachtfahrt"], last = app.buttons["Aktionen für Lichtblick"]
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        XCTAssertLessThan(first.frame.minY, last.frame.minY, "The newest title first.")
         attach(app, name: "All titles")
+        // By name: in groups.
+        app.buttons["tracks-sort"].tap()
+        app.buttons["Titel"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["B"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertLessThan(last.frame.minY, first.frame.minY, "L before N.")
+        attach(app, name: "All titles by name")
+        app.buttons["tracks-sort"].tap()
+        app.buttons["Zuletzt hinzugefügt"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["B"].firstMatch.waitForNonExistence(timeout: 10), "No letters for dates.")
+        XCTAssertLessThan(first.frame.minY, last.frame.minY)
         selectTab(app, "Bibliothek")
         app.buttons["library-shortcut-genres"].tap()
         XCTAssertTrue(app.buttons["genre-row-Pop"].waitForExistence(timeout: 10))
@@ -1978,6 +1993,49 @@ final class PlayerUITests: XCTestCase {
         attach(app, name: "TV Playlists")
         XCTAssertFalse(app.alerts.firstMatch.exists)
     }
+    /// "Titel" with the server's windows: the whole list, its letters take the
+    /// focus and jump, and a tap plays from there.
+    @MainActor func testTVTitlesListJumpsToALetter() throws {
+        let app = try app()
+        XCTAssertTrue(app.buttons["tv-mix-genre-0a1b2c3d4e5f"].waitForExistence(timeout: 20))
+        selectTVTab(app, "Bibliothek")
+        XCTAssertTrue(app.staticTexts["Deine Musik"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Nachtfahrt"].firstMatch.waitForExistence(timeout: 10), "The albums come by position.")
+        attach(app, name: "TV Bibliothek by position")
+        let titles = app.buttons["library-titles"]
+        XCTAssertTrue(titles.waitForExistence(timeout: 10))
+        if tvTabFocused(app) { XCUIRemote.shared.press(.down) }
+        for _ in 0..<4 where !titles.hasFocus { XCUIRemote.shared.press(.right) }
+        XCTAssertTrue(titles.hasFocus)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.staticTexts["titles-count"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.staticTexts["titles-count"].label, "6 Titel")
+        attach(app, name: "TV Titel")
+        // Sorted by date there is nothing to jump to; by title there is.
+        XCUIRemote.shared.press(.up)
+        let onSort = moveFocus(to: "tracks-sort", title: "Zuletzt hinzugefügt", in: app, .right, presses: 3)
+        attach(app, name: "TV Titel header")
+        XCTAssertTrue(onSort)
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        attach(app, name: "TV Titel orders")
+        XCUIRemote.shared.press(.down)
+        XCUIRemote.shared.press(.select)
+        let letter = app.buttons["letter-N"]
+        XCTAssertTrue(letter.waitForExistence(timeout: 10))
+        attach(app, name: "TV Titel with letters")
+        XCUIRemote.shared.press(.right)
+        let entered = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'letter-'")).allElementsBoundByIndex.contains { focused(on: $0.identifier, title: "?", in: app) }
+        attach(app, name: "TV letters focused")
+        XCTAssertTrue(entered, "The way right leads to the letters.")
+        let reached = moveFocus(to: "letter-N", title: "?", in: app, .down, presses: 6) || moveFocus(to: "letter-N", title: "?", in: app, .up, presses: 6)
+        XCTAssertTrue(reached, "The letters take the focus.")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        attach(app, name: "TV Titel at N")
+        XCTAssertTrue(app.staticTexts["Nachtfahrt"].firstMatch.exists)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+    }
     /// A server that does not answer: the alert says so and its button reads.
     @MainActor func testTVConnectErrorNamesTheCauseAndShowsItsButton() throws {
         let app = try app(unreachable: true)
@@ -1997,6 +2055,8 @@ final class PlayerUITests: XCTestCase {
     @MainActor private func focused(on identifier: String, title: String, in app: XCUIApplication) -> Bool {
         let element = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
         if element.exists && element.hasFocus { return true }
+        // A menu's focus lies on a part inside the element.
+        if element.exists && element.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).count > 0 { return true }
         let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
         guard focused.exists else { return false }
         return focused.identifier == identifier || focused.label.hasPrefix(title)

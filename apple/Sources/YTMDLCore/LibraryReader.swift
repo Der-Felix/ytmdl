@@ -31,7 +31,7 @@ public struct LibraryQuery: Hashable, Sendable {
 }
 
 /// A group of names in a list that is sorted by them: "#", "A" to "Z", "…".
-public struct LibraryLetter: Hashable, Sendable {
+public struct LibraryLetter: Hashable, Decodable, Sendable {
     public let letter: String
     /// The number of rows before the group.
     public let start: Int

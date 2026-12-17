@@ -4,10 +4,10 @@ import CoreImage.CIFilterBuiltins
 import YTMDLCore
 
 enum Destination: String, CaseIterable, Identifiable, Hashable {
-    case home = "Start", library = "Bibliothek", artists = "Künstler", search = "Suche", favorites = "Favoriten", playlists = "Playlists", player = "Player", downloads = "Offline-Musik", settings = "Einstellungen"
+    case home = "Start", library = "Bibliothek", artists = "Künstler", tracks = "Titel", search = "Suche", favorites = "Favoriten", playlists = "Playlists", player = "Player", downloads = "Offline-Musik", settings = "Einstellungen"
     var id: String { rawValue }
     var icon: String {
-        switch self { case .downloads: "arrow.down.circle"; case .home: "house.fill"; case .library: "square.stack"; case .artists: "person.2"; case .search: "magnifyingglass"; case .favorites: "heart"; case .playlists: "music.note.list"; case .player: "play.circle"; case .settings: "gearshape" }
+        switch self { case .downloads: "arrow.down.circle"; case .home: "house.fill"; case .library: "square.stack"; case .artists: "person.2"; case .tracks: "music.note"; case .search: "magnifyingglass"; case .favorites: "heart"; case .playlists: "music.note.list"; case .player: "play.circle"; case .settings: "gearshape" }
     }
 }
 
@@ -231,10 +231,14 @@ struct RootView: View {
     private func measure() async {
         guard model.user != nil, ["127.0.0.1", "localhost"].contains(model.client?.server.url.host ?? "") else { Measurements.report("failed", [:]); return }
         let run = Measurements.shared
+        // A window behind others is slowed down after a while.
+        let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Measuring")
+        defer { ProcessInfo.processInfo.endActivity(activity) }
         await Measurements.copy(model)
         try? await Task.sleep(for: .seconds(3))
         Measurements.report("start", ["memory": Measurements.footprint()])
         #if os(iOS)
+        // The lists stay: the slowest time of five is the first one, with its order.
         let close = { mobilePaths[.library] = NavigationPath() }
         await run.measure("albums", open: { selectDestination(.library) }, close: { selectDestination(.home) })
         selectDestination(.library)
@@ -248,6 +252,12 @@ struct RootView: View {
         #else
         await run.measure("albums", open: { selectDestination(.library) }, close: { selectDestination(.home) })
         await run.measure("artists", open: { selectDestination(.artists) }, close: { selectDestination(.home) })
+        if model.librarySource != nil {
+            for order in ["recent", "title", "artist", "album"] {
+                UserDefaults.standard.set(order, forKey: LibraryTrackOrder.key)
+                await run.measure("tracks-" + order, open: { selectDestination(.tracks) }, close: { selectDestination(.home) })
+            }
+        }
         #endif
         selectDestination(.search)
         try? await Task.sleep(for: .seconds(1))
@@ -364,7 +374,8 @@ struct RootView: View {
             desktopSidebar.navigationTitle("YTMDL")
                 .navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 440)
             #else
-            List(Destination.allCases, selection: $destination) { item in
+            // "Titel" opens from Bibliothek here.
+            List(Destination.allCases.filter { $0 != .tracks }, selection: $destination) { item in
                 Label(item.rawValue, systemImage: item.icon).tag(item)
             }.navigationTitle("YTMDL").navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 240)
             #endif
@@ -456,9 +467,11 @@ struct RootView: View {
         #if os(iOS)
         case .library: MobileLibraryView(model: model, tabRoot: tabRoot)
         case .artists: MobileArtistListView(model: model)
+        case .tracks: LibraryTracksView(model: model)
         #else
         case .library: LibraryView(model: model)
         case .artists: ArtistListView(model: model)
+        case .tracks: LibraryTitlesView(model: model)
         #endif
         case .search:
             #if os(iOS)
@@ -522,7 +535,7 @@ struct RootView: View {
                         }
                     }.padding(.top, 16).padding(.bottom, 8)
                     sidebarGroup("FÜR DICH", items: [.home, .search, .favorites, .playlists])
-                    sidebarGroup("DEINE SAMMLUNG", items: [.library, .artists, .downloads])
+                    sidebarGroup("DEINE SAMMLUNG", items: model.librarySource == nil ? [.library, .artists, .downloads] : [.library, .artists, .tracks, .downloads])
                     sidebarGroup("WIEDERGABE", items: [.player])
                 }.padding(18)
             }
@@ -761,7 +774,36 @@ struct CachedArtworkImage<Placeholder: View>: View {
 struct LibraryView: View {
     @Bindable var model: AppModel
     @AppStorage("desktopCoverSize") private var coverSize = 260.0
+    private var list: LibraryList<Release> { model.albumList }
+    private var albumQuery: LibraryQuery { .albums(sort: model.albumSort, genre: model.genre) }
+    /// The whole list is there to scroll; without it, pages are loaded.
+    private var whole: Bool { model.librarySource != nil }
+    #if os(tvOS)
+    private static let columnCount = 6
+    @State private var scroll = TVLinesScroll()
+    @State private var width: CGFloat = 1_800
+    /// A square cover, two lines of title and one of artists.
+    private var lineHeight: CGFloat { (width - 20 * CGFloat(Self.columnCount - 1)) / CGFloat(Self.columnCount) + 176 }
+    #endif
     var body: some View {
+        ScrollViewReader { proxy in
+            HStack(spacing: 0) {
+                page.overlay(alignment: .bottom) { if whole { LibraryWindowFailure(model: model, list: list) } }
+                if whole && LetterBar.worthwhile(list.letters) {
+                    LetterBar(letters: list.letters) { group in
+                        #if os(tvOS)
+                        scroll.jump(to: group.start / Self.columnCount)
+                        #else
+                        proxy.scrollTo(group.start, anchor: .top)
+                        #endif
+                    }.padding(.trailing, 8)
+                }
+            }
+        }
+        .navigationTitle("Bibliothek")
+        .shows(albumQuery, in: list, model: model)
+    }
+    private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 #if os(macOS)
@@ -771,6 +813,7 @@ struct LibraryView: View {
                         Text("Musik aus deiner Bibliothek").desktopScaledFont(17).foregroundStyle(.secondary)
                     }
                     Spacer()
+                    if whole { sortPicker }
                     genrePicker.frame(maxWidth: 200)
                 }
                 #elseif os(iOS)
@@ -793,47 +836,42 @@ struct LibraryView: View {
                     HStack(spacing: 8) { collectionShortcuts }.fixedSize(horizontal: true, vertical: false)
                     VStack(alignment: .leading, spacing: 8) { collectionShortcuts }
                 }.buttonStyle(.bordered)
-                genrePicker
+                HStack(spacing: 24) {
+                    genrePicker
+                    if whole { sortPicker }
+                }
                 #endif
                 #if !os(tvOS)
                 LocalLibraryNotice(library: model.localLibrary)
                 #endif
                 // A failed load is never shown as an empty library: "Noch keine
                 // Alben" needs an answer from the server with an empty list.
-                if let message = model.libraryError, !model.connecting {
+                if whole {
+                    wholeList
+                } else if let message = model.libraryError, !model.connecting {
                     if model.releases.isEmpty {
-                        ContentUnavailableView {
-                            Label("Alben konnten nicht geladen werden", systemImage: "exclamationmark.triangle")
-                        } description: { Text(message) } actions: {
-                            Button("Erneut laden", systemImage: "arrow.clockwise") { Task { await model.loadLibrary() } }
-                                .buttonStyle(.borderedProminent).accessibilityIdentifier("library-retry")
-                                #if os(tvOS)
-                                .tint(TVTheme.accent)
-                                #endif
-                        }.accessibilityIdentifier("library-error")
+                        failed(message) { await model.loadLibrary() }
                     } else {
                         ListenSectionFailure(message: message) { Task { await model.loadLibrary() } }
                     }
                 } else if model.releases.isEmpty && (model.connecting || !model.releasesLoaded) { ProgressView("Bibliothek wird geladen …") }
-                else if model.releases.isEmpty { ContentUnavailableView("Noch keine Alben", systemImage: "square.stack", description: Text("Musik im Web hinzufügen oder einen anderen Genre-Filter wählen.")) }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: cardMinimum, maximum: max(280, cardMinimum + 40)), spacing: 20)], spacing: 24) {
-                    ForEach(model.releases) { release in
-                        NavigationLink(value: CollectionKind.release(release)) {
-                            VStack(alignment: .leading, spacing: 8) {
-                                ArtworkView(model: model, kind: "releases", id: release.id)
-                                Text(release.title).desktopScaledFont(18, weight: .semibold, fallback: .headline).foregroundStyle(.primary).lineLimit(2)
-                                Text(release.artists.joined(separator: " · ")).desktopScaledFont(16, fallback: .subheadline).foregroundStyle(.secondary).lineLimit(1)
-                            }.frame(maxWidth: .infinity, alignment: .leading)
-                        }.buttonStyle(.plain)
-                    }
+                else if model.releases.isEmpty { noAlbums }
+                if !whole {
+                    LazyVGrid(columns: columns, spacing: 24) { ForEach(model.releases) { card($0) } }
                 }
-                if model.moreReleases { Button("Weitere Alben laden") { Task { await model.loadMore() } }.disabled(model.connecting) }
+                if !whole && model.moreReleases { Button("Weitere Alben laden") { Task { await model.loadMore() } }.disabled(model.connecting) }
             }.padding(contentPadding)
                 #if os(macOS)
                 .frame(maxWidth: 1600).frame(maxWidth: .infinity)
+                #elseif os(tvOS)
+                .coordinateSpace(.named(TVLinesScroll.page))
                 #endif
-        }.navigationTitle("Bibliothek")
-        .measured("albums", when: !model.releases.isEmpty)
+        }
+        #if os(tvOS)
+        .follows(scroll)
+        .onChange(of: albumQuery) { scroll.reset() }
+        #endif
+        .measured("albums", when: whole ? list.filled : !model.releases.isEmpty)
         // Nothing has answered yet and nothing is running: load instead of
         // waiting for a load that was never started.
         .task { if !model.releasesLoaded && model.libraryError == nil && !model.connecting { await model.loadLibrary() } }
@@ -842,12 +880,75 @@ struct LibraryView: View {
         .scrollEdgeEffectStyle(.hard, for: .bottom)
         .refreshable { await model.loadLibrary() }
         #else
-        .toolbar { ToolbarItem { Button { Task { await model.loadLibrary() } } label: { Image(systemName: "arrow.clockwise") }.accessibilityLabel("Bibliothek aktualisieren").disabled(model.connecting) } }
+        .toolbar { ToolbarItem { Button { Task { if whole { await list.refresh(model) } else { await model.loadLibrary() } } } label: { Image(systemName: "arrow.clockwise") }.accessibilityLabel("Bibliothek aktualisieren").disabled(model.connecting) } }
         #endif
+    }
+    private var columns: [GridItem] { [GridItem(.adaptive(minimum: cardMinimum, maximum: max(280, cardMinimum + 40)), spacing: 20, alignment: .top)] }
+    private func card(_ release: Release) -> some View {
+        NavigationLink(value: CollectionKind.release(release)) {
+            VStack(alignment: .leading, spacing: 8) {
+                ArtworkView(model: model, kind: "releases", id: release.id)
+                Text(release.title).desktopScaledFont(18, weight: .semibold, fallback: .headline).foregroundStyle(.primary).lineLimit(2)
+                Text(release.artists.joined(separator: " · ")).desktopScaledFont(16, fallback: .subheadline).foregroundStyle(.secondary).lineLimit(1)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }.buttonStyle(.plain)
+    }
+    private var noAlbums: some View {
+        ContentUnavailableView("Noch keine Alben", systemImage: "square.stack", description: Text("Musik im Web hinzufügen oder einen anderen Genre-Filter wählen."))
+    }
+    private func failed(_ message: String, retry: @escaping () async -> Void) -> some View {
+        ContentUnavailableView {
+            Label("Alben konnten nicht geladen werden", systemImage: "exclamationmark.triangle")
+        } description: { Text(message) } actions: {
+            Button("Erneut laden", systemImage: "arrow.clockwise") { Task { await retry() } }
+                .buttonStyle(.borderedProminent).accessibilityIdentifier("library-retry")
+                #if os(tvOS)
+                .tint(TVTheme.accent)
+                #endif
+        }.accessibilityIdentifier("library-error")
+    }
+    /// Every album of the library or the genre; covers and names are read as
+    /// they come on screen.
+    @ViewBuilder private var wholeList: some View {
+        switch list.phase {
+        case .idle, .loading: ProgressView("Bibliothek wird geladen …")
+        case .failed(let message): failed(message) { await list.tryAgain(albumQuery, model: model) }
+        case .ready where list.count == 0: noAlbums
+        case .ready:
+            #if os(tvOS)
+            TVLines(count: (list.count + Self.columnCount - 1) / Self.columnCount, height: lineHeight, scroll: scroll) { line in
+                HStack(alignment: .top, spacing: 20) {
+                    ForEach(0..<Self.columnCount, id: \.self) { column in
+                        let row = line * Self.columnCount + column
+                        if row < list.count { slot(row).frame(maxWidth: .infinity) } else { Color.clear }
+                    }
+                }
+            }.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            #else
+            LazyVGrid(columns: columns, spacing: 24) { ForEach(0..<list.count, id: \.self) { slot($0) } }
+            #endif
+        }
+    }
+    private func slot(_ row: Int) -> some View {
+        LibrarySlot(model: model, list: list, row: row) { card($0) } placeholder: {
+            VStack(alignment: .leading, spacing: 8) {
+                RoundedRectangle(cornerRadius: 12).fill(.quaternary).aspectRatio(1, contentMode: .fit)
+                Capsule().fill(.quaternary).frame(width: 120, height: 14)
+                Capsule().fill(.quaternary).frame(width: 80, height: 12)
+            }
+        }
+    }
+    private var sortPicker: some View {
+        Picker("Sortieren", selection: Binding(get: { model.albumSort }, set: { sort in Task { await model.setAlbumSort(sort) } })) {
+            ForEach(LibraryAlbumSort.allCases) { Text($0.label).tag($0) }
+        }.pickerStyle(.menu).fixedSize().accessibilityIdentifier("library-sort")
     }
     private var collectionShortcuts: some View {
         Group {
             NavigationLink(value: Destination.artists) { Label("Künstler", systemImage: "person.2") }
+            #if os(tvOS)
+            if whole { NavigationLink(value: Destination.tracks) { Label("Titel", systemImage: "music.note") }.accessibilityIdentifier("library-titles") }
+            #endif
             NavigationLink(value: CollectionKind.favorites) { Label("Favoriten", systemImage: "heart.fill") }
             #if os(iOS)
             NavigationLink(value: Destination.downloads) { Label("Offline", systemImage: "arrow.down.circle") }
@@ -888,40 +989,102 @@ struct ArtistListView: View {
     @State private var offset = 0
     @State private var more = true
     @State private var busy = false
+    private var list: LibraryList<Artist> { model.artistList }
+    private var whole: Bool { model.librarySource != nil }
+    private static let query = LibraryQuery(.artists, sort: .name)
     var body: some View {
+        Group {
+            if whole {
+                ScrollViewReader { proxy in
+                    HStack(spacing: 0) {
+                        wholeList.overlay(alignment: .bottom) { LibraryWindowFailure(model: model, list: list) }
+                        if LetterBar.worthwhile(list.letters) {
+                            LetterBar(letters: list.letters) { proxy.scrollTo($0.start, anchor: .top) }.padding(.trailing, 8)
+                        }
+                    }
+                }
+            } else { pages }
+        }.navigationTitle("Künstler")
+        #if os(tvOS)
+        // Beside the letters, the list would leave the bar's title behind its rows.
+        .toolbar(whole && list.phase == .ready && list.count > 0 ? .hidden : .automatic, for: .navigationBar)
+        #endif
+        .shows(Self.query, in: list, model: model)
+        .task(id: whole) { if !whole && artists.isEmpty { await load() } }
+        .measured("artists", when: whole ? list.filled : !artists.isEmpty)
+    }
+    #if os(macOS)
+    private var columns: [GridItem] { [GridItem(.adaptive(minimum: 200, maximum: 270), spacing: 24)] }
+    private func card(_ artist: Artist) -> some View {
+        NavigationLink(value: CollectionKind.artist(artist)) {
+            VStack(spacing: 10) {
+                ArtworkView(model: model, kind: "artists", id: artist.id).clipShape(Circle())
+                Text(artist.name).desktopScaledFont(18, weight: .semibold).foregroundStyle(.primary).lineLimit(1)
+                Text("\(artist.trackCount ?? 0) Titel").desktopScaledFont(16).foregroundStyle(.secondary)
+            }.padding(8).frame(maxWidth: .infinity)
+        }.buttonStyle(.plain)
+    }
+    #else
+    private func line(_ artist: Artist) -> some View {
+        NavigationLink(value: CollectionKind.artist(artist)) {
+            HStack(spacing: 14) {
+                ArtworkView(model: model, kind: "artists", id: artist.id).frame(width: 60, height: 60)
+                VStack(alignment: .leading) { Text(artist.name).font(.headline); Text("\(artist.trackCount ?? 0) Titel").foregroundStyle(.secondary) }
+            }.padding(.vertical, 4)
+        }
+    }
+    #endif
+    @ViewBuilder private var wholeList: some View {
+        switch list.phase {
+        case .idle, .loading: ProgressView("Künstler werden geladen …").frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .failed(let message):
+            ContentUnavailableView {
+                Label("Künstler konnten nicht geladen werden", systemImage: "exclamationmark.triangle")
+            } description: { Text(message) } actions: {
+                Button("Erneut laden", systemImage: "arrow.clockwise") { Task { await list.tryAgain(Self.query, model: model) } }
+            }
+        case .ready where list.count == 0: ContentUnavailableView("Noch keine Künstler", systemImage: "person.2")
+        case .ready:
+            #if os(macOS)
+            ScrollView {
+                LazyVGrid(columns: columns, spacing: 24) {
+                    ForEach(0..<list.count, id: \.self) { row in
+                        LibrarySlot(model: model, list: list, row: row) { card($0) } placeholder: {
+                            VStack(spacing: 10) { Circle().fill(.quaternary); Capsule().fill(.quaternary).frame(width: 120, height: 14) }.padding(8)
+                        }
+                    }
+                }.padding(28).frame(maxWidth: 1600).frame(maxWidth: .infinity)
+            }
+            #else
+            List {
+                Text("Künstler").font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
+                ForEach(0..<list.count, id: \.self) { row in
+                    LibrarySlot(model: model, list: list, row: row) { line($0) } placeholder: {
+                        // Focus can rest here until the name is there.
+                        Button {} label: { HStack(spacing: 14) { RoundedRectangle(cornerRadius: 12).fill(.quaternary).frame(width: 60, height: 60); Capsule().fill(.quaternary).frame(width: 220, height: 14) }.padding(.vertical, 4) }
+                    }
+                }
+            }
+            #endif
+        }
+    }
+    private var pages: some View {
         Group {
             #if os(macOS)
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 200, maximum: 270), spacing: 24)], spacing: 24) {
-                    ForEach(artists) { artist in
-                        NavigationLink(value: CollectionKind.artist(artist)) {
-                            VStack(spacing: 10) {
-                                ArtworkView(model: model, kind: "artists", id: artist.id).clipShape(Circle())
-                                Text(artist.name).desktopScaledFont(18, weight: .semibold).foregroundStyle(.primary).lineLimit(1)
-                                Text("\(artist.trackCount ?? 0) Titel").desktopScaledFont(16).foregroundStyle(.secondary)
-                            }.padding(8).frame(maxWidth: .infinity)
-                        }.buttonStyle(.plain)
-                    }
-                }.padding(28).frame(maxWidth: 1600).frame(maxWidth: .infinity)
+                LazyVGrid(columns: columns, spacing: 24) { ForEach(artists) { card($0) } }
+                    .padding(28).frame(maxWidth: 1600).frame(maxWidth: .infinity)
                 if more { loadMoreButton.padding(.bottom, 24) }
                 if busy && artists.isEmpty { ProgressView("Künstler werden geladen …") }
                 else if artists.isEmpty { ContentUnavailableView("Noch keine Künstler", systemImage: "person.2") }
             }
             #else
             List {
-                ForEach(artists) { artist in
-                    NavigationLink(value: CollectionKind.artist(artist)) {
-                        HStack(spacing: 14) {
-                            ArtworkView(model: model, kind: "artists", id: artist.id).frame(width: 60, height: 60)
-                            VStack(alignment: .leading) { Text(artist.name).font(.headline); Text("\(artist.trackCount ?? 0) Titel").foregroundStyle(.secondary) }
-                        }.padding(.vertical, 4)
-                    }
-                }
+                ForEach(artists) { line($0) }
                 if more { loadMoreButton }
             }
             #endif
-        }.navigationTitle("Künstler").task { if artists.isEmpty { await load() } }
-        .measured("artists", when: !artists.isEmpty)
+        }
     }
     private var loadMoreButton: some View {
         Button("Weitere Künstler laden") { Task { await load() } }.disabled(busy)
@@ -962,6 +1125,9 @@ struct CollectionView: View {
     @State private var busy = false
     @State private var more = true
     @State private var offset = 0
+    /// Where the next page begins (`library.windows`); empty at the beginning,
+    /// nil when the pages are counted.
+    @State private var position: String? = ""
     @State private var editor = false
     @State private var adding = false
     @State private var deleting = false
@@ -1114,7 +1280,7 @@ struct CollectionView: View {
         .refreshable {
             guard !busy else { return }
             if playlist != nil { await reloadPlaylist() }
-            else { tracks = []; offset = 0; more = true; await load() }
+            else { tracks = []; offset = 0; position = ""; more = true; await load() }
         }
     }
     #if os(iOS)
@@ -1632,19 +1798,32 @@ struct CollectionView: View {
         catch { if model.client === client { failure = playlistFailure(error) } }
     }
     private func play(_ tracks: [Track], index: Int = 0) { if let client = model.client { model.player.play(tracks, start: index, client: client, context: queueContext) } }
+    /// The next 100 titles. By position, if the server can: titles that were
+    /// added or removed meanwhile neither repeat nor hide any.
+    private func page(_ client: APIClient, _ filter: [URLQueryItem]) async throws -> (tracks: [Track], next: String?) {
+        var query = filter + [.init(name: "limit", value: "100")]
+        guard let position, model.serverFeatures.windows || !position.isEmpty else {
+            query.append(.init(name: "offset", value: String(offset)))
+            return (try await client.get("/library/tracks", query: query), nil)
+        }
+        query.append(.init(name: "after", value: position))
+        let (rows, next): ([Track], String?) = try await client.window("/library/tracks", query: query)
+        return (rows, next)
+    }
     private func load() async {
         guard let client = model.client, !busy else { return }
         loadFailure = nil
         busy = true; defer { busy = false }
         do {
             let result: [Track]
+            var next: String?
             switch kind {
             case .favorites:
-                result = try await client.get("/library/tracks", query: [.init(name: "favorite", value: "true"), .init(name: "limit", value: "100"), .init(name: "offset", value: String(offset))])
+                (result, next) = try await page(client, [.init(name: "favorite", value: "true")])
             case .release(let release):
-                result = try await client.get("/library/tracks", query: [.init(name: "release_id", value: release.id), .init(name: "sort", value: "track_number"), .init(name: "order", value: "asc"), .init(name: "limit", value: "100"), .init(name: "offset", value: String(offset))])
+                (result, next) = try await page(client, [.init(name: "release_id", value: release.id), .init(name: "sort", value: "track_number"), .init(name: "order", value: "asc")])
             case .artist(let artist):
-                result = try await client.get("/library/tracks", query: [.init(name: "artist_id", value: artist.id), .init(name: "limit", value: "100"), .init(name: "offset", value: String(offset))])
+                (result, next) = try await page(client, [.init(name: "artist_id", value: artist.id)])
             case .playlist(let playlist):
                 let detail: PlaylistDetail = try await client.get(try client.playlistPath(playlist.id))
                 guard model.client === client else { return }
@@ -1652,7 +1831,8 @@ struct CollectionView: View {
             }
             try Task.checkCancellation()
             guard model.client === client else { return }
-            tracks += result; offset += result.count
+            // Pages that began by number go on by number.
+            tracks += result; offset += result.count; position = next
             if case .playlist = kind { more = false } else { more = result.count == 100 }
         } catch is CancellationError { }
         catch {
