@@ -202,6 +202,29 @@ private final class WindowsProtocol: URLProtocol, @unchecked Sendable {
         await choice.value; await window.value
         #expect(list.query == recent && list.wanted == recent && list.filled)
     }
+    @Test func aRowOfTheOrderBeforeAsksForNothing() async {
+        let list = LibraryList<Track>(), recent = LibraryQuery(.tracks, sort: .recent), source = LibrarySource.server(client, revision: 0)
+        await list.show(query, from: source, model: model)
+        // Its pause ends when the other order is there already.
+        let row = Task { await list.need(500, model: model) }
+        await Task.yield()
+        await list.show(recent, from: source, model: model)
+        WindowsProtocol.set { $0.requests = [] }
+        await row.value
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(WindowsProtocol.requests.isEmpty && list.item(at: 500) == nil)
+    }
+    @Test func aRefreshClearsAFailure() async {
+        model.serverFeatures = ServerFeatures(["library.windows"])
+        let list = LibraryList<Track>(), source = LibrarySource.server(client, revision: 0)
+        await list.show(query, from: source, model: model)
+        WindowsProtocol.set { $0.status = 500 }
+        await list.need(500, model: model)
+        await wait { list.windowFailure != nil }
+        WindowsProtocol.set { $0.status = 200 }
+        await list.show(query, from: source, reload: true, model: model)
+        #expect(list.windowFailure == nil)
+    }
     @Test func aTapPlaysTheRowThatIsShown() async throws {
         model.serverFeatures = ServerFeatures(["library.windows"])
         let list = LibraryList<Track>()

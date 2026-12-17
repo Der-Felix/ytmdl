@@ -48,7 +48,8 @@ See FEATURES.md "Lists of the whole library (build 48)".
   more (`LocalLibrary.readingFailed`): the lists ask the server until the copy was fetched anew.
 - **When a list is checked again.** From the copy: with every change of it (`revision`). From the
   server: with every answer of `/health` (start, return to the app, refresh), or when its page is
-  opened after more than a minute. If index and first rows are the same, nothing on screen moves;
+  opened after more than a minute. If index and first rows are the same, nothing on screen moves, and
+  only a refresh by hand reads every row again;
   else the old rows stay until the new ones are there. Only the last call of `show` may change a
   list, and an order that fails never leaves the rows of the one before under its name.
 - **`LibrarySlot`** is one row. It must stay exactly one view: with a bare `if`/`else` a `List`
