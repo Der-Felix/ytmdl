@@ -36,7 +36,7 @@ const mixSections = [
 
 // Server sections take precedence. Older servers only supply a kind.
 // Keep future kinds visible even when their section is unknown.
-function mixGroup({ group, kind }: { group?: string; kind: string }) {
+function mixGroup({ group, kind }: PersonalMix) {
   if (group === 'made_for_you' || group === 'discover' || group === 'rewind') return group
   if (['genre', 'on_repeat', 'artist', 'favorites', 'daypart'].includes(kind)) return 'made_for_you'
   if (['rediscover', 'unheard', 'new'].includes(kind)) return 'discover'
@@ -108,7 +108,9 @@ export function ForYou() {
         <MixSection
           key={group}
           title={title}
-          mixes={mixes.filter((mix) => mixGroup(mix) === group)}
+          mixes={mixes
+            .filter((mix) => mixGroup(mix) === group)
+            .sort((a, b) => Number(b.kind === 'genre') - Number(a.kind === 'genre'))}
           playing={playing}
           onPlay={onPlay}
         />
