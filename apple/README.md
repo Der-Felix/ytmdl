@@ -283,6 +283,34 @@ policy, support contact, screenshots, accurate metadata and a reviewer account
 using authorized sample music. Verify interruption, AirPlay, background audio,
 accessibility, format support and remote focus on physical devices.
 
+### Measuring with a large library
+
+The app is built for 250,000 tracks, 30,000 albums and 2,500 artists. Measure lists
+and search at that size, before and after a change that touches them, on the same
+Mac, and put both tables into the pull request:
+
+```sh
+python3 apple/Scripts/library-server.py              # keep it running in its own terminal
+python3 apple/Scripts/measure.py --device "iPhone 17"
+python3 apple/Scripts/measure.py --mac
+```
+
+The first script needs Go and podman or docker. It builds the server of this checkout,
+fills a PostgreSQL in a container with the synthetic library of the backend tests
+(`docs/development.md`, "Measuring response times"), gives every release with tracks a
+cover and answers on port 59590, and on port 59591 as if it were 60 ms away. The first
+start takes about two minutes, later ones a few seconds; `--reset` starts over.
+Everything is on loopback, providers and background work are off. Title files do not
+exist, so nothing plays.
+
+The second script builds the Debug app with optimisation under an identifier of its
+own, starts it with `--measure` and prints median and slowest of five runs (three
+where the table says so). It knows the steps of an iPhone and of the Mac, not the
+split view of an iPad. A time runs from the tap to the first rows being on screen,
+including the time the search waits while you type. Memory is what the system charges
+to the app. Times of a simulator are only good for comparison: they say nothing about
+a phone.
+
 ## Native playlists (preview build 21)
 
 Open **Playlists → Neue Playlist** to create a manual collection or enable

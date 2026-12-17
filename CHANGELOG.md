@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Apple app (native preview, independent version)
+
+- **Measuring with a large library:** `apple/Scripts/library-server.py` runs the server of this checkout with the synthetic library of 250,000 tracks and covers on loopback, directly and as if it were 60 ms away. `apple/Scripts/measure.py` opens the app's lists and searches against it and prints times and memory (apple/README.md, "Measuring with a large library"). Only Debug builds can be measured; released builds do not change.
+
 ## 1.15.0-rc.2 — 2026-12-16
 
 Second release candidate for the development channel: a library of 250,000 tracks, 30,000 albums and 2,500 artists opens, sorts and searches without waiting.

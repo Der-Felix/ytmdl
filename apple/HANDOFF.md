@@ -578,6 +578,7 @@ Design reference: [Apple buttons](https://developer.apple.com/design/human-inter
 | API models, origin policy, bounded queue | `Sources/YTMDLCore/` |
 | Isolated audio/network/queue regression tests | `Tests/` |
 | Synthetic UI server and simulator checks | `Scripts/fixture-server.py`, `UITests/PlayerUITests.swift` |
+| Library of 250,000 tracks and measuring runs | `Scripts/library-server.py`, `Scripts/measure.py`, `App/Measurements.swift` |
 
 All app source files are shared with the Swift support test target. If adding
 files, ensure both the Xcode project and package include them.

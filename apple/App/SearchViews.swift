@@ -67,6 +67,8 @@ struct MobileSearchView: View {
         // search tab, which is why search looked broken on the iPhone.
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: searchPrompt)
         .searchFocused($fieldFocused)
+        .measured("search-" + resultsQuery, when: results != nil && !resultsQuery.isEmpty)
+        .measuredInput($query)
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
         .onSubmit(of: .search) { remember(text) }

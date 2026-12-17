@@ -211,6 +211,9 @@ struct RootView: View {
                ["127.0.0.1", "::1"].contains(model.client?.server.url.host ?? ""),
                let requested = Destination(rawValue: args[index + 1]) { selectDestination(requested) }
             #endif
+            #if !os(tvOS)
+            if Measurements.active { await measure() }
+            #endif
             if ProcessInfo.processInfo.arguments.contains("--fixture-player") {
                 #if os(iOS)
                 expandedPlayer = true
@@ -223,6 +226,41 @@ struct RootView: View {
         }
         #endif
     }
+    #if DEBUG && !os(tvOS)
+    /// The steps of `Scripts/measure.py`, once the library is loaded.
+    private func measure() async {
+        guard model.user != nil, ["127.0.0.1", "localhost"].contains(model.client?.server.url.host ?? "") else { Measurements.report("failed", [:]); return }
+        let run = Measurements.shared
+        try? await Task.sleep(for: .seconds(3))
+        Measurements.report("start", ["memory": Measurements.footprint()])
+        #if os(iOS)
+        let close = { mobilePaths[.library] = NavigationPath() }
+        await run.measure("albums", open: { selectDestination(.library) }, close: { selectDestination(.home) })
+        selectDestination(.library)
+        try? await Task.sleep(for: .seconds(1))
+        await run.measure("artists", open: { model.artistDirectory.reset(); mobilePaths[.library] = NavigationPath([Destination.artists]) }, close: close)
+        await run.measure("artists-complete", repeats: 3, open: { model.artistDirectory.reset(); mobilePaths[.library] = NavigationPath([Destination.artists]) }, close: close)
+        for order in ["recent", "title", "artist", "album"] {
+            UserDefaults.standard.set(order, forKey: "libraryTrackSort")
+            await run.measure("tracks-" + order, open: { mobilePaths[.library] = NavigationPath([LibraryRoute.tracks]) }, close: close)
+        }
+        #else
+        await run.measure("albums", open: { selectDestination(.library) }, close: { selectDestination(.home) })
+        await run.measure("artists", open: { selectDestination(.artists) }, close: { selectDestination(.home) })
+        #endif
+        selectDestination(.search)
+        try? await Task.sleep(for: .seconds(1))
+        for text in ["st", "gro", "strasse", "bjork"] {
+            #if os(iOS)
+            await run.measure("search-" + text, open: { run.search(text) }, close: { run.search("") })
+            #else
+            await run.measure("search-" + text, open: { model.query = text }, close: { model.query = "" })
+            #endif
+        }
+        Measurements.report("end", ["memory": Measurements.footprint()])
+        Measurements.report("done", [:])
+    }
+    #endif
     private func applyWidgetRoute() {
         guard model.user != nil, let route = pendingWidgetRoute else { return }
         if expandedPlayer && route != .player { expandedPlayer = false; return }
@@ -791,6 +829,7 @@ struct LibraryView: View {
                 .frame(maxWidth: 1600).frame(maxWidth: .infinity)
                 #endif
         }.navigationTitle("Bibliothek")
+        .measured("albums", when: !model.releases.isEmpty)
         // Nothing has answered yet and nothing is running: load instead of
         // waiting for a load that was never started.
         .task { if !model.releasesLoaded && model.libraryError == nil && !model.connecting { await model.loadLibrary() } }
@@ -878,6 +917,7 @@ struct ArtistListView: View {
             }
             #endif
         }.navigationTitle("Künstler").task { if artists.isEmpty { await load() } }
+        .measured("artists", when: !artists.isEmpty)
     }
     private var loadMoreButton: some View {
         Button("Weitere Künstler laden") { Task { await load() } }.disabled(busy)
@@ -1899,6 +1939,7 @@ struct SearchView: View {
             #endif
         }
         .navigationTitle("Suche")
+        .measured("search-" + query, when: results != nil)
         .task(id: query) {
             results = nil; failure = nil; busy = query.count >= 2
             do {
