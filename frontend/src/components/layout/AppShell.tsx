@@ -72,7 +72,7 @@ function AppShell({ route, activeDownloads, children }: AppShellProps) {
 
       {/* Desktop sidebar (Hidden in player mode) */}
       {!isPlayerRoute && (
-        <aside className="sticky top-0 hidden h-dvh border-r border-border md:block">
+        <aside className="sticky top-0 hidden h-[calc(100dvh-var(--player-height))] border-r border-border md:block">
           <Sidebar route={route} area={area} activeDownloads={activeDownloads} onOpenCommandMenu={() => setCommandOpen(true)} />
         </aside>
       )}
