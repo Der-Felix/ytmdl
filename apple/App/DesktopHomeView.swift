@@ -67,7 +67,7 @@ struct DesktopHomeView: View {
                             ForEach(Array(model.releases.prefix(12))) { release in
                                 NavigationLink(value: CollectionKind.release(release)) {
                                     VStack(alignment: .leading, spacing: 12) {
-                                        ArtworkView(model: model, kind: "releases", id: release.id).frame(width: 220, height: 220)
+                                        ArtworkView(model: model, album: release).frame(width: 220, height: 220)
                                         Text(release.title).desktopScaledFont(19, weight: .semibold).foregroundStyle(.primary).lineLimit(2)
                                         Text(release.artists.joined(separator: " · ")).desktopScaledFont(16).foregroundStyle(.secondary).lineLimit(1)
                                     }.frame(width: 220, alignment: .leading)
@@ -112,7 +112,7 @@ struct DesktopHomeView: View {
                             ForEach(Array(model.artists.prefix(10))) { artist in
                                 NavigationLink(value: CollectionKind.artist(artist)) {
                                     VStack(spacing: 14) {
-                                        ArtworkView(model: model, kind: "artists", id: artist.id).frame(width: 160, height: 160).clipShape(Circle())
+                                        ArtworkView(model: model, artist: artist).frame(width: 160, height: 160).clipShape(Circle())
                                         Text(artist.name).desktopScaledFont(18, weight: .semibold).foregroundStyle(.primary).lineLimit(2)
                                     }.frame(width: 175)
                                 }.buttonStyle(DesktopHoverStyle(radius: 20))
@@ -162,10 +162,10 @@ struct DesktopHomeView: View {
     }
     @ViewBuilder private var heroArtwork: some View {
         if let track = model.player.current {
-            Button { navigate(.player) } label: { ArtworkView(model: model, kind: "tracks", id: track.id) }
+            Button { navigate(.player) } label: { ArtworkView(model: model, track: track) }
                 .buttonStyle(DesktopHoverStyle(radius: 20)).accessibilityLabel("Player öffnen: \(track.title)")
         } else if let release = model.releases.first {
-            NavigationLink(value: CollectionKind.release(release)) { ArtworkView(model: model, kind: "releases", id: release.id) }.buttonStyle(DesktopHoverStyle(radius: 20))
+            NavigationLink(value: CollectionKind.release(release)) { ArtworkView(model: model, album: release) }.buttonStyle(DesktopHoverStyle(radius: 20))
         }
     }
     private var quickActions: some View {
@@ -202,7 +202,7 @@ struct DesktopHomeView: View {
                     } label: {
                         if compact {
                             HStack(spacing: 16) {
-                                ArtworkView(model: model, kind: "tracks", id: track.id).frame(width: 80, height: 80)
+                                ArtworkView(model: model, track: track).frame(width: 80, height: 80)
                                 VStack(alignment: .leading, spacing: 8) {
                                     Text(track.title).desktopScaledFont(19, weight: .semibold).foregroundStyle(.primary).lineLimit(2)
                                     Text(track.artistText).desktopScaledFont(16).foregroundStyle(.secondary).lineLimit(1)
@@ -212,7 +212,7 @@ struct DesktopHomeView: View {
                             }.padding(16).frame(width: 360, alignment: .leading).background(theme.surface(scheme), in: RoundedRectangle(cornerRadius: 20))
                         } else {
                             VStack(alignment: .leading, spacing: 12) {
-                                ArtworkView(model: model, kind: "tracks", id: track.id).frame(width: 180, height: 180)
+                                ArtworkView(model: model, track: track).frame(width: 180, height: 180)
                                 Text(track.title).desktopScaledFont(19, weight: .semibold).foregroundStyle(.primary).lineLimit(2)
                                 Text(track.artistText).desktopScaledFont(16).foregroundStyle(.secondary).lineLimit(1)
                             }.frame(width: 180, alignment: .leading)

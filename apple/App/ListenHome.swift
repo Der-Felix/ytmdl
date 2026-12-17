@@ -376,13 +376,13 @@ struct MixArtwork: View {
                 Image(systemName: mix.symbol).font(.system(size: size * 0.3)).foregroundStyle(.tint)
                     .frame(width: size, height: size).background(.tint.opacity(0.12))
             } else if ids.count == 1 {
-                ArtworkView(model: model, kind: "tracks", id: ids[0], cornerRadius: 0).frame(width: size, height: size)
+                ArtworkView(model: model, mix: mix, cover: 0, cornerRadius: 0).frame(width: size, height: size)
             } else {
                 Grid(horizontalSpacing: 0, verticalSpacing: 0) {
                     ForEach(0..<2, id: \.self) { row in
                         GridRow {
                             ForEach(0..<2, id: \.self) { column in
-                                ArtworkView(model: model, kind: "tracks", id: ids[(row * 2 + column) % ids.count], cornerRadius: 0)
+                                ArtworkView(model: model, mix: mix, cover: (row * 2 + column) % ids.count, cornerRadius: 0)
                                     .frame(width: size / 2, height: size / 2)
                             }
                         }
@@ -751,7 +751,7 @@ struct ArtistTopTracksSection: View {
         } label: {
             HStack(spacing: 12) {
                 Text("\(index + 1)").font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(.secondary).frame(minWidth: 22)
-                ArtworkView(model: model, kind: "tracks", id: entry.track.id).frame(width: 44, height: 44)
+                ArtworkView(model: model, track: entry.track).frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(entry.track.title).font(.headline).foregroundStyle(model.player.current?.id == entry.track.id ? Color.accentColor : .primary).lineLimit(1)
                     Text(entry.track.album).font(.caption).foregroundStyle(.secondary).lineLimit(1)

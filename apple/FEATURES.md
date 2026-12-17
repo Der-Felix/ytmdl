@@ -1,4 +1,4 @@
-# Native listening preview 0.7.0 — build 48
+# Native listening preview 0.7.0 — build 50
 
 The native app is a player for an existing YTMDL library. Its version is independent
 of the server version. This preview does not promise full Spotify/Plexamp parity.
@@ -14,7 +14,7 @@ from implemented features and simulator verification.
 | iPhone/iPad Start | Greeting by time of day, **Weiterhören** for a paused or saved queue, then the sections in the listener's order (**Start anpassen**, build 43): quick access with up to eight pinned tiles (defaults: Favoriten, Für dich, first mixes, playlists), personal mixes, **Wieder einsteigen**, server history **Zuletzt gehört** (local list as fallback), **Neu in der Mediathek**, **Am meisten gehört**, and optional Entdecken, Deine Top-Künstler, Deine Genres, Favoriten, Playlists; offline hint when the server is unreachable. Mac Start shows the same mixes and server history. Apple TV has its own **Start** tab with the same sections as focusable shelves |
 | Personal mixes | `GET /library/mixes`: "Dein Mix 1…n" with genre label plus the listening mixes, collage cover, track count, play button; **Für dich** overview (also on Apple TV) and mix page with play, shuffle, play next, add to queue, **Als Playlist speichern** (needs a connection) and track sorting like the web. Older servers keep the previous local genre shortcuts |
 | Artist page | **Am meisten gehört** from `GET /library/artists/{id}/top-tracks` (5, up to 10 on request); queue actions for the whole artist |
-| Library/search | Library artists, albums, tracks, genre filter and authenticated artwork. iPhone search has an always visible field: results while typing as Top-Treffer, Titel, Alben, Künstler, Playlists; recent searches; genres to browse |
+| Library/search | Library artists, albums, tracks, genre filter and authenticated artwork. iPhone search has an always visible field: results while typing as Top-Treffer, Titel, Alben, Künstler, Playlists, from the copy on the device where there is one (build 49); recent searches; genres to browse |
 | Local library copy (build 47; iPhone, iPad, Mac) | With a server that reports `library.changes`: every artist, album and track as a local directory, fetched once and then only changed. State, size and duration under **Einstellungen → Bibliothek auf diesem Gerät**; deleted on sign-out |
 | Favorites/playlists | Native editing, ordering, membership, smart server rules and favorites |
 | Offline music (iOS/iPadOS/macOS) | Track, album, artist, favorites and playlist snapshots; visible collection groups, cached covers, saved playlist order, local search, artist/album/title/date sorting and shuffle |
@@ -37,6 +37,66 @@ from implemented features and simulator verification.
 | Appearance | Light/dark/system and six mobile accent palettes; cover-derived player background |
 | Device login | Existing device-code approval; backend support/deployment required |
 
+## Small covers (build 50)
+
+Ships as 0.7.0 (50). Needs a server that reports `library.covers` in `/health`; an older server
+is asked for the original of every cover as before.
+
+- **Three sizes** (docs/api.md, "Covers"): a view takes the smallest of 128, 384 and 800 pixels
+  that it enlarges by at most 1.4. On iPhone, rows take 128, cards 384 and headers 800. Larger
+  views and the running track keep the original.
+- **A title shows the cover of its album,** so an album loads one picture, not one for each title.
+- **Kept on the device:** a cover whose hash is known is stored and shows after the next start
+  without a request. A new cover has a new hash. The hash comes with the server's answers, and
+  for mixes, pins and statistics from the copy of the library.
+- **Limits:** 200 MB, on Apple TV 100 MB; the covers that were not shown for the longest time go
+  first. The folder lies among the app's caches, which the system may empty, and is not backed
+  up. Signing out deletes it; an expired session keeps it.
+
+| Cover of 1,200 pixels | Original | 800 | 384 | 128 |
+| :--- | ---: | ---: | ---: | ---: |
+| Bytes over the network (median of 40) | 551 kB | 111 kB | 17 kB | 2 kB |
+
+The server makes a size when it is first asked for, in about 40 ms here.
+
+## Search while typing (build 49)
+
+Ships as 0.7.0 (49). Where the copy of the library is complete (iPhone, iPad, Mac with
+`library.changes`), names are searched on the device with every letter, without waiting for a
+pause or an answer. Without a copy, and on Apple TV, the server is asked as before.
+
+- **Same hits as the server,** in the same order, from three letters on: upper and lower case,
+  accents, "ß", punctuation and leading zeros do not matter, parts of words count, equal and
+  beginning names come first, then album artists and albums (docs/api.md). Compared with a real
+  server for 139 texts over 250,000 tracks.
+- **One or two letters** are the beginning of a name as it is sorted, without its article: "ar"
+  finds "Arcade" and "Die Ärzte", not "Star", and "di" does not find "Die Ärzte". The server
+  looks anywhere in the name. Short texts with digits or in other scripts ("U2", "19") are
+  looked for like longer ones.
+- **Still the server's:** lyrics (on iPhone and iPad added below the names after a short pause),
+  and whatever is no name, such as an ISRC: if the copy finds nothing, the server is asked.
+  Playlists are filtered from the loaded list as before. If the server does not answer, the
+  names stay.
+- **"Alben filtern", "Künstler filtern"** are part of the whole list: they work with the chosen
+  order and genre and are no longer cut off; a server with `library.windows` does the same.
+- **Settings** show **Suchzeit**: the median and the longest of the last 50 searches with three or
+  more letters since the start of the app or the sign-in, from the letter to the hits, without
+  drawing them. A search that the next letter cut short counts if it already took longer than the median.
+  Above 50 ms on a phone, an index for words is the next step.
+
+From the letter to the hits on screen, median of five (250,000 tracks, server 60 ms away, Debug
+build with optimisation, Apple M5). "Before" includes the pause of 250 or 300 ms:
+
+| Typed | iPhone 17 simulator before | after | Mac before | after |
+| :--- | ---: | ---: | ---: | ---: |
+| st | 429 ms | 33 ms | 463 ms | 38 ms |
+| gro | 393 ms | 62 ms | 454 ms | 77 ms |
+| strasse | 372 ms | 55 ms | 434 ms | 75 ms |
+| bjork | 370 ms | 55 ms | 423 ms | 71 ms |
+
+The folded names make the copy larger: 169 MB instead of 134 MB on the device, and 13 to 22
+seconds for the first one. A phone was not measured.
+
 ## Lists of the whole library (build 48)
 
 Ships as 0.7.0 (48). Needs a server that reports `library.windows` in `/health`; with
@@ -55,7 +115,7 @@ lists stay as they were: pages that grow while scrolling, and "#" behind Z.
   the order of the album page.
 - **What the server still answers:** favorites, an artist's and an album's tracks, and everything
   on Apple TV, in windows by position. The text filters "Alben filtern" and "Künstler filtern"
-  ask the server as before.
+  use the copy since build 49.
 - **Changes** of the library appear when the next sync brings them; a list that is open stays at
   its place. If a window does not arrive, the rows stay and **Erneut laden** asks again.
 
@@ -100,7 +160,7 @@ Measured with 250,000 tracks, 30,000 albums and 2,500 artists, server 60 ms away
 with optimisation, iPhone 17 simulator on an Apple M5: 13 seconds for the first copy, at most
 53 MB of memory meanwhile, 134 MB on the device. A phone was not measured; it will take longer.
 
-The lists use the copy since build 48. The search does not yet.
+The lists use the copy since build 48, the search since build 49.
 
 ## Apple TV now playing and visible playback (build 46)
 

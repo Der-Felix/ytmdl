@@ -18,10 +18,10 @@ struct MobileCollectionArtwork: View {
     var body: some View {
         Group {
             if preview.isEmpty { Image(systemName: "music.note.list").font(.system(size: size * 0.35)).foregroundStyle(.tint).frame(width: size, height: size).background(.tint.opacity(0.1)) }
-            else if preview.count == 1 { ArtworkView(model: model, kind: "tracks", id: preview[0].id).frame(width: size, height: size) }
+            else if preview.count == 1 { ArtworkView(model: model, track: preview[0]).frame(width: size, height: size) }
             else {
                 LazyVGrid(columns: [GridItem(.fixed(size / 2), spacing: 0), GridItem(.fixed(size / 2), spacing: 0)], spacing: 0) {
-                    ForEach(0..<4, id: \.self) { index in ArtworkView(model: model, kind: "tracks", id: preview[index % preview.count].id, cornerRadius: 0).frame(width: size / 2, height: size / 2) }
+                    ForEach(0..<4, id: \.self) { index in ArtworkView(model: model, track: preview[index % preview.count], cornerRadius: 0).frame(width: size / 2, height: size / 2) }
                 }.frame(width: size, height: size)
             }
         }.clipShape(RoundedRectangle(cornerRadius: size > 100 ? 20 : 12)).accessibilityLabel("Cover der Sammlung")
@@ -277,7 +277,7 @@ struct OfflineLibraryView: View {
         return HStack(spacing: 12) {
             Button { play(playable, selected: record.track.id) } label: {
                 HStack(spacing: 12) {
-                    ArtworkView(model: model, kind: "tracks", id: record.track.id).frame(width: 52, height: 52)
+                    ArtworkView(model: model, track: record.track).frame(width: 52, height: 52)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(record.track.title).font(.headline).lineLimit(1)
                         Text(record.track.artistText).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)

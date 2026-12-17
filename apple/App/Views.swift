@@ -508,7 +508,7 @@ struct RootView: View {
             HStack(spacing: 14) {
                 Button { expandedPlayer = true } label: {
                     HStack(spacing: 12) {
-                        ArtworkView(model: model, kind: "tracks", id: track.id).frame(width: 46, height: 46)
+                        ArtworkView(model: model, track: track).frame(width: 46, height: 46)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(track.title).desktopScaledFont(18, weight: .semibold, fallback: .headline).lineLimit(1)
                             Text(track.artistText).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -675,6 +675,9 @@ struct ArtworkView: View {
     var cornerRadius: CGFloat = 12
     /// A name for a generated monogram in place of the generic symbol (artists).
     var monogram: String? = nil
+    /// What is known of the cover besides its owner, see `Cover`.
+    var release: String? = nil
+    var hash: String? = nil
     var body: some View {
         Group {
             if kind == "tracks", model.player.current?.id == id, let image = model.player.artwork {
@@ -686,7 +689,7 @@ struct ArtworkView: View {
     }
     @ViewBuilder private var online: some View {
         if !model.offlineMode, model.client != nil {
-            CachedArtworkImage(model: model, kind: kind, id: id) { placeholder }
+            CachedArtworkImage(model: model, cover: Cover(kind: kind, id: id, release: release, hash: hash)) { placeholder }
         } else { placeholder }
     }
     @ViewBuilder private var placeholder: some View {
@@ -695,6 +698,26 @@ struct ArtworkView: View {
             RoundedRectangle(cornerRadius: 12).fill(.quaternary)
                 .overlay { Image(systemName: kind == "artists" ? "person.crop.circle" : "music.note").font(.largeTitle).foregroundStyle(.secondary) }
         }
+    }
+}
+
+extension ArtworkView {
+    init(model: AppModel, track: Track, cornerRadius: CGFloat = 12) {
+        self.init(model: model, kind: "tracks", id: track.id, cornerRadius: cornerRadius, release: track.releaseId, hash: track.coverHash)
+    }
+    init(model: AppModel, album: Release, cornerRadius: CGFloat = 12) {
+        self.init(model: model, kind: "releases", id: album.id, cornerRadius: cornerRadius, hash: album.coverHash)
+    }
+    init(model: AppModel, artist: Artist, cornerRadius: CGFloat = 12, monogram: String? = nil) {
+        self.init(model: model, kind: "artists", id: artist.id, cornerRadius: cornerRadius, monogram: monogram, hash: artist.coverHash)
+    }
+    /// One of the covers of a mix.
+    init(model: AppModel, mix: PersonalMix, cover index: Int, cornerRadius: CGFloat = 12) {
+        // An older server only names the titles.
+        let ids = mix.coverTrackIds, whole = mix.coverHashes.count == ids.count && mix.coverReleaseIds.count == ids.count
+        let hash = whole ? mix.coverHashes[index] : ""
+        self.init(model: model, kind: "tracks", id: ids[index], cornerRadius: cornerRadius,
+                  release: whole ? mix.coverReleaseIds[index] : nil, hash: hash.isEmpty ? nil : hash)
     }
 }
 
@@ -735,8 +758,7 @@ private struct OfflineArtworkImage: View {
 /// the frame never changes size.
 struct CachedArtworkImage<Placeholder: View>: View {
     var model: AppModel
-    var kind: String
-    var id: String
+    var cover: Cover
     @ViewBuilder var placeholder: Placeholder
     /// The cover this view fetched, with what it is the cover of: a reused
     /// row never shows the previous title's cover.
@@ -744,11 +766,12 @@ struct CachedArtworkImage<Placeholder: View>: View {
     @State private var pixels: CGFloat = 0
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private var size: Int { ArtworkImageCache.bucket(forPixels: pixels) }
-    private var identity: String { kind + "/" + id }
-    private struct Key: Equatable { let kind: String; let id: String; let size: Int; let ready: Bool }
+    private var small: Bool { model.serverFeatures.covers }
+    private var size: Int { ArtworkImageCache.bucket(forPixels: pixels, small: small) }
+    private var identity: String { cover.kind + "/" + cover.id }
+    private struct Key: Equatable { let cover: Cover; let size: Int; let small: Bool; let ready: Bool }
     var body: some View {
-        let cached: CGImage? = pixels > 0 ? (model.artworkImages.cached(kind: kind, id: id, size: size) ?? nil) : nil
+        let cached: CGImage? = pixels > 0 ? (model.artworkImages.cached(cover, size: size, small: small) ?? nil) : nil
         let fetched: CGImage? = loaded?.key == identity ? loaded?.image : nil
         // The placeholder sets the frame; the cover only fills it.
         placeholder
@@ -760,11 +783,13 @@ struct CachedArtworkImage<Placeholder: View>: View {
             }
             .clipped()
             .onGeometryChange(for: CGFloat.self) { max($0.size.width, $0.size.height) } action: { pixels = $0 * displayScale }
-            .task(id: Key(kind: kind, id: id, size: size, ready: pixels > 0)) {
+            .task(id: Key(cover: cover, size: size, small: small, ready: pixels > 0)) {
                 guard pixels > 0, let client = model.client else { return }
-                if model.artworkImages.cached(kind: kind, id: id, size: size) != nil { return }
+                // Right after the start, the server has not said yet which sizes it has.
+                for _ in 0..<50 where !model.serverHealthKnown { do { try await Task.sleep(for: .milliseconds(20)) } catch { return } }
+                if model.artworkImages.cached(cover, size: size, small: small) != nil { return }
                 let wanted = identity
-                let image = await model.artworkImages.image(kind: kind, id: id, size: size, client: client)
+                let image = await model.artworkImages.image(cover, size: size, small: small, client: client)
                 guard !Task.isCancelled, let image, wanted == identity else { return }
                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { loaded = (wanted, image) }
             }
@@ -887,7 +912,7 @@ struct LibraryView: View {
     private func card(_ release: Release) -> some View {
         NavigationLink(value: CollectionKind.release(release)) {
             VStack(alignment: .leading, spacing: 8) {
-                ArtworkView(model: model, kind: "releases", id: release.id)
+                ArtworkView(model: model, album: release)
                 Text(release.title).desktopScaledFont(18, weight: .semibold, fallback: .headline).foregroundStyle(.primary).lineLimit(2)
                 Text(release.artists.joined(separator: " · ")).desktopScaledFont(16, fallback: .subheadline).foregroundStyle(.secondary).lineLimit(1)
             }.frame(maxWidth: .infinity, alignment: .leading)
@@ -1018,7 +1043,7 @@ struct ArtistListView: View {
     private func card(_ artist: Artist) -> some View {
         NavigationLink(value: CollectionKind.artist(artist)) {
             VStack(spacing: 10) {
-                ArtworkView(model: model, kind: "artists", id: artist.id).clipShape(Circle())
+                ArtworkView(model: model, artist: artist).clipShape(Circle())
                 Text(artist.name).desktopScaledFont(18, weight: .semibold).foregroundStyle(.primary).lineLimit(1)
                 Text("\(artist.trackCount ?? 0) Titel").desktopScaledFont(16).foregroundStyle(.secondary)
             }.padding(8).frame(maxWidth: .infinity)
@@ -1028,7 +1053,7 @@ struct ArtistListView: View {
     private func line(_ artist: Artist) -> some View {
         NavigationLink(value: CollectionKind.artist(artist)) {
             HStack(spacing: 14) {
-                ArtworkView(model: model, kind: "artists", id: artist.id).frame(width: 60, height: 60)
+                ArtworkView(model: model, artist: artist).frame(width: 60, height: 60)
                 VStack(alignment: .leading) { Text(artist.name).font(.headline); Text("\(artist.trackCount ?? 0) Titel").foregroundStyle(.secondary) }
             }.padding(.vertical, 4)
         }
@@ -1367,7 +1392,7 @@ struct CollectionView: View {
                              actions: [favoriteAction, offlineAction, queueCollectionAction(model, tracks: tracks, id: "collection-queue"), playlistAction],
                              play: { play(tracks) }, shuffle: { play(tracks.shuffled()) },
                              titleVisibility: { headerTitleVisible = $0 }) { _ in
-                ArtworkView(model: model, kind: "releases", id: release.id, cornerRadius: 0)
+                ArtworkView(model: model, album: release, cornerRadius: 0)
             }
         case .artist(let artist):
             CollectionHeader(title: artist.name, detail: artistSummary(artist),
@@ -1375,7 +1400,7 @@ struct CollectionView: View {
                              actions: [offlineAction, queueCollectionAction(model, tracks: tracks, id: "collection-queue"), artistRadioAction(artist)],
                              play: { play(tracks) }, shuffle: { play(tracks.shuffled()) },
                              titleVisibility: { headerTitleVisible = $0 }) { _ in
-                ArtworkView(model: model, kind: "artists", id: artist.id, cornerRadius: 0, monogram: artist.name)
+                ArtworkView(model: model, artist: artist, cornerRadius: 0, monogram: artist.name)
             }
         case .playlist:
             let smart = playlist?.smartRules != nil
@@ -1907,7 +1932,7 @@ struct TrackRow: View {
                 else { Text("\(number)").font(.subheadline).monospacedDigit().foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7) }
             }.frame(width: CollectionMetrics.numberColumn)
         } else {
-            ArtworkView(model: model, kind: "tracks", id: track.id, cornerRadius: 6)
+            ArtworkView(model: model, track: track, cornerRadius: 6)
                 .frame(width: CollectionMetrics.rowArtwork, height: CollectionMetrics.rowArtwork)
                 .overlay {
                     if isCurrent {
@@ -1982,7 +2007,7 @@ struct TrackRow: View {
         HStack(spacing: 14) {
             Button(action: action) {
                 HStack(spacing: 14) {
-                    ArtworkView(model: model, kind: "tracks", id: track.id).frame(width: 52, height: 52)
+                    ArtworkView(model: model, track: track).frame(width: 52, height: 52)
                         #if os(tvOS)
                         // The playing title, like on iPhone: moving bars on its cover.
                         .overlay {
@@ -2034,7 +2059,7 @@ struct TrackRow: View {
         HStack(spacing: 12) {
             Button(action: action) {
                 HStack(spacing: 16) {
-                    ArtworkView(model: model, kind: "tracks", id: track.id).frame(width: 56, height: 56)
+                    ArtworkView(model: model, track: track).frame(width: 56, height: 56)
                     VStack(alignment: .leading, spacing: 5) {
                         Text(track.title).desktopScaledFont(18, weight: .semibold).foregroundStyle(model.player.current?.id == track.id ? accent : .primary).lineLimit(1)
                         Text(track.album.isEmpty ? track.artistText : "\(track.artistText) · \(track.album)")
@@ -2104,14 +2129,14 @@ struct SearchView: View {
                     Section("Künstler") {
                         ForEach(results.artists) { artist in
                             NavigationLink(value: CollectionKind.artist(artist)) {
-                                HStack { ArtworkView(model: model, kind: "artists", id: artist.id).frame(width: 56, height: 56); Text(artist.name) }
+                                HStack { ArtworkView(model: model, artist: artist).frame(width: 56, height: 56); Text(artist.name) }
                             }
                         }
                     }
                     Section("Alben") {
                         ForEach(results.releases) { release in
                             NavigationLink(value: CollectionKind.release(release)) {
-                                HStack { ArtworkView(model: model, kind: "releases", id: release.id).frame(width: 56, height: 56); VStack(alignment: .leading) { Text(release.title); Text(release.artists.joined(separator: " · ")).foregroundStyle(.secondary) } }
+                                HStack { ArtworkView(model: model, album: release).frame(width: 56, height: 56); VStack(alignment: .leading) { Text(release.title); Text(release.artists.joined(separator: " · ")).foregroundStyle(.secondary) } }
                             }
                         }
                     }
@@ -2125,10 +2150,16 @@ struct SearchView: View {
         .navigationTitle("Suche")
         .measured("search-" + query, when: results != nil)
         .task(id: query) {
-            results = nil; failure = nil; busy = query.count >= 2
+            failure = nil
             do {
+                // With a copy, the hits follow every letter in place.
+                if let found = try await model.searchCopy(query) {
+                    results = query.isEmpty ? nil : found
+                    guard found.namesNothing, query.count >= 2 else { busy = false; return }
+                }
+                results = nil; busy = query.count >= 2
                 try await Task.sleep(for: .milliseconds(300))
-                let result = try await model.search(query)
+                let result = try await model.searchServer(query)
                 try Task.checkCancellation(); results = result; busy = false
             } catch is CancellationError { }
             catch { if !Task.isCancelled { failure = "Die Suche konnte nicht geladen werden. Bitte Verbindung prüfen und erneut suchen."; busy = false } }
@@ -2147,7 +2178,7 @@ struct SearchView: View {
                             ForEach(results.artists) { artist in
                                 NavigationLink(value: CollectionKind.artist(artist)) {
                                     VStack(spacing: 12) {
-                                        ArtworkView(model: model, kind: "artists", id: artist.id).clipShape(Circle())
+                                        ArtworkView(model: model, artist: artist).clipShape(Circle())
                                         Text(artist.name).desktopScaledFont(19, weight: .semibold).foregroundStyle(.primary)
                                     }.padding(12)
                                 }.buttonStyle(.plain)
@@ -2160,7 +2191,7 @@ struct SearchView: View {
                             ForEach(results.releases) { release in
                                 NavigationLink(value: CollectionKind.release(release)) {
                                     VStack(alignment: .leading, spacing: 10) {
-                                        ArtworkView(model: model, kind: "releases", id: release.id)
+                                        ArtworkView(model: model, album: release)
                                         Text(release.title).desktopScaledFont(18, weight: .semibold).foregroundStyle(.primary)
                                         Text(release.artists.joined(separator: " · ")).desktopScaledFont(16).foregroundStyle(.secondary)
                                     }
@@ -2191,7 +2222,7 @@ struct SearchView: View {
                             ForEach(Array(model.releases.prefix(8))) { release in
                                 NavigationLink(value: CollectionKind.release(release)) {
                                     VStack(alignment: .leading, spacing: 10) {
-                                        ArtworkView(model: model, kind: "releases", id: release.id)
+                                        ArtworkView(model: model, album: release)
                                         Text(release.title).desktopScaledFont(18, weight: .semibold).foregroundStyle(.primary)
                                         Text(release.artists.joined(separator: " · ")).desktopScaledFont(16).foregroundStyle(.secondary)
                                     }

@@ -275,7 +275,7 @@ struct ShelfReleaseCard: View {
     var body: some View {
         Button(action: open) {
             VStack(alignment: .leading, spacing: 6) {
-                ArtworkView(model: model, kind: "releases", id: release.id, cornerRadius: ListenMetrics.cardRadius).frame(width: width, height: width)
+                ArtworkView(model: model, album: release, cornerRadius: ListenMetrics.cardRadius).frame(width: width, height: width)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(release.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                     Text(caption).font(.caption).monospacedDigit().foregroundStyle(.secondary)
@@ -310,7 +310,7 @@ struct ArtistAvatar: View {
     var model: AppModel
     var artist: Artist
     var body: some View {
-        ArtworkView(model: model, kind: "artists", id: artist.id, cornerRadius: 0, monogram: artist.name)
+        ArtworkView(model: model, artist: artist, cornerRadius: 0, monogram: artist.name)
             .clipShape(Circle())
     }
 }

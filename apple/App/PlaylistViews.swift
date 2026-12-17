@@ -154,8 +154,7 @@ struct PlaylistArtistPicker: View {
                     guard let client = model.client else { return }
                     do {
                         if query.trimmingCharacters(in: .whitespacesAndNewlines).count < 2 { results = model.artists; return }
-                        try await Task.sleep(for: .milliseconds(300))
-                        let response = try await model.search(query)
+                        let response = try await model.search(query, pause: .milliseconds(300))
                         try Task.checkCancellation(); guard model.client === client else { return }
                         results = response?.artists ?? []
                     } catch is CancellationError { }
@@ -186,7 +185,7 @@ struct PlaylistTrackPicker: View {
                 ForEach(results) { track in
                     Button { toggle(track) } label: {
                         HStack(spacing: 12) {
-                            ArtworkView(model: model, kind: "tracks", id: track.id).frame(width: 44, height: 44)
+                            ArtworkView(model: model, track: track).frame(width: 44, height: 44)
                             VStack(alignment: .leading) { Text(track.title).font(.headline); Text(track.artistText).foregroundStyle(.secondary) }
                             Spacer()
                             Image(systemName: existing.contains(track.id) ? "checkmark.circle.fill" : selected.contains(where: { $0.id == track.id }) ? "checkmark.circle.fill" : "circle")
@@ -219,7 +218,7 @@ struct PlaylistTrackPicker: View {
             let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
             if trimmed.isEmpty { result = try await client.get("/library/tracks", query: [.init(name: "limit", value: "100"), .init(name: "sort", value: "recent"), .init(name: "order", value: "desc")]) }
             else if trimmed.count < 2 { result = [] }
-            else { try await Task.sleep(for: .milliseconds(300)); result = try await model.search(trimmed)?.tracks ?? [] }
+            else { result = try await model.search(trimmed, pause: .milliseconds(300))?.tracks ?? [] }
             try Task.checkCancellation(); guard model.client === client else { return }; results = result
         } catch is CancellationError { }
         catch { if !Task.isCancelled && model.client === client { failure = playlistFailure(error) } }

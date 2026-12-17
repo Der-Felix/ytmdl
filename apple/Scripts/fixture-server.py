@@ -53,6 +53,9 @@ TRACKS = [{'id': 't'+str(i), 'title': name, 'artists': ['Mira' if i%2 else 'Nord
 RELEASE_TYPES = ['album','album','album','album','ep','single']
 RELEASES = [{'id':'r'+str(i),'title':t['title'],'artists':t['artists'],'album_artist':t['artists'][0],'year':2020+i,
              'release_type':RELEASE_TYPES[i],'track_count_in_library':1} for i,t in enumerate(TRACKS)]
+# The hash of a cover changes with it; a title has that of its album. The last album's is not known yet.
+for number, (track, release) in enumerate(zip(TRACKS, RELEASES)):
+    if number < 5: track['cover_hash'] = release['cover_hash'] = f'{number:032x}'
 # Genres with covers for their tiles: three albums (a pair), four of two
 # artists (a 2 x 2 mosaic) and one genre without albums (its colour only).
 GENRES = ['Elektronisch', 'Pop', 'Ambient', 'Jazz']
@@ -96,7 +99,7 @@ MIXES_CURRENT = [
     MIXES[3] | {'group':'discover'},
 ]
 FEATURES = ['mixes.groups','mixes.artist','mixes.decade','mixes.favorites','mixes.daypart',
-            'radio.seeds','radio.station','history.stats','search.lyrics','listening.preferences','library.changes','library.windows']
+            'radio.seeds','radio.station','history.stats','search.lyrics','listening.preferences','library.changes','library.windows','library.covers']
 # Stored lyrics for the lyrics search (search.lyrics).
 LYRICS = {'t2': 'Durch die Stadt bei Nacht\nAlles wird so leise\nFenster runter, kalter Wind\nGedanken wieder frei',
           't4': 'Kalter Kaffee am Morgen\nDie Stadt ist noch grau\nIch warte auf die blaue Stunde'}
@@ -123,7 +126,7 @@ def library_changes(cursor):
     pages = {'': {'artists': [{'id': a['id'], 'name': a['name'], 'sort_key': artist_key(a['name']), 'created_at': created(i),
                               # Like GENRE_RELEASES: both artists with albums also play Ambient.
                               'genres': a['genres'] + (['Ambient'] if a['release_count'] else [])} for i, a in enumerate(ARTISTS)]},
-             'artists': {'releases': [{key: r[key] for key in ('id', 'title', 'album_artist', 'release_type', 'year')} |
+             'artists': {'releases': [{key: r[key] for key in ('id', 'title', 'album_artist', 'release_type', 'year', 'cover_hash') if key in r} |
                                       {'artist_id': TRACKS[i]['artist_id'], 'title_key': title_key(r['title']), 'artist_key': artist_key(r['album_artist']), 'created_at': created(i)}
                                       for i, r in enumerate(RELEASES)]},
              'releases': {'tracks': [{key: t[key] for key in ('id', 'title', 'artist_id', 'release_id', 'album', 'duration_ms', 'codec', 'track_number', 'disc_number')} |
@@ -348,10 +351,10 @@ class FixtureServer(ThreadingHTTPServer):
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_): pass
-    def response(self, data, status=200, mime='application/json', cookies=False, meta=None):
+    def response(self, data, status=200, mime='application/json', cookies=False, meta=None, cache='no-store'):
         body = json.dumps({'data': data} | (meta or {})).encode() if mime == 'application/json' else data
         self.send_response(status); self.send_header('Content-Type', mime)
-        self.send_header('Content-Length', str(len(body))); self.send_header('Cache-Control','no-store')
+        self.send_header('Content-Length', str(len(body))); self.send_header('Cache-Control',cache)
         self.send_header('X-YTMDL-Fixture','1')
         if cookies:
             self.send_header('Set-Cookie','ytmdl_csrf=fixture-csrf; Path=/; Max-Age=3600')
@@ -403,6 +406,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.response({'status':'ok','version':'1.15.0','features':FEATURES})
         if path.endswith('/library/radio/station') or path.endswith('/history/stats') or path.endswith('/listening-preferences'):
             return self.listening(path, query)
+        if sized := re.search(r'/library/(artists|releases)/([^/]+)/cover/(128|384|800)$', path):
+            if self.old: return self.unknown()
+            digit = sized[2][-1]
+            current = next((r.get('cover_hash') for r in RELEASES if r['id'] == sized[2]), None)
+            immutable = current is not None and query.get('v', [''])[0] == current
+            return self.response(cover(int(digit) if digit.isdigit() else 0), mime='image/png', cache='private, max-age=31536000, immutable' if immutable else 'private, no-cache')
         if path.endswith('/artwork'): return self.response(cover(int(path.split('/')[-2][-1]) if path.split('/')[-2][-1].isdigit() else 0),mime='image/png')
         if path.endswith('/stream'):
             if 'ytmdl_session=fixture-session' not in self.headers.get('Cookie',''): return self.response({},401)
@@ -446,7 +455,12 @@ class Handler(BaseHTTPRequestHandler):
             artist = ARTIST_NAMES.get(path.split('/')[-2], '')
             return self.response([t | {'play_count':9-i, 'last_played_at':'2026-11-20T10:00:00Z'} for i,t in enumerate(t for t in TRACKS if artist in t['artists'])])
         if path.endswith('/library/search'):
-            result = {'artists':ARTISTS[:2],'releases':RELEASES[:2],'tracks':TRACKS[:2]}
+            # By name, like the real server and the copy on the device.
+            text = query.get('q', [''])[0].strip()
+            named = lambda items, name: [i for i in items if text and matches(name(i), text)]
+            result = {'artists': named(ARTISTS, lambda a: a['name']),
+                      'releases': named(RELEASES, lambda r: ' '.join([r['title'], *r['artists']])),
+                      'tracks': named(TRACKS, lambda t: ' '.join([t['title'], t['album'], *t['artists']]))}
             if not self.old: result['lyrics'] = lyrics_hits(query.get('q', [''])[0])
             return self.response(result)
         if '/library/releases/' in path:

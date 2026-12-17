@@ -438,7 +438,7 @@ struct DesktopTransportBar: View {
     private var metadata: some View {
         Button(action: openPlayer) {
             HStack(spacing: 14) {
-                ArtworkView(model: model, kind: "tracks", id: track.id).frame(width: 60, height: 60)
+                ArtworkView(model: model, track: track).frame(width: 60, height: 60)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(track.title).desktopScaledFont(17, weight: .semibold).lineLimit(1)
                     Text(track.artistText).desktopScaledFont(15).foregroundStyle(.secondary).lineLimit(1)
@@ -518,7 +518,7 @@ struct DesktopListeningView: View {
         .sheet(isPresented: $expandedArtwork) {
             VStack(spacing: 20) {
                 if let track = model.player.current {
-                    ArtworkView(model: model, kind: "tracks", id: track.id).frame(width: 520, height: 520)
+                    ArtworkView(model: model, track: track).frame(width: 520, height: 520)
                     Text(track.title).font(.title2).multilineTextAlignment(.center).lineLimit(2)
                 }
                 Button("Schließen") { expandedArtwork = false }.keyboardShortcut(.cancelAction)
@@ -642,7 +642,7 @@ struct DesktopListeningView: View {
                     .frame(height: max(240, min(560, size.height - 490)))
             }.frame(maxWidth: .infinity)
         } else {
-            ArtworkView(model: model, kind: "tracks", id: track.id).frame(width: cover, height: cover)
+            ArtworkView(model: model, track: track).frame(width: cover, height: cover)
                 .overlay {
                     if selectedVisualizerPlacement == .overlay {
                         ZStack(alignment: .bottom) {
@@ -995,7 +995,7 @@ struct DesktopListeningView: View {
                             HStack(spacing: 4) {
                                 Button { model.player.select(index) } label: {
                                     HStack(spacing: 12) {
-                                        ArtworkView(model: model, kind: "tracks", id: track.id).frame(width: 44, height: 44)
+                                        ArtworkView(model: model, track: track).frame(width: 44, height: 44)
                                         VStack(alignment: .leading, spacing: 5) {
                                             Text(track.title).desktopScaledFont(15, weight: .medium).lineLimit(1)
                                                 .foregroundStyle(model.player.queue.index == index ? playerAccent : Color.primary)
@@ -1072,7 +1072,7 @@ struct DesktopCollectionHeader: View {
             accent.opacity(0.1)
             if previews.isEmpty { Image(systemName: symbol).font(.system(size: 52)).foregroundStyle(accent) }
             else if previews.count < 4 {
-                ArtworkView(model: model, kind: "tracks", id: previews[0].id)
+                ArtworkView(model: model, track: previews[0])
             } else {
                 VStack(spacing: 2) {
                     HStack(spacing: 2) { preview(previews[0]); preview(previews[1]) }
@@ -1081,7 +1081,7 @@ struct DesktopCollectionHeader: View {
             }
         }.frame(width: 150, height: 150).clipShape(RoundedRectangle(cornerRadius: 18)).accessibilityHidden(true)
     }
-    private func preview(_ track: Track) -> some View { ArtworkView(model: model, kind: "tracks", id: track.id).frame(width: 74, height: 74) }
+    private func preview(_ track: Track) -> some View { ArtworkView(model: model, track: track).frame(width: 74, height: 74) }
     private var metadata: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title).desktopScaledFont(32, weight: .bold).lineLimit(3)

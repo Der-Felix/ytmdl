@@ -195,6 +195,12 @@ final class OriginSessionDelegate: NSObject, URLSessionTaskDelegate, @unchecked 
             try SessionVault.remove(key)
         }
     }
+    /// A small cover of an artist or a release. Only for servers with `library.covers`.
+    func coverRequest(kind: String, id: String, size: Int, hash: String?) throws -> URLRequest {
+        var request = try request(server.itemPath(kind, id: id, suffix: "/cover/" + String(size)), query: hash.map { [.init(name: "v", value: $0)] } ?? [])
+        request.setValue("image/*", forHTTPHeaderField: "Accept")
+        return request
+    }
     func artworkRequest(kind: String, id: String) throws -> URLRequest {
         var request = try request(server.itemPath(kind, id: id, suffix: "/artwork"))
         request.setValue("image/*", forHTTPHeaderField: "Accept")

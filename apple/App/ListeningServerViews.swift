@@ -259,7 +259,7 @@ struct LyricsResultRow: View {
         HStack(spacing: 12) {
             Button(action: play) {
                 HStack(alignment: .top, spacing: 12) {
-                    ArtworkView(model: model, kind: "tracks", id: hit.track.id, cornerRadius: 6)
+                    ArtworkView(model: model, track: hit.track, cornerRadius: 6)
                         .frame(width: ListenMetrics.rowArtwork, height: ListenMetrics.rowArtwork)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title).font(.body.weight(.semibold)).foregroundStyle(.primary).lineLimit(textSize.isAccessibilitySize ? 3 : 1)

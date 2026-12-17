@@ -3,8 +3,9 @@ import YTMDLCore
 #if os(iOS)
 
 /// Search on iPhone and iPad: recent searches and genres to browse before
-/// typing, results while typing (debounced, stale requests cancelled) grouped
-/// as Top-Treffer, Titel, Alben, Künstler and Playlists. Offline browsing has
+/// typing, results while typing grouped as Top-Treffer, Titel, Alben, Künstler
+/// and Playlists. Names come from the copy of the library with every letter,
+/// lyrics from the server after a pause; without a copy everything does. Offline browsing has
 /// its own local search in `OfflineLibraryView`.
 struct MobileSearchView: View {
     @Bindable var model: AppModel
@@ -30,11 +31,9 @@ struct MobileSearchView: View {
     private static let debounce = Duration.milliseconds(250)
     /// Rows shown per group before "Alle anzeigen".
     private static let collapsed: [ResultGroup: Int] = [.tracks: 5, .lyrics: 3, .releases: 4, .artists: 3, .playlists: 3]
-    /// The server answers at most this many per group.
-    private static let serverLimit = 25
 
     private var text: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var searching: Bool { text.count >= 2 }
+    private var searching: Bool { text.count >= model.shortestSearch }
     private var recentKey: String? {
         guard let client = model.client, let user = model.user else { return nil }
         return RecentSearches.storageKey(server: client.server.url.absoluteString, userID: user.id)
@@ -43,7 +42,8 @@ struct MobileSearchView: View {
     /// The server's search has no playlists; the loaded list is searched here.
     private var matchingPlaylists: [Playlist] {
         guard searching else { return [] }
-        return model.playlists.filter { SearchMatch.score($0.name, query: text) > 0 }
+        // One letter is in almost every name, so it has to begin a word.
+        return model.playlists.filter { SearchMatch.score($0.name, query: text) > (text.count == 1 ? 1 : 0) }
     }
     /// The field names the lyrics only where the server searches them (1.11).
     private var searchPrompt: String { model.serverFeatures.lyrics ? "Titel, Alben, Künstler, Liedtexte" : "Titel, Alben, Künstler" }
@@ -186,7 +186,7 @@ struct MobileSearchView: View {
         }
         if !results.tracks.isEmpty {
             Section {
-                header("Titel", count: results.tracks.count, group: .tracks).sectionTitleRow()
+                header("Titel", count: results.tracks.count, more: results.hasMore?.tracks, group: .tracks).sectionTitleRow()
                 ForEach(Array(shown(results.tracks, .tracks).enumerated()), id: \.offset) { index, track in
                     TrackRow(model: model, track: track) { play(results.tracks, start: index) }.listRowInsets(ListenMetrics.rowInsets)
                 }
@@ -194,7 +194,7 @@ struct MobileSearchView: View {
         }
         if !results.lyrics.isEmpty {
             Section {
-                header("Liedtexte", count: results.lyrics.count, group: .lyrics).sectionTitleRow()
+                header("Liedtexte", count: results.lyrics.count, more: nil, group: .lyrics).sectionTitleRow()
                 ForEach(Array(shown(results.lyrics, .lyrics).enumerated()), id: \.element.id) { index, hit in
                     LyricsResultRow(model: model, hit: hit, query: resultsQuery) { play(results.lyrics.map(\.track), start: index) }
                         .listRowInsets(ListenMetrics.rowInsets)
@@ -203,11 +203,11 @@ struct MobileSearchView: View {
         }
         if !results.releases.isEmpty {
             Section {
-                header("Alben", count: results.releases.count, group: .releases).sectionTitleRow()
+                header("Alben", count: results.releases.count, more: results.hasMore?.releases, group: .releases).sectionTitleRow()
                 ForEach(shown(results.releases, .releases)) { release in
                     NavigationLink(value: CollectionKind.release(release)) {
                         ResultRow(title: release.title, detail: releaseDetail(release)) {
-                            ArtworkView(model: model, kind: "releases", id: release.id, cornerRadius: 6)
+                            ArtworkView(model: model, album: release, cornerRadius: 6)
                         }
                     }.listRowInsets(ListenMetrics.rowInsets)
                 }
@@ -215,11 +215,11 @@ struct MobileSearchView: View {
         }
         if !results.artists.isEmpty {
             Section {
-                header("Künstler", count: results.artists.count, group: .artists).sectionTitleRow()
+                header("Künstler", count: results.artists.count, more: results.hasMore?.artists, group: .artists).sectionTitleRow()
                 ForEach(shown(results.artists, .artists)) { artist in
                     NavigationLink(value: CollectionKind.artist(artist)) {
                         ResultRow(title: artist.name, detail: artist.trackCount.map { "Künstler · \($0) Titel" } ?? "Künstler") {
-                            ArtworkView(model: model, kind: "artists", id: artist.id).clipShape(Circle())
+                            ArtworkView(model: model, artist: artist).clipShape(Circle())
                         }
                     }.listRowInsets(ListenMetrics.rowInsets)
                 }
@@ -227,7 +227,7 @@ struct MobileSearchView: View {
         }
         if !playlists.isEmpty {
             Section {
-                header("Playlists", count: playlists.count, group: .playlists, server: false).sectionTitleRow()
+                header("Playlists", count: playlists.count, more: false, group: .playlists).sectionTitleRow()
                 ForEach(shown(playlists, .playlists)) { playlist in
                     NavigationLink(value: CollectionKind.playlist(playlist)) {
                         ResultRow(title: playlist.name, detail: "Playlist · \(playlist.trackCount) Titel") {
@@ -244,14 +244,14 @@ struct MobileSearchView: View {
             let artist = results.artists[hit.index]
             NavigationLink(value: CollectionKind.artist(artist)) {
                 TopHitLabel(title: artist.name, detail: "Künstler") {
-                    ArtworkView(model: model, kind: "artists", id: artist.id).clipShape(Circle())
+                    ArtworkView(model: model, artist: artist).clipShape(Circle())
                 }
             }.accessibilityIdentifier("search-top-hit")
         case .release:
             let release = results.releases[hit.index]
             NavigationLink(value: CollectionKind.release(release)) {
                 TopHitLabel(title: release.title, detail: "Album · " + release.artists.joined(separator: " · ")) {
-                    ArtworkView(model: model, kind: "releases", id: release.id, cornerRadius: 10)
+                    ArtworkView(model: model, album: release, cornerRadius: 10)
                 }
             }.accessibilityIdentifier("search-top-hit")
         case .track:
@@ -259,7 +259,7 @@ struct MobileSearchView: View {
             Button { play(results.tracks, start: hit.index) } label: {
                 HStack(spacing: 12) {
                     TopHitLabel(title: track.title, detail: "Titel · " + track.artistText) {
-                        ArtworkView(model: model, kind: "tracks", id: track.id, cornerRadius: 10)
+                        ArtworkView(model: model, track: track, cornerRadius: 10)
                     }
                     Image(systemName: "play.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
                         .frame(width: 44, height: 44).background(.tint, in: Circle()).accessibilityHidden(true)
@@ -287,9 +287,10 @@ struct MobileSearchView: View {
     private func shown<Item>(_ items: [Item], _ group: ResultGroup) -> [Item] {
         expanded.contains(group) ? items : Array(items.prefix(Self.collapsed[group] ?? 5))
     }
-    private func header(_ title: String, count: Int, group: ResultGroup, server: Bool = true) -> some View {
+    /// Without an answer to `more`, a full group may have further hits.
+    private func header(_ title: String, count: Int, more: Bool?, group: ResultGroup) -> some View {
         let truncated = count > (Self.collapsed[group] ?? 5)
-        let countText = server && count >= Self.serverLimit ? "\(count)+" : "\(count)"
+        let countText = more ?? (count >= AppModel.searchLimit) ? "\(count)+" : "\(count)"
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             // The look of `CollectionSectionTitle`, plus the count.
             Text(title).font(.title2.bold()).foregroundStyle(Color.primary).accessibilityAddTraits(.isHeader)
@@ -318,20 +319,35 @@ struct MobileSearchView: View {
 
     private func runSearch() async {
         let current = text
-        guard current.count >= 2 else {
+        guard current.count >= model.shortestSearch else {
             results = nil; resultsQuery = ""; failure = nil; loading = false; expanded = []
             return
         }
         loading = true; failure = nil
         do {
+            let names = try await model.searchCopy(current)
+            if let names {
+                // Lyrics on screen that fit the longer text too stay meanwhile.
+                show(names.keeping(current.hasPrefix(resultsQuery) ? results?.lyrics ?? [] : [], for: current), for: current)
+                // What is left for the server: lyrics, and what is no name.
+                guard current.count >= 2, model.serverFeatures.lyrics || names.namesNothing else { loading = false; return }
+            }
             try await Task.sleep(for: Self.debounce)
-            guard let answer = try await model.search(current) else {
+            let answer: SearchResults?
+            do { answer = try await model.searchServer(current) }
+            catch where names?.namesNothing == false && !Task.isCancelled && !AppModel.isCancellation(error) {
+                // The names are there; only the lyrics are missing.
+                if let names { results = names }
+                loading = false
+                return
+            }
+            guard let answer else {
                 failure = "Die Suche braucht eine Verbindung zum Server."; loading = false
                 return
             }
             try Task.checkCancellation()
-            if resultsQuery != current { expanded = [] }
-            results = answer; resultsQuery = current; loading = false
+            show(names?.completed(by: answer) ?? answer, for: current)
+            loading = false
         } catch is CancellationError {
         } catch {
             // A newer search cancelled this one: its answer no longer matters.
@@ -339,6 +355,10 @@ struct MobileSearchView: View {
             failure = (error as? PlayerError)?.errorDescription ?? "Die Suche konnte nicht geladen werden. Bitte Verbindung prüfen und erneut versuchen."
             loading = false
         }
+    }
+    private func show(_ found: SearchResults, for text: String) {
+        if resultsQuery != text { expanded = [] }
+        results = found; resultsQuery = text
     }
     private func play(_ tracks: [Track], start: Int) {
         guard let client = model.client else { return }

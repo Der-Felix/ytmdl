@@ -45,8 +45,8 @@ jobs:
             if ! printf '%s\n' "$changed" | grep -qx '.github/workflows/ci.yml'; then
               # The web application, the documentation site and the browser checks.
               printf '%s\n' "$changed" | grep -qE '^(frontend|docs|scripts/browser)/' || frontend=false
-              # The native client.
-              printf '%s\n' "$changed" | grep -q '^apple/' || apple=false
+              # The native client, and the folding cases that its tests share with the backend.
+              printf '%s\n' "$changed" | grep -qE '^(apple/|backend/internal/database/repository/testdata/library_fold\.json$)' || apple=false
               # The backend job also validates release metadata that lives all
               # over the repository, so it only steps aside for a change that
               # stays inside the native client.
@@ -325,8 +325,8 @@ jobs:
     # exhausted the build job's time budget before UI checks could finish.
     runs-on: xcode-27
     needs: apple
-    # The iPhone suite alone takes 30-38 minutes since the light-mode test.
-    timeout-minutes: 50
+    # The iPhone suite takes 46 minutes, and slow runners were cut off at 50.
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
