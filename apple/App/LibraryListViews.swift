@@ -29,7 +29,13 @@ private struct LibraryListLoader<Item: LibraryItem>: ViewModifier {
     var query: LibraryQuery
     private struct Key: Equatable { let query: LibraryQuery; let source: LibrarySource.Key? }
     func body(content: Content) -> some View {
-        content.task(id: Key(query: query, source: model.librarySource?.key)) {
+        content.onAppear {
+            // The filter of the last visit is gone, and so are its rows.
+            if query.text.isEmpty, list.query?.text.isEmpty == false { list.reset() }
+            list.isOpen = true
+        }
+        .onDisappear { list.isOpen = false }
+        .task(id: Key(query: query, source: model.librarySource?.key)) {
             guard let source = model.librarySource else { return }
             // The server is asked when somebody stops typing, the copy at once.
             if case .server = source, !query.text.isEmpty, query != list.wanted {

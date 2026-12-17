@@ -46,7 +46,8 @@ verglichen, nicht nach identischen Menünamen.
 
 - Auf iPhone, iPad und Mac kommen Künstler, Alben und Titel mit jedem Buchstaben aus der Kopie auf
   dem Gerät, ab drei Buchstaben mit denselben Treffern in derselben Reihenfolge wie im Web.
-  Ein oder zwei Buchstaben suchen nur am Anfang des Namens; das Web sucht überall im Namen.
+  Ein oder zwei Buchstaben suchen nur am Anfang des Namens (ohne Artikel, wie sortiert wird);
+  das Web sucht überall im Namen.
 - Liedtexte und ISRC sucht weiter der Server. Apple TV und ältere Server: wie bisher.
 - „Alben filtern“ und „Künstler filtern“ gelten für die ganze Liste samt Sortierung und Genre.
 - „Einstellungen → Bibliothek auf diesem Gerät“ zeigt die gemessene Suchzeit; im Web gibt es das nicht.

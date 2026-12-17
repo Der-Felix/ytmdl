@@ -88,6 +88,10 @@ struct LibrarySearchTests {
             #expect(found.tracks.map(\.title) == ["År", "The Arrow"])
             do { let found = try reader.search("u2", limit: 5).artists.map(\.name); #expect(found == ["U2"]) }
             do { let found = try reader.search("10", limit: 5).artists.map(\.name); #expect(found == ["10cc"]) }
+            // Digits are padded in the sort key, so they are looked for everywhere.
+            do { let found = try reader.search("0c", limit: 5).artists.map(\.name); #expect(found == ["10cc"]) }
+            do { let found = try reader.search("1", limit: 5).artists.map(\.name); #expect(found == ["10cc"]) }
+            #expect(LibraryReader.isShort("Ä") && LibraryReader.isShort(" ab ") && !LibraryReader.isShort("U2") && !LibraryReader.isShort("坂本") && !LibraryReader.isShort("abc"))
             let first = try reader.search("a", limit: 1)
             #expect(first.artists.map(\.name) == ["Arcade"] && first.hasMore == .init(artists: true, releases: false, tracks: true))
         }
@@ -153,6 +157,10 @@ struct LibrarySearchTests {
         #expect(times.median == nil && times.longest == nil)
         for time in [20.2, 90, 30] { times.add(.milliseconds(time)) }
         #expect(times.median == 30 && times.longest == 90)
+        times.add(.milliseconds(10), complete: false)
+        #expect(times.median == 30)
+        times.add(.milliseconds(40), complete: false)
+        #expect(times.median == 40)
         for _ in 0..<50 { times.add(.milliseconds(5)) }
         #expect(times.longest == 5)
     }

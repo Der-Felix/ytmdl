@@ -227,7 +227,10 @@ struct MobileLibraryView: View {
         } else if whole {
             // The filter is part of the list; while it is on its way, the rows
             // of before stay.
-            if list.phase == .ready && list.count == 0 && list.query?.text.isEmpty == false { NoMatchesView(query: query).padding(.top, 24) } else { wholeList }
+            if list.phase == .ready && list.count == 0 && list.query?.text.isEmpty == false {
+                // Nothing matched what was typed before: says nothing about the text of now.
+                if list.query?.text == query { NoMatchesView(query: query).padding(.top, 24) } else { ProgressView().padding(.top, 48).frame(maxWidth: .infinity) }
+            } else { wholeList }
         } else if query.isEmpty, let message = model.libraryError, !model.connecting {
             // A failed load is never shown as an empty library: "Noch keine
             // Alben" needs an answer from the server with an empty list.
@@ -533,7 +536,8 @@ struct MobileArtistListView: View {
             } description: { Text(message) } actions: {
                 Button("Erneut laden", systemImage: "arrow.clockwise") { Task { await list.tryAgain(artists, model: model) } }.buttonStyle(.borderedProminent)
             }.listRowSeparator(.hidden)
-        case .ready where list.count == 0 && list.query?.text.isEmpty == false: NoMatchesView(query: query).listRowSeparator(.hidden)
+        case .ready where list.count == 0 && list.query?.text.isEmpty == false:
+            if list.query?.text == query { NoMatchesView(query: query).listRowSeparator(.hidden) } else { ForEach(0..<10, id: \.self) { _ in skeletonRow } }
         case .ready where list.count == 0: noArtists
         case .ready:
             ForEach(list.letters, id: \.letter) { group in

@@ -223,14 +223,11 @@ public struct SearchResults: Decodable, Sendable {
     /// No name contains the text. It may still be in lyrics.
     public var namesNothing: Bool { artists.isEmpty && releases.isEmpty && tracks.isEmpty }
     /// Hits of the copy on the device, completed by what only the server knows:
-    /// lyrics, and tracks by their ISRC. Groups with hits stay as they are,
-    /// because somebody may be about to tap one.
+    /// lyrics, and where the copy has nothing at all, whatever the server found,
+    /// such as a track by its ISRC. Other groups stay as they are: the two
+    /// do not look for short texts in the same way.
     public func completed(by server: SearchResults) -> SearchResults {
-        SearchResults(artists: artists.isEmpty ? server.artists : artists, releases: releases.isEmpty ? server.releases : releases,
-                      tracks: tracks.isEmpty ? server.tracks : tracks, lyrics: server.lyrics,
-                      hasMore: .init(artists: (artists.isEmpty ? server.hasMore : hasMore)?.artists ?? false,
-                                     releases: (releases.isEmpty ? server.hasMore : hasMore)?.releases ?? false,
-                                     tracks: (tracks.isEmpty ? server.hasMore : hasMore)?.tracks ?? false))
+        namesNothing ? server : SearchResults(artists: artists, releases: releases, tracks: tracks, lyrics: server.lyrics, hasMore: hasMore)
     }
     /// The same hits with lyrics found for a shorter text, as far as they also
     /// contain the longer one: they stay on screen until the server has answered.
