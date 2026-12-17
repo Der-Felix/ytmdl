@@ -85,7 +85,9 @@ for (const [name, type] of [['chromium', chromium], ['firefox', firefox]]) {
       // the download flow starts in Laden.
       await page.waitForURL((url) => ['/listen', '/search'].includes(url.pathname))
       await page.locator('nav[aria-label="Bereich"] a:visible', { hasText: 'Laden' }).first().click()
-      await page.getByRole('link', { name: 'Entdecken', exact: true }).first().click()
+      const searchLink = page.getByRole('link', { name: 'Suche', exact: true }).first()
+      assert.equal(await searchLink.getAttribute('href'), '/discover')
+      await searchLink.click()
       await page.getByRole('searchbox', { name: 'Künstler, Album oder URL suchen' }).fill('Qualification')
       await page.getByRole('button', { name: 'Suchen', exact: true }).click()
       await page.getByText('Qualification Artist', { exact: true }).first().click()

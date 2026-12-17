@@ -292,7 +292,7 @@ describe('App Layout Consolidation and Route Permissions', () => {
       </AuthContext.Provider>,
     )
     await waitFor(() => expect(window.location.pathname).toBe('/search'))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Laden' })).toBeDefined()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Übersicht' })).toBeDefined()
     resetStoredArea()
   })
 

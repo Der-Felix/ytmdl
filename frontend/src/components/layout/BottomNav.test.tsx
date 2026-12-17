@@ -71,11 +71,11 @@ describe('BottomNav', () => {
   it('lists the loading destinations with the open-jobs count on Downloads', () => {
     const nav = renderNav({ name: 'downloadHome' }, 'download', 3)
     expect(entries(nav).map(({ label, href, current }) => ({ label, href, current }))).toEqual([
-      { label: 'Suche', href: '/search', current: 'page' },
-      { label: 'Entdecken', href: '/discover', current: null },
+      { label: 'Übersicht', href: '/search', current: 'page' },
+      { label: 'Suche', href: '/discover', current: null },
       // The badge on the icon, then the label and the spoken count.
       { label: '3Downloads, 3 offene Downloads', href: '/downloads', current: null },
-      { label: 'Abonnements', href: '/subscriptions', current: null },
+      { label: 'Abos', href: '/subscriptions', current: null },
     ])
     expect(within(nav).getByRole('link', { name: /Downloads.*3 offene Downloads/ })).toBeDefined()
   })

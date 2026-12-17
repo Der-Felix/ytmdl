@@ -94,7 +94,7 @@ function DownloadHome() {
           title={<span id="active-downloads">Aktive Downloads</span>}
           description={
             openJobsCount !== undefined && openJobsCount > 0
-              ? `${formatNumber(openJobsCount)} ${openJobsCount === 1 ? 'offener Job' : 'offene Jobs'}`
+              ? `${formatNumber(openJobsCount)} ${openJobsCount === 1 ? 'offener Auftrag' : 'offene Aufträge'}`
               : undefined
           }
           action={
@@ -185,10 +185,10 @@ function Greeting() {
   return (
     <header className="space-y-1.5">
       <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-        Laden
+        Übersicht
       </h1>
       <p className="text-sm text-muted-foreground">
-        Diskografien auflösen, Musik herunterladen, Bibliothek füllen.
+        Musik finden und Downloads im Blick behalten.
       </p>
     </header>
   )

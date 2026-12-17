@@ -509,7 +509,7 @@ describe('Downloads page states', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }))
 
     expect(await screen.findByText('Keine Downloads vorhanden')).toBeDefined()
-    expect(screen.getByRole('link', { name: 'Entdecken' })).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Zur Suche' }).getAttribute('href')).toBe('/discover')
     expect((screen.getByRole('combobox', { name: 'Priorität:' }) as HTMLSelectElement).value).toBe('all')
   })
 })

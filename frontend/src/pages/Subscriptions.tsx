@@ -421,8 +421,8 @@ export function Subscriptions() {
             title="Noch keine Abonnements"
             description={
               isAdmin
-                ? 'Öffne einen Künstler unter Entdecken und abonniere ihn, um seine Diskografie im Blick zu behalten.'
-                : 'Abonnements legt ein Administrator an. Unter Entdecken findest du Künstler und ihre Diskografie.'
+                ? 'Öffne einen Künstler über die Suche und abonniere ihn, um seine Diskografie im Blick zu behalten.'
+                : 'Abonnements legt ein Administrator an. Über die Suche findest du Künstler und ihre Diskografie.'
             }
             action={
               <div className="flex items-center gap-2">

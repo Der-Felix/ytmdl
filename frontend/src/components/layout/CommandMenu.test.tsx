@@ -190,10 +190,10 @@ describe('CommandMenu ranking', () => {
   it('offers every destination of both areas, grouped by area', () => {
     renderMenu()
     const groupOf = (label: string) => screen.getByRole('option', { name: label }).closest('[cmdk-group]')?.querySelector('[cmdk-group-heading]')?.textContent
-    for (const label of ['Übersicht', 'Für dich', 'Player', 'Bibliothek', 'Playlists', 'Favoriten', 'Offline-Musik']) {
+    for (const label of ['Start', 'Für dich', 'Player', 'Bibliothek', 'Playlists', 'Favoriten', 'Offline-Musik']) {
       expect(groupOf(label)).toBe('Hören')
     }
-    for (const label of ['Suche', 'Entdecken', 'Downloads', 'Abonnements']) {
+    for (const label of ['Übersicht', 'Suche', 'Downloads', 'Abonnements']) {
       expect(groupOf(label)).toBe('Laden')
     }
   })
@@ -231,8 +231,8 @@ describe('CommandMenu ranking', () => {
     const input = type("dash")
     await waitFor(() => expect(screen.getByText(/In der Bibliothek suchen/)).toBeDefined())
     const options = screen.getAllByRole("option")
-    // "Suche" is the former dashboard and still found by that name.
-    expect(options[0]?.textContent).toBe("Suche")
+    // "Übersicht" is the former dashboard and still found by that name.
+    expect(options[0]?.textContent).toBe("Übersicht")
     expect(options[0]?.getAttribute("aria-selected")).toBe("true")
     expect(screen.queryByText(/Zufallswiedergabe/)).toBeNull()
 

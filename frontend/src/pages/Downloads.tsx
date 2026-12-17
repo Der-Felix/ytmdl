@@ -381,7 +381,7 @@ function Downloads({ jobId }: DownloadsPageProps) {
                 ? `In dieser Ansicht (${tabs.find((tab) => tab.key === activeTab)?.label}${
                     priorityFilter !== 'all' ? ', mit dem gewählten Prioritätsfilter' : ''
                   }) gibt es keine Aufträge. Wähle eine andere Ansicht oder setze die Filter zurück.`
-                : 'Über „Entdecken“ oder die Suche auf der Startseite startest du den ersten Download.'
+                : 'Suche nach einem Künstler oder Album, um den ersten Download zu starten.'
             }
             action={
               isFiltered ? (
@@ -397,7 +397,7 @@ function Downloads({ jobId }: DownloadsPageProps) {
                   href={paths.discover()}
                   className={buttonVariants({ variant: 'default', size: 'sm' })}
                 >
-                  Entdecken
+                  Zur Suche
                 </Link>
               )
             }

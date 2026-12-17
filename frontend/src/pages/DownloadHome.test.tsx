@@ -157,7 +157,7 @@ describe('Laden start page', () => {
       expect.stringContaining('Release q-3'),
     ])
     expect(screen.queryByText('Release run-1')).toBeNull()
-    expect(screen.getByText('1.643 offene Jobs')).toBeDefined()
+    expect(screen.getByText('1.643 offene Aufträge')).toBeDefined()
     const more = screen.getByRole('link', { name: '1.638 weitere Jobs' })
     expect(more.getAttribute('href')).toBe('/downloads')
     expect(screen.getByText('Alle Downloads').closest('a')?.getAttribute('href')).toBe('/downloads')
