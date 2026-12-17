@@ -130,23 +130,23 @@ export function TracksTable({
       <div
         className={`@container/tracks relative w-full overflow-x-auto rounded-xl border border-border bg-card/40 ${className}`}
       >
-      <table className="track-table w-full text-left text-sm border-collapse">
-        <thead>
+      <table role="table" className="track-table w-full text-left text-sm border-collapse">
+        <thead role="rowgroup">
           {/* One header style for sortable and plain columns alike. */}
-          <tr className="border-b border-border/80 bg-card/40 text-xs font-semibold tracking-wider text-muted-foreground uppercase [&>th]:font-semibold">
+          <tr role="row" className="border-b border-border/80 bg-card/40 text-xs font-semibold tracking-wider text-muted-foreground uppercase [&>th]:font-semibold">
 
-            <th className="track-select p-3 w-10">
+            <th role="columnheader" scope="col" className="track-select p-3 w-10">
               <input type="checkbox" aria-label="Alle angezeigten Titel auswählen"
                 checked={tracks.length > 0 && selected.length === tracks.length}
                 onChange={(e) => setSelection(e.target.checked ? new Set(tracks.map((t) => t.id)) : new Set())} />
             </th>
-            <th className="track-play py-3 px-3 w-12 text-center">
+            <th role="columnheader" scope="col" className="track-play py-3 px-3 w-12 text-center">
               {renderSortHeader('#', 'track_number')}
             </th>
             {showDiscNumber && (
-              <th className="track-extra py-3 px-2 w-12 text-center">CD</th>
+              <th role="columnheader" scope="col" className="track-extra py-3 px-2 w-12 text-center">Disc</th>
             )}
-            <th className="track-name py-3 px-3">
+            <th role="columnheader" scope="col" className="track-name py-3 px-3">
               <span className="hidden @[44rem]/tracks:inline">{renderSortHeader('Titel', 'title')}</span>
               <div className="flex min-w-0 items-center @[44rem]/tracks:hidden">
                 <select
@@ -175,25 +175,25 @@ export function TracksTable({
               </div>
             </th>
             {showArtist && (
-              <th className="track-extra w-[18%] py-3 px-3">
+              <th role="columnheader" scope="col" className="track-extra w-[18%] py-3 px-3">
                 {renderSortHeader('Künstler', 'artist')}
               </th>
             )}
             {showAlbum && (
-              <th className="track-extra w-[20%] py-3 px-3 hidden @[51rem]/tracks:table-cell">
+              <th role="columnheader" scope="col" className="track-extra w-[20%] py-3 px-3 hidden @[51rem]/tracks:table-cell">
                 {renderSortHeader('Album', 'album')}
               </th>
             )}
             {/* Give names priority over the format in narrower tables. */}
-            <th className="py-3 px-3 w-28 text-center hidden @[60rem]/tracks:table-cell">Format</th>
-            <th className="track-extra py-3 px-3 w-24 text-center">Songtext</th>
-            <th className="track-extra py-3 px-3 w-20 text-right">
+            <th role="columnheader" scope="col" className="py-3 px-3 w-28 text-center hidden @[60rem]/tracks:table-cell">Format</th>
+            <th role="columnheader" scope="col" className="track-extra py-3 px-3 w-24 text-center">Songtext</th>
+            <th role="columnheader" scope="col" className="track-extra py-3 px-3 w-20 text-right">
               {renderSortHeader('Dauer', 'duration')}
             </th>
-            <th className="track-actions py-3 px-2 w-24 text-right"><span className="sr-only">Aktionen</span></th>
+            <th role="columnheader" scope="col" className="track-actions py-3 px-2 w-24 text-right"><span className="sr-only">Aktionen</span></th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-neutral-800/40">
+        <tbody role="rowgroup" className="divide-y divide-neutral-800/40">
           {tracks.map((track, trackIdx) => {
             const isCurrent = currentTrack?.id === track.id
             const isPlaying = isCurrent && status === 'playing'
@@ -220,7 +220,7 @@ export function TracksTable({
             }
 
             return (
-              <tr
+              <tr role="row"
                 key={track.id}
                 data-track-row
                 aria-selected={selection.has(track.id)}
@@ -233,11 +233,11 @@ export function TracksTable({
                 }`}
               >
                 {/* Track Number / Play Button */}
-                <td className="track-select p-3" onClick={(e) => e.stopPropagation()}>
+                <td role="cell" className="track-select p-3" onClick={(e) => e.stopPropagation()}>
                   <input type="checkbox" aria-label={`${track.title} auswählen`}
                     checked={selection.has(track.id)} onChange={() => toggle(track.id)} />
                 </td>
-                <td className="track-play py-2.5 px-3 text-center figures text-xs relative">
+                <td role="cell" className="track-play py-2.5 px-3 text-center figures text-xs relative">
                   <TrackPlaybackButton
                     number={track.track_number || '–'}
                     title={track.title}
@@ -248,7 +248,7 @@ export function TracksTable({
                 </td>
 
                 {showDiscNumber && (
-                  <td className="track-extra py-2.5 px-2 text-center text-muted-foreground/80 figures text-xs">
+                  <td role="cell" className="track-extra py-2.5 px-2 text-center text-muted-foreground/80 figures text-xs">
                     {track.disc_number || '1'}
                   </td>
                 )}
@@ -259,7 +259,7 @@ export function TracksTable({
                     duration and actions out of the table, and the columns do
                     not jump with the content. Compact rows stack the artist
                     and duration below the title using the same cells. */}
-                <td className="track-name max-w-0 min-w-36 py-2.5 px-3 font-medium">
+                <td role="cell" className="track-name max-w-0 min-w-36 py-2.5 px-3 font-medium">
                   <button
                     type="button"
                     onClick={playFromRow}
@@ -271,7 +271,7 @@ export function TracksTable({
                 </td>
 
                 {showArtist && (
-                  <td className="track-artist max-w-0 py-2.5 px-3 text-muted-foreground">
+                  <td role="cell" className="track-artist max-w-0 py-2.5 px-3 text-muted-foreground">
                     <div className="truncate" title={artistName}>
                       <TrackArtistLink track={track}>{artistName}</TrackArtistLink>
                     </div>
@@ -279,14 +279,14 @@ export function TracksTable({
                 )}
 
                 {showAlbum && (
-                  <td className={`max-w-0 py-2.5 px-3 text-muted-foreground hidden @[51rem]/tracks:table-cell ${showArtist ? '' : 'track-artist'}`}>
+                  <td role="cell" className={`max-w-0 py-2.5 px-3 text-muted-foreground hidden @[51rem]/tracks:table-cell ${showArtist ? '' : 'track-artist'}`}>
                     <div className="truncate" title={track.album || undefined}>
                       {track.album ? <TrackAlbumLink track={track} /> : '–'}
                     </div>
                   </td>
                 )}
 
-                <td className="py-2.5 px-3 text-center hidden @[60rem]/tracks:table-cell">
+                <td role="cell" className="py-2.5 px-3 text-center hidden @[60rem]/tracks:table-cell">
                   {track.codec ? (
                     <Badge variant="outline" className="font-mono text-[11px] uppercase py-0 px-1.5 h-5">
                       {track.codec} {track.bitrate_kbps ? `${Math.round(track.bitrate_kbps)}k` : ''}
@@ -296,7 +296,7 @@ export function TracksTable({
                   )}
                 </td>
 
-                <td
+                <td role="cell"
                   className="track-extra py-2.5 px-3 text-center"
                   onClick={(e) => {
                     if (onLyricsSelect) {
@@ -308,11 +308,11 @@ export function TracksTable({
                   <LyricsBadge state={track.lyrics_state} />
                 </td>
 
-                <td className="track-duration py-2.5 px-3 text-right text-muted-foreground figures text-xs">
+                <td role="cell" className="track-duration py-2.5 px-3 text-right text-muted-foreground figures text-xs">
                   {formatDuration(track.duration_ms)}
                 </td>
 
-                <td className="track-actions py-2.5 px-2 text-right">
+                <td role="cell" className="track-actions py-2.5 px-2 text-right">
                   <div className="flex items-center justify-end gap-0.5">
                     {favorites && (
                       <Button

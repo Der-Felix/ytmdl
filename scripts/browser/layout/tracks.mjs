@@ -13,6 +13,13 @@ export async function check(page, tracks) {
   await page.evaluate(() => document.fonts.ready)
   for (const width of [320, 360, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 844 })
+    assert.equal(await table.getAttribute('role'), 'table')
+    for (const [selector, role] of [['thead,tbody', 'rowgroup'], ['tr', 'row'], ['th', 'columnheader'], ['td', 'cell']]) {
+      const elements = table.locator(selector)
+      assert(await elements.count() > 0)
+      assert(await elements.evaluateAll((els, name) => els.every(el => el.getAttribute('role') === name), role))
+    }
+    assert.equal(await table.getByRole('row').count(), songs.length + 1)
     assert((await table.boundingBox()).width <= width - 32, 'Titeltabelle zu breit bei ' + width + ' px')
     assert(await table.evaluate(el => el.parentElement.scrollWidth <= el.parentElement.clientWidth))
     if (width === 320) {
