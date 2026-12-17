@@ -61,7 +61,7 @@ export function LibraryArtistsList({ filters, updateUrl, listKey, opening, refre
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between group-data-[filters-open=false]/library:max-lg:hidden gap-2 text-xs">
         {q ? (
           <div className="flex items-center gap-2">
             <FilterChip removeLabel="Suchbegriff entfernen" onRemove={() => updateUrl({ q: undefined })}>
@@ -70,7 +70,7 @@ export function LibraryArtistsList({ filters, updateUrl, listKey, opening, refre
             <Button
               variant="ghost"
               size="sm"
-              className="h-6 text-xs text-muted-foreground hover:text-accent px-1.5"
+              className="h-6 text-xs text-muted-foreground hover:text-accent-foreground px-1.5"
               onClick={resetFilters}
             >
               Filter zurücksetzen

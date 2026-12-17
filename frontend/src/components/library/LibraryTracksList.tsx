@@ -225,7 +225,7 @@ export function LibraryTracksList({
     <div className="space-y-6">
       <div ref={pageHeader} aria-hidden className="pointer-events-none invisible absolute h-(--app-header-height) w-0" />
       {/* Tracks Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between group-data-[filters-open=false]/library:max-lg:hidden gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-1.5">
           <Button
             variant={favorite ? 'secondary' : 'ghost'}
@@ -315,7 +315,7 @@ export function LibraryTracksList({
           <Button
             variant="ghost"
             size="sm"
-            className="h-6 text-xs text-muted-foreground hover:text-accent px-1.5"
+            className="h-6 text-xs text-muted-foreground hover:text-accent-foreground px-1.5"
             onClick={resetFilters}
           >
             Filter zurücksetzen
@@ -545,9 +545,9 @@ function SortHeader({
         <span>{label}</span>
         {isCurrent ? (
           order === 'asc' ? (
-            <ArrowUp className="size-3 text-accent" />
+            <ArrowUp className="size-3 text-accent-foreground" />
           ) : (
-            <ArrowDown className="size-3 text-accent" />
+            <ArrowDown className="size-3 text-accent-foreground" />
           )
         ) : (
           <ArrowUpDown className="size-3 opacity-30" />

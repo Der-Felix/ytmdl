@@ -74,7 +74,7 @@ export function LibraryReleasesList({ filters, updateUrl, listKey, opening, refr
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between group-data-[filters-open=false]/library:max-lg:hidden gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-1.5">
           <Button
             variant={!type ? 'secondary' : 'ghost'}
@@ -138,7 +138,7 @@ export function LibraryReleasesList({ filters, updateUrl, listKey, opening, refr
           <Button
             variant="ghost"
             size="sm"
-            className="h-6 text-xs text-muted-foreground hover:text-accent px-1.5"
+            className="h-6 text-xs text-muted-foreground hover:text-accent-foreground px-1.5"
             onClick={resetFilters}
           >
             Filter zurücksetzen
