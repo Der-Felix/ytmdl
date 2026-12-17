@@ -109,7 +109,7 @@ function probeFailureInfo(category: string | null | undefined): { label: string;
 }
 
 const PROBE_PASSED_EXPLANATION =
-  'Anmeldung und Tonspuren geprüft. Wird nach dem ersten erfolgreichen Download als bereit geführt.'
+  'Anmeldung und Tonspuren geprüft. Wird nach dem ersten erfolgreichen Auftrag als bereit geführt.'
 
 function getSessionExplanation(session: MediaSession): string | null {
   const health = getHealthExplanation(session.health_status)
@@ -212,7 +212,7 @@ export function MediaSessionsPanel() {
         } else if (res.session.health_status === 'unknown' && res.session.last_probe_ok) {
           setNotification({
             type: 'success',
-            message: `Session-Test für "${session.name}" bestanden. Die Session gilt als bereit, sobald ihr erster Download geklappt hat.`,
+            message: `Session-Test für "${session.name}" bestanden. Die Session gilt als bereit, sobald ihr erster Auftrag geklappt hat.`,
           })
         } else {
           setNotification({
@@ -377,7 +377,7 @@ export function MediaSessionsPanel() {
             </h4>
             <p className="mt-1 max-w-md text-xs leading-relaxed text-muted-foreground">
               YTMDL greift standardmäßig anonym auf YouTube zu. Für höhere Zuverlässigkeit
-              und unterbrechungsfreie Downloads können YouTube-Sitzungen mit Cookies hinterlegt werden.
+              und unterbrechungsfreie Aufträge können YouTube-Sitzungen mit Cookies hinterlegt werden.
             </p>
             <Button
               variant="outline"
@@ -436,7 +436,7 @@ export function MediaSessionsPanel() {
                                   {formatRelative(s.last_success_at)}
                                 </span>
                               ) : (
-                                <span>Noch kein Download erfolgreich</span>
+                                <span>Noch kein Auftrag erfolgreich</span>
                               )}
                             </div>
                           </div>
@@ -602,7 +602,7 @@ export function MediaSessionsPanel() {
                       <span className="block text-[0.7rem] text-muted-foreground">
                         {s.last_success_at
                           ? `Zuletzt: ${formatRelative(s.last_success_at)}`
-                          : 'Noch kein Download'}
+                          : 'Noch kein Auftrag'}
                       </span>
 
                       <div className="-ml-2 flex flex-wrap items-center gap-1">
@@ -1226,7 +1226,7 @@ function ReplaceCookiesDialog({
     } catch (err) {
       const mapped = mapMediaSessionError(err)
       // Check if it was 409 conflict
-      if (mapped.includes('wird gerade für einen Download verwendet')) {
+      if (mapped.includes('wird gerade für einen Auftrag verwendet')) {
         setError(mapped)
       } else {
         setError(

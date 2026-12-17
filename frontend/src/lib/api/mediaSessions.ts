@@ -179,7 +179,7 @@ export function mapMediaSessionError(err: unknown, fallback?: string): string {
   if (err instanceof ApiError) {
     switch (err.code) {
       case 'SESSION_IN_USE':
-        return 'Die Session wird gerade für einen Download verwendet. Versuche es nach Abschluss des Downloads erneut.'
+        return 'Die Session wird gerade für einen Auftrag verwendet. Versuche es nach Abschluss des Auftrags erneut.'
       case 'SESSION_RATE_LIMITED':
       case 'RATE_LIMITED':
       case 'PROVIDER_RATE_LIMITED':
@@ -211,7 +211,7 @@ export function mapMediaSessionError(err: unknown, fallback?: string): string {
         return err.message || 'Die Anfrage ist ungültig.'
       default:
         if (err.status === 409) {
-          return 'Die Session wird gerade für einen Download verwendet. Versuche es nach Abschluss des Downloads erneut.'
+          return 'Die Session wird gerade für einen Auftrag verwendet. Versuche es nach Abschluss des Auftrags erneut.'
         }
         if (err.message) return err.message
     }

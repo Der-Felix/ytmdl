@@ -228,7 +228,7 @@ describe('AppShell areas', () => {
     expect(sidebarLabels({ name: 'downloads' })).toEqual([
       'Übersicht',
       'Suche',
-      'Downloads',
+      'Aufträge',
       'Abonnements',
       'Benutzerverwaltung',
       'Servereinstellungen',

@@ -290,7 +290,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
               >
                 <LibraryIcon aria-hidden="true" />
                 <span className="min-w-0 truncate">
-                  In der Bibliothek suchen: <span className="font-medium">„{trimmed}“</span>
+                  Bibliothek durchsuchen – <span className="font-medium">„{trimmed}“</span>
                 </span>
               </CommandItem>
               <CommandItem
@@ -300,7 +300,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
               >
                 <CompassIcon aria-hidden="true" />
                 <span className="min-w-0 truncate">
-                  Im Katalog entdecken: <span className="font-medium">„{trimmed}“</span>
+                  Neue Musik suchen – <span className="font-medium">„{trimmed}“</span>
                 </span>
               </CommandItem>
             </CommandGroup>

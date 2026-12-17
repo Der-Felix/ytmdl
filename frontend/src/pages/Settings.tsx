@@ -67,7 +67,7 @@ const SETTINGS_TABS: SettingsTab[] = [
   },
   {
     id: 'downloads',
-    label: 'Downloads',
+    label: 'Aufträge',
     hash: '#downloads',
     icon: ZapIcon,
   },
@@ -257,7 +257,7 @@ function Settings() {
         <section id="storage" aria-labelledby="storage-heading" className="space-y-3 scroll-mt-24">
           <PanelHeader
             title={<span id="storage-heading">Speicher & Netzwerk-Storage</span>}
-            description="Storage Identity Guard, Mount-Status, Staging und Warteschlangensteuerung."
+            description="Storage Identity Guard, Mount-Status, Staging und Auftragssteuerung."
           />
 
           {storageStatus.state.status === 'loading' && (
@@ -282,8 +282,8 @@ function Settings() {
       {activeTab === 'downloads' && (
         <section id="downloads" aria-labelledby="downloads-automation-heading" className="space-y-3 scroll-mt-24">
           <PanelHeader
-            title={<span id="downloads-automation-heading">Download-Verhalten & Automation</span>}
-            description="Worker-Pool, Bandbreitenbegrenzung, Download-Zeitfenster und Abo-Vorgaben."
+            title={<span id="downloads-automation-heading">Aufträge und Automatisierung</span>}
+            description="Worker-Pool, Bandbreitenbegrenzung, Zeitfenster für Aufträge und Abo-Vorgaben."
           />
 
           {settings.state.status === 'loading' && (
@@ -532,7 +532,7 @@ function SettingsForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label htmlFor="max-workers" className="text-xs font-medium text-foreground">
-              Parallele Download-Worker
+              Parallele Verarbeitung
             </label>
             <select
               id="max-workers"
@@ -560,7 +560,7 @@ function SettingsForm({
               {autoWorkers ? (
                 <>
                   Ein Worker pro nutzbarem Account, mindestens 2, höchstens 16. Jeder weitere Account
-                  macht die Warteschlange schneller.
+                  beschleunigt die Bearbeitung der Aufträge.
                   {initialAutoWorkers && initialSettings.effective_workers !== undefined && (
                     <>
                       {' '}
@@ -575,7 +575,7 @@ function SettingsForm({
               ) : (
                 <>
                   Mehr Worker als Accounts warten auf einen freien Account. Gilt sofort für neu
-                  gestartete Downloads ohne Server-Neustart.
+                  gestartete Aufträge ohne Server-Neustart.
                 </>
               )}
             </p>
@@ -607,7 +607,7 @@ function SettingsForm({
                 )}
               >
                 {waitingLimitValid
-                  ? 'Wie viele wartende Aufträge ein Benutzer haben darf: jeder nicht abgeschlossene Auftrag, an dem gerade kein Download läuft, und jeder pausierte. 0 = unbegrenzt. Administratoren sind ausgenommen.'
+                  ? 'Als wartend zählen offene Aufträge, die gerade nicht bearbeitet werden, und pausierte Aufträge. 0 = unbegrenzt. Administratoren sind ausgenommen.'
                   : `Eine ganze Zahl von 0 bis ${MAX_WAITING_JOBS_LIMIT} eingeben (0 = unbegrenzt).`}
               </p>
             </div>
@@ -615,7 +615,7 @@ function SettingsForm({
 
           <div className="space-y-1.5">
             <label htmlFor="rate-limit" className="text-xs font-medium text-foreground">
-              Download-Bandbreitenlimit
+              Bandbreite pro Auftrag
             </label>
             <div className="flex gap-2">
               <select
@@ -650,7 +650,7 @@ function SettingsForm({
               />
             </div>
             <p className="text-[0.6875rem] text-muted-foreground">
-              Wird via yt-dlp <code>--limit-rate</code> pro Download-Prozess angewendet.
+              Wird via yt-dlp <code>--limit-rate</code> pro Auftrag angewendet.
             </p>
           </div>
         </div>
@@ -660,13 +660,13 @@ function SettingsForm({
       <div className="space-y-4 border-t border-border/40 pt-4">
         <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
           <ClockIcon className="size-4 text-primary" />
-          Download-Zeitfenster
+          Zeitfenster für Aufträge
         </h3>
         <Switch
           checked={scheduleEnabled}
           onChange={setScheduleEnabled}
-          label="Downloads nur im Zeitfenster ausführen"
-          description="Startet neue Audio-Downloads nur im definierten Zeitraum (z.B. nachts). Staging-Finalisierungen in die Bibliothek werden auch außerhalb abgeschlossen."
+          label="Aufträge nur im Zeitfenster ausführen"
+          description="Startet neue Aufträge nur im definierten Zeitraum (z.B. nachts). Staging-Finalisierungen in die Bibliothek werden auch außerhalb abgeschlossen."
         />
 
         {scheduleEnabled && (
@@ -731,7 +731,7 @@ function SettingsForm({
           <Switch
             checked={subAutoDownload}
             onChange={setSubAutoDownload}
-            label="Automatischer Download standardmäßig aktivieren"
+            label="Automatische Aufträge standardmäßig aktivieren"
             description="Neue Abonnements laden gefundene Neuerscheinungen direkt automatisch herunter."
           />
 
@@ -833,7 +833,7 @@ function SettingsForm({
             checked={completeReleases}
             onChange={setCompleteReleases}
             label="Alben vollständig halten"
-            description="Ein Song, der auf mehreren Releases erscheint, wird in jeden Release-Ordner kopiert, damit Medienserver wie Plex vollständige Alben zeigen. Geladen wird nichts doppelt, die Kopien brauchen aber Speicherplatz; Ausschalten gilt nur für neue Downloads und entfernt nichts."
+            description="Ein Song, der auf mehreren Alben erscheint, wird in jeden Albumordner kopiert, damit Medienserver wie Plex vollständige Alben zeigen. Geladen wird nichts doppelt, die Kopien brauchen aber Speicherplatz; Ausschalten gilt nur für neue Aufträge und entfernt nichts."
           />
           <Switch
             checked={embedCover}

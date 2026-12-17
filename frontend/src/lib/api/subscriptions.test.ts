@@ -29,13 +29,13 @@ describe('summarizeSync', () => {
 
   it('uses the singular for exactly one', () => {
     expect(summarizeSync({ new_releases: 1, new_tracks: 1, queued_tracks: 1 })).toBe(
-      '1 neues Release · 1 neuer Track · 1 Track in der Warteschlange',
+      '1 neues Release · 1 neuer Track · 1 Titel vorgemerkt',
     )
   })
 
   it('uses the plural beyond one', () => {
     expect(summarizeSync({ new_releases: 2, new_tracks: 12, queued_tracks: 12 })).toBe(
-      '2 neue Releases · 12 neue Tracks · 12 Tracks in der Warteschlange',
+      '2 neue Releases · 12 neue Tracks · 12 Titel vorgemerkt',
     )
   })
 

@@ -250,7 +250,7 @@ describe('Downloads page tab counts', () => {
     await waitFor(() => {
       const allTab = screen.getByRole('button', { name: /Alle/ })
       const activeTab = screen.getByRole('button', { name: /Aktiv/ })
-      const queuedTab = screen.getByRole('button', { name: /Warteschlange/ })
+      const queuedTab = screen.getByRole('button', { name: /Wartend/ })
       const pausedTab = screen.getByRole('button', { name: /Pausiert/ })
       const doneTab = screen.getByRole('button', { name: /Fertig/ })
       const failedTab = screen.getByRole('button', { name: /Fehlgeschlagen/ })
@@ -282,7 +282,7 @@ describe('Downloads page tab counts', () => {
     )
 
     await waitFor(() => {
-      const queuedTab = screen.getByRole('button', { name: /Warteschlange/ })
+      const queuedTab = screen.getByRole('button', { name: /Wartend/ })
       expect(queuedTab.textContent).toContain('572')
     })
   })
@@ -317,11 +317,11 @@ describe('Downloads page tab counts', () => {
     )
 
     await waitFor(() => {
-      const queuedTab = screen.getByRole('button', { name: /Warteschlange/ })
+      const queuedTab = screen.getByRole('button', { name: /Wartend/ })
       const activeTab = screen.getByRole('button', { name: /Aktiv/ })
       // Crucial: page has 20 queued jobs, but without global summary,
       // no misleading slice badge "20" is shown.
-      expect(queuedTab.textContent).toBe('Warteschlange')
+      expect(queuedTab.textContent).toBe('Wartend')
       expect(activeTab.textContent).toBe('Aktiv')
     })
   })
@@ -353,7 +353,7 @@ describe('Downloads page tab counts', () => {
       runnableQueued,
     ]
 
-    // Downloads.tsx paused tab predicate: j.paused && !isTerminal(j)
+    // Aufträge.tsx paused tab predicate: j.paused && !isTerminal(j)
     const pausedTabPredicate = (j: Job) => j.paused && !isTerminal(j)
     const pausedJobs = jobs.filter(pausedTabPredicate)
 
@@ -451,7 +451,7 @@ describe('Downloads page tab counts', () => {
 
     // Initially, summary is rendered
     await waitFor(() => {
-      expect(screen.getByLabelText('Warteschlangen-Status und Vorschau')).toBeDefined()
+      expect(screen.getByLabelText('Auftragsstatus und Vorschau')).toBeDefined()
     })
 
     // Now summary fails on subsequent reload
@@ -463,7 +463,7 @@ describe('Downloads page tab counts', () => {
 
     // Verify: Cards are still mounted (not unmounted into skeleton), and warning banner appears
     await waitFor(() => {
-      expect(screen.getByLabelText('Warteschlangen-Status und Vorschau')).toBeDefined()
+      expect(screen.getByLabelText('Auftragsstatus und Vorschau')).toBeDefined()
       expect(
         screen.getByText(/Hintergrundaktualisierung fehlgeschlagen/i),
       ).toBeDefined()
@@ -480,8 +480,8 @@ describe('Downloads page states', () => {
       </AuthProvider>,
     )
 
-    expect(screen.getByText('Warteschlangen-Status wird geladen')).toBeDefined()
-    expect(screen.getByText('Downloads werden geladen')).toBeDefined()
+    expect(screen.getByText('Auftragsstatus wird geladen')).toBeDefined()
+    expect(screen.getByText('Aufträge werden geladen')).toBeDefined()
   })
 
   it('names the status tabs as a group', async () => {
@@ -508,7 +508,7 @@ describe('Downloads page states', () => {
     expect(await screen.findByText('Keine passenden Aufträge')).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }))
 
-    expect(await screen.findByText('Keine Downloads vorhanden')).toBeDefined()
+    expect(await screen.findByText('Keine Aufträge vorhanden')).toBeDefined()
     expect(screen.getByRole('link', { name: 'Zur Suche' }).getAttribute('href')).toBe('/discover')
     expect((screen.getByRole('combobox', { name: 'Priorität:' }) as HTMLSelectElement).value).toBe('all')
   })

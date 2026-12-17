@@ -88,7 +88,7 @@ for (const [name, type] of [['chromium', chromium], ['firefox', firefox]]) {
       const searchLink = page.getByRole('link', { name: 'Suche', exact: true }).first()
       assert.equal(await searchLink.getAttribute('href'), '/discover')
       await searchLink.click()
-      await page.getByRole('searchbox', { name: 'Künstler, Album oder URL suchen' }).fill('Qualification')
+      await page.getByRole('searchbox', { name: 'Name oder Link – Künstler, Album oder URL suchen' }).fill('Qualification')
       await page.getByRole('button', { name: 'Suchen', exact: true }).click()
       await page.getByText('Qualification Artist', { exact: true }).first().click()
       await page.getByText('Qualification Album', { exact: true }).first().click()

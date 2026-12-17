@@ -433,7 +433,7 @@ describe('JobCard – Failed Job Error Presentation', () => {
 
     render(<JobCard job={job} />)
 
-    expect(screen.getByText('Download konnte nicht abgeschlossen werden')).toBeTruthy()
+    expect(screen.getByText('Auftrag konnte nicht abgeschlossen werden')).toBeTruthy()
     expect(screen.queryByText('Video unavailable')).toBeNull()
     expect(
       screen.queryByText('Mindestens ein Track ist fehlgeschlagen. Details aufklappen.'),

@@ -32,9 +32,9 @@ export function ActiveWorkersCard({ workers, className }: ActiveWorkersCardProps
       {workers.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-6 text-center text-muted-foreground border border-dashed border-border/60 rounded-lg">
           <ArrowDownToLineIcon className="size-8 stroke-[1.25] text-muted-foreground/50 mb-2" />
-          <p className="text-sm font-medium text-foreground/80">Keine Downloads in Bearbeitung</p>
+          <p className="text-sm font-medium text-foreground/80">Keine Aufträge in Bearbeitung</p>
           <p className="text-xs text-muted-foreground max-w-sm mt-0.5">
-            Wartende Downloads werden automatisch gestartet, sobald freie Worker-Kapazität verfügbar ist.
+            Wartende Aufträge werden automatisch gestartet, sobald freie Worker-Kapazität verfügbar ist.
           </p>
         </div>
       ) : (

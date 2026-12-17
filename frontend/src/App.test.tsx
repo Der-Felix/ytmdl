@@ -306,7 +306,7 @@ describe('App Layout Consolidation and Route Permissions', () => {
     )
     const sidebar = screen.getByRole('navigation', { name: 'Hauptnavigation' })
     expect(within(sidebar).getByRole('link', { name: /Abonnements/ }).getAttribute('aria-current')).toBe('page')
-    expect(within(sidebar).getByRole('link', { name: /Downloads/ })).toBeDefined()
+    expect(within(sidebar).getByRole('link', { name: /Aufträge/ })).toBeDefined()
     expect(within(sidebar).queryByRole('link', { name: /Für dich/ })).toBeNull()
     await waitFor(() => expect(loadArea()).toBe('download'))
     resetStoredArea()
@@ -399,7 +399,7 @@ describe('App Layout Consolidation and Route Permissions', () => {
 
     // A search term becomes a library and a catalogue search.
     fireEvent.change(within(adminDialog).getByRole('combobox'), { target: { value: 'Radiohead' } })
-    fireEvent.click(await within(adminDialog).findByRole('option', { name: /In der Bibliothek suchen/ }))
+    fireEvent.click(await within(adminDialog).findByRole('option', { name: /Bibliothek durchsuchen/ }))
     expect(window.location.pathname + window.location.search).toBe('/library?q=Radiohead')
   })
 })

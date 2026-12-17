@@ -154,7 +154,7 @@ describe('MediaSessionsPanel - List & States', () => {
     expect(screen.queryByText('Ungeprüft')).toBeNull()
     expect(
       screen.getAllByText(
-        'Anmeldung und Tonspuren geprüft. Wird nach dem ersten erfolgreichen Download als bereit geführt.',
+        'Anmeldung und Tonspuren geprüft. Wird nach dem ersten erfolgreichen Auftrag als bereit geführt.',
       ).length,
     ).toBeGreaterThan(0)
   })
@@ -198,7 +198,7 @@ describe('MediaSessionsPanel - List & States', () => {
 
     expect(
       await screen.findByText(
-        'Session-Test für "Konto 1" bestanden. Die Session gilt als bereit, sobald ihr erster Download geklappt hat.',
+        'Session-Test für "Konto 1" bestanden. Die Session gilt als bereit, sobald ihr erster Auftrag geklappt hat.',
       ),
     ).toBeDefined()
     expect(screen.getAllByText('Test bestanden').length).toBeGreaterThan(0)
@@ -510,7 +510,7 @@ describe('MediaSessionsPanel - Replace & Delete Actions', () => {
     fireEvent.click(submitBtn)
 
     expect(
-      await screen.findByText('Die Session wird gerade für einen Download verwendet. Versuche es nach Abschluss des Downloads erneut.'),
+      await screen.findByText('Die Session wird gerade für einen Auftrag verwendet. Versuche es nach Abschluss des Auftrags erneut.'),
     ).toBeDefined()
   })
 
@@ -552,7 +552,7 @@ describe('MediaSessionsPanel - Replace & Delete Actions', () => {
     await waitFor(() => expect(deleteCalled).toBe(true))
 
     expect(
-      await screen.findByText('Die Session wird gerade für einen Download verwendet. Versuche es nach Abschluss des Downloads erneut.'),
+      await screen.findByText('Die Session wird gerade für einen Auftrag verwendet. Versuche es nach Abschluss des Auftrags erneut.'),
     ).toBeDefined()
 
     // Row is preserved!

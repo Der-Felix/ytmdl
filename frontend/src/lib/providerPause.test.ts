@@ -7,7 +7,7 @@ const pause: ProviderPause = {
   provider: 'youtube',
   reason_code: 'SESSION_BOT_CHALLENGE',
   phase: 'paused',
-  message: 'YouTube verlangt eine Bot-Prüfung. Downloads pausieren bis 11:57, dann wird erneut geprüft.',
+  message: 'YouTube verlangt eine Bot-Prüfung. Aufträge pausieren bis 11:57, dann wird erneut geprüft.',
   resumes_at: '2026-11-27T11:57:00Z',
   since: '2026-11-27T11:52:00Z',
   level: 1,
@@ -30,7 +30,7 @@ describe('provider pause in the local time zone', () => {
     const now = new Date('2026-11-27T11:53:00Z')
     expect(formatResume(pause.resumes_at!, now)).toBe('12:57')
     expect(pauseMessage(pause, now)).toBe(
-      'YouTube verlangt eine Bot-Prüfung. Downloads pausieren bis 12:57, dann wird erneut geprüft.',
+      'YouTube verlangt eine Bot-Prüfung. Aufträge pausieren bis 12:57, dann wird erneut geprüft.',
     )
     expect(pauseEtaText(pause, now)).toBe('YouTube pausiert bis 12:57')
   })
@@ -42,7 +42,7 @@ describe('provider pause in the local time zone', () => {
   it('falls back to the probe wording without a resume time', () => {
     const ready: ProviderPause = { ...pause, phase: 'probe_ready', resumes_at: undefined }
     expect(pauseMessage(ready)).toBe(
-      'YouTube verlangt eine Bot-Prüfung. Der nächste Download prüft, ob die Sperre aufgehoben ist.',
+      'YouTube verlangt eine Bot-Prüfung. Der nächste Auftrag prüft, ob die Sperre aufgehoben ist.',
     )
     expect(pauseEtaText(ready)).toBe('YouTube wird erneut geprüft')
   })

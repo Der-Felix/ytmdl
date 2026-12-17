@@ -373,7 +373,7 @@ export function PlaylistDetail({ id }: PlaylistDetailProps) {
       </div>
 
       <details className="rounded-2xl border border-input bg-muted">
-        <summary className="cursor-pointer rounded-2xl px-5 py-4 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">Offline mitnehmen · Download-Optionen</summary>
+        <summary className="cursor-pointer rounded-2xl px-5 py-4 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">Offline mitnehmen · Optionen zum Speichern</summary>
         <div className="p-3 pt-0"><OfflineSavePanel playlist={playlist} /></div>
       </details>
 

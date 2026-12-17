@@ -183,7 +183,7 @@ afterEach(() => {
 describe('CommandMenu ranking', () => {
   it('offers no search entries while the field is empty', () => {
     renderMenu()
-    expect(screen.queryByText(/In der Bibliothek suchen/)).toBeNull()
+    expect(screen.queryByText(/Bibliothek durchsuchen/)).toBeNull()
     expect(screen.getByText('Hören')).toBeDefined()
   })
 
@@ -193,7 +193,7 @@ describe('CommandMenu ranking', () => {
     for (const label of ['Start', 'Für dich', 'Player', 'Bibliothek', 'Playlists', 'Favoriten', 'Offline-Musik']) {
       expect(groupOf(label)).toBe('Hören')
     }
-    for (const label of ['Übersicht', 'Suche', 'Downloads', 'Abonnements']) {
+    for (const label of ['Übersicht', 'Suche', 'Aufträge', 'Abonnements']) {
       expect(groupOf(label)).toBe('Laden')
     }
   })
@@ -201,11 +201,11 @@ describe('CommandMenu ranking', () => {
   it('opens the matching view on Enter instead of searching the library', async () => {
     renderMenu()
     const input = type('bib')
-    await waitFor(() => expect(screen.getByText(/In der Bibliothek suchen/)).toBeDefined())
+    await waitFor(() => expect(screen.getByText(/Bibliothek durchsuchen/)).toBeDefined())
     const options = screen.getAllByRole('option')
     expect(options[0]?.textContent).toBe('Bibliothek')
     expect(options[0]?.getAttribute('aria-selected')).toBe('true')
-    expect(options.at(-1)?.textContent).toContain('Im Katalog entdecken')
+    expect(options.at(-1)?.textContent).toContain('Neue Musik suchen')
 
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(window.location.pathname).toBe('/library')
@@ -215,7 +215,7 @@ describe('CommandMenu ranking', () => {
   it('selects the library search when nothing else matches', async () => {
     renderMenu()
     const input = type('qqxzv')
-    await waitFor(() => expect(screen.getByText(/In der Bibliothek suchen/)).toBeDefined())
+    await waitFor(() => expect(screen.getByText(/Bibliothek durchsuchen/)).toBeDefined())
     const options = screen.getAllByRole('option')
     expect(options).toHaveLength(2)
     expect(options[0]?.getAttribute('aria-selected')).toBe('true')
@@ -229,7 +229,7 @@ describe('CommandMenu ranking', () => {
     loadedTrack = { id: "t1", title: "Song" }
     renderMenu()
     const input = type("dash")
-    await waitFor(() => expect(screen.getByText(/In der Bibliothek suchen/)).toBeDefined())
+    await waitFor(() => expect(screen.getByText(/Bibliothek durchsuchen/)).toBeDefined())
     const options = screen.getAllByRole("option")
     // "Übersicht" is the former dashboard and still found by that name.
     expect(options[0]?.textContent).toBe("Übersicht")
@@ -408,8 +408,8 @@ describe('CommandMenu library results', () => {
     expect(screen.getByRole('status').textContent).toContain('Nichts')
     const options = screen.getAllByRole('option')
     expect(options.map((item) => item.textContent)).toEqual([
-      'In der Bibliothek suchen: „zzqx“',
-      'Im Katalog entdecken: „zzqx“',
+      'Bibliothek durchsuchen – „zzqx“',
+      'Neue Musik suchen – „zzqx“',
     ])
     expect(options[0]?.getAttribute('aria-selected')).toBe('true')
     fireEvent.keyDown(input, { key: 'Enter' })

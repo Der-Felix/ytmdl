@@ -46,7 +46,7 @@ describe('QueueSummaryCard', () => {
 
     expect(screen.getByText('32')).toBeDefined()
     expect(screen.getByText('Pausiert')).toBeDefined()
-    expect(screen.getByText('Jobs (separat, nicht in ETA)')).toBeDefined()
+    expect(screen.getByText('Aufträge ohne Restzeit')).toBeDefined()
   })
 
   it('displays calculation fallback when throughput is not established', () => {
@@ -86,7 +86,7 @@ describe('QueueSummaryCard', () => {
         provider: 'youtube',
         reason_code: 'SESSION_BOT_CHALLENGE',
         phase: 'paused',
-        message: 'YouTube verlangt eine Bot-Prüfung. Downloads pausieren bis 14:32, dann wird erneut geprüft.',
+        message: 'YouTube verlangt eine Bot-Prüfung. Aufträge pausieren bis 14:32, dann wird erneut geprüft.',
         resumes_at: '2026-11-27T13:32:00Z',
         since: '2026-11-27T13:27:00Z',
         level: 1,
@@ -138,7 +138,7 @@ describe('QueueSummaryCard', () => {
         reason_code: 'EXTRACTION_FAILING',
         phase: 'paused',
         message:
-          'YouTube liefert keine Tonspuren (yt-dlp kann die Player-Prüfung nicht lösen). Downloads pausieren bis 11:57, dann wird erneut geprüft. Hilft meist ein Update des Servers.',
+          'YouTube liefert keine Tonspuren (yt-dlp kann die Player-Prüfung nicht lösen). Aufträge pausieren bis 11:57, dann wird erneut geprüft. Hilft meist ein Update des Servers.',
         resumes_at: '2026-11-27T11:57:00Z',
         since: '2026-11-27T11:52:00Z',
         level: 1,
@@ -157,7 +157,7 @@ describe('QueueSummaryCard', () => {
 
     expect(
       screen.getByText(
-        'YouTube liefert keine Tonspuren (yt-dlp kann die Player-Prüfung nicht lösen). Downloads pausieren bis 12:57, dann wird erneut geprüft. Hilft meist ein Update des Servers.',
+        'YouTube liefert keine Tonspuren (yt-dlp kann die Player-Prüfung nicht lösen). Aufträge pausieren bis 12:57, dann wird erneut geprüft. Hilft meist ein Update des Servers.',
       ),
     ).toBeDefined()
     expect(screen.getByText('Keine Tonspuren, pausiert bis 12:57')).toBeDefined()
@@ -182,7 +182,7 @@ describe('QueueSummaryCard', () => {
     }
     render(<QueueSummaryCard summary={probing} />)
 
-    expect(screen.getByText(/Ein einzelner Download prüft gerade, ob wieder Tonspuren kommen/)).toBeDefined()
+    expect(screen.getByText(/Ein einzelner Auftrag prüft gerade, ob wieder Tonspuren kommen/)).toBeDefined()
     expect(screen.getByText('Tonspuren werden erneut geprüft')).toBeDefined()
   })
 

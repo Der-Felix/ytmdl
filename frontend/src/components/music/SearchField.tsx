@@ -62,7 +62,7 @@ function SearchField({
           value={value}
           autoFocus={autoFocus}
           onChange={(event) => setValue(event.target.value)}
-          aria-label="Künstler, Album oder URL suchen"
+          aria-label="Name oder Link – Künstler, Album oder URL suchen"
           placeholder="Name oder Link"
           className={cn(
             'w-full rounded-2xl border border-input bg-muted text-foreground transition-colors outline-none',

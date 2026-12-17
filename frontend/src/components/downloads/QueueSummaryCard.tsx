@@ -73,14 +73,14 @@ export function QueueSummaryCard({
     try {
       if (action === 'probe') {
         await probeProviderPause()
-        setFeedback({ tone: 'ok', text: 'Pause beendet. Ein einzelner Download prüft jetzt, ob die Sperre aufgehoben ist.' })
+        setFeedback({ tone: 'ok', text: 'Pause beendet. Ein einzelner Auftrag prüft jetzt, ob die Sperre aufgehoben ist.' })
       } else {
         const res = await retryBlockedFailures()
         setFeedback({
           tone: 'ok',
           text:
             res.items > 0
-              ? `${pluralize(res.items, 'Track', 'Tracks')} aus ${pluralize(res.jobs, 'Job', 'Jobs')} wieder eingereiht.`
+              ? `${pluralize(res.items, 'Track', 'Tracks')} aus ${pluralize(res.jobs, 'Auftrag', 'Aufträge')} wieder eingereiht.`
               : 'Keine gesperrten Tracks mehr zum Einreihen.',
         })
       }
@@ -107,13 +107,13 @@ export function QueueSummaryCard({
         className="flex-wrap items-center gap-2"
         title={
           <div className="flex items-center gap-2">
-            <span className="font-heading font-semibold max-lg:sr-only">Deine Warteschlange</span>
+            <span className="font-heading font-semibold max-lg:sr-only">Auftragsübersicht</span>
             {onToggleDetails && (
               <Button
                 variant="ghost"
                 size="sm"
                 className="px-1 lg:hidden"
-                aria-label="Details zu den Downloads"
+                aria-label="Details zu den Aufträgen"
                 aria-expanded={expanded}
                 aria-controls="queue-metrics queue-preview"
                 onClick={onToggleDetails}
@@ -138,7 +138,7 @@ export function QueueSummaryCard({
         <div className="flex items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning">
           <AlertTriangleIcon className="size-4 shrink-0" />
           <span>
-            Der Bibliotheksspeicher ist aktuell nicht schreibbar oder nicht erreichbar. Downloads warten automatisch, bis der Speicher bereit ist.
+            Der Bibliotheksspeicher ist aktuell nicht schreibbar oder nicht erreichbar. Aufträge warten automatisch, bis der Speicher bereit ist.
           </span>
         </div>
       )}
@@ -215,7 +215,7 @@ export function QueueSummaryCard({
             {formatNumber(summary.remaining_items)}
           </div>
           <div className="mt-0.5 text-[0.6875rem] text-muted-foreground">
-            in anstehenden Jobs
+            in anstehenden Aufträgen
           </div>
         </div>
 
@@ -263,7 +263,7 @@ export function QueueSummaryCard({
             {formatNumber(summary.paused_jobs)}
           </div>
           <div className="mt-0.5 text-[0.6875rem] text-muted-foreground">
-            {summary.paused_jobs > 0 ? 'Jobs (separat, nicht in ETA)' : 'Keine Jobs pausiert'}
+            {summary.paused_jobs > 0 ? 'Aufträge ohne Restzeit' : 'Keine Aufträge pausiert'}
           </div>
         </div>
 

@@ -286,8 +286,8 @@ export function summarizeSync(result: {
   if (result.queued_tracks > 0) {
     parts.push(
       result.queued_tracks === 1
-        ? '1 Track in der Warteschlange'
-        : `${result.queued_tracks} Tracks in der Warteschlange`,
+        ? '1 Titel vorgemerkt'
+        : `${result.queued_tracks} Titel vorgemerkt`,
     )
   }
   return parts.join(' · ')

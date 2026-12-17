@@ -125,7 +125,7 @@ describe('Subscriptions page', () => {
     expect(screen.getByText('Erfolgreich')).toBeDefined()
     expect(screen.getByText('Teilweise')).toBeDefined()
     expect(screen.getByText('Pausiert')).toBeDefined()
-    expect(screen.getByText('Auto-Download')).toBeDefined()
+    expect(screen.getByText('Automatische Aufträge')).toBeDefined()
   })
 
   it('points at Discover when nothing is watched yet', async () => {
@@ -188,7 +188,7 @@ describe('Subscriptions page', () => {
         auto_download: true,
       })
     })
-    expect(await screen.findByText('Auto-Download')).toBeDefined()
+    expect(await screen.findByText('Automatische Aufträge')).toBeDefined()
   })
 
   it('offers the three-way appearance choice, naming the server-wide value', async () => {
@@ -548,12 +548,12 @@ describe('Subscriptions page filters and labels', () => {
     for (const name of [
       'Nach Status filtern',
       'Nach Zustand filtern',
-      'Nach Auto-Download filtern',
+      'Nach Automatische Aufträge filtern',
       'Sortierung',
     ]) {
       expect(screen.getByLabelText(name).tagName).toBe('SELECT')
     }
-    expect(screen.getAllByLabelText('Auto-Download für Daft Punk').length).toBeGreaterThan(0)
+    expect(screen.getAllByLabelText('Automatische Aufträge für Daft Punk').length).toBeGreaterThan(0)
     expect(screen.getByRole('button', { name: 'Filter und Priorität für Daft Punk' })).toBeDefined()
     expect(screen.queryByRole('button', { name: 'Suche leeren' })).toBeNull()
 

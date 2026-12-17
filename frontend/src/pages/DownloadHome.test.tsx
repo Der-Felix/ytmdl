@@ -158,9 +158,9 @@ describe('Laden start page', () => {
     ])
     expect(screen.queryByText('Release run-1')).toBeNull()
     expect(screen.getByText('1.643 offene Aufträge')).toBeDefined()
-    const more = screen.getByRole('link', { name: '1.638 weitere Jobs' })
+    const more = screen.getByRole('link', { name: '1.638 weitere Aufträge' })
     expect(more.getAttribute('href')).toBe('/downloads')
-    expect(screen.getByText('Alle Downloads').closest('a')?.getAttribute('href')).toBe('/downloads')
+    expect(screen.getByText('Alle Aufträge').closest('a')?.getAttribute('href')).toBe('/downloads')
   })
 
   it('lists the last finished jobs under Zuletzt geladen', async () => {
@@ -173,6 +173,6 @@ describe('Laden start page', () => {
   it('says so when nothing is running', async () => {
     queue = summary({ active_jobs: 0, queued_jobs: 0 })
     renderPage()
-    expect(await screen.findByText('Zurzeit läuft kein Download.')).toBeDefined()
+    expect(await screen.findByText('Zurzeit läuft kein Auftrag.')).toBeDefined()
   })
 })

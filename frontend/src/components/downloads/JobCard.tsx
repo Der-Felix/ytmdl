@@ -157,7 +157,7 @@ function JobCard({
         <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-2">
             <h3 className="min-w-0 break-words font-heading text-[0.9375rem] font-semibold text-foreground">
-              {job.label || 'Unbenannter Job'}
+              {job.label || 'Unbenannter Auftrag'}
             </h3>
             {job.paused && (
               <Badge variant="warning" className="shrink-0 text-[0.6875rem]">
@@ -193,7 +193,7 @@ function JobCard({
                   <span className="truncate">{currentTrack}</span>
                 </span>
               ) : job.paused ? (
-                'Pausiert (aktive Downloads laufen aus)'
+                'Pausiert (aktive Aufträge laufen aus)'
               ) : isWaitingForProvider(job) ? (
                 'Wartet auf Provider'
               ) : (

@@ -159,7 +159,7 @@ function ReleaseHeader({
               variant="default"
               size="lg"
               label="Release herunterladen"
-              startedLabel="Download gestartet"
+              startedLabel="Auftrag gestartet"
               start={(signal) =>
                 downloadRelease(
                   {

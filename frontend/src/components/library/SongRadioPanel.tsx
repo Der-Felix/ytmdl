@@ -55,7 +55,7 @@ export function SongRadioPanel() {
         <h3 className="text-xl font-semibold">Dein Song-Radio</h3>
         <p className="text-sm text-muted-foreground">
           Ein Mix aus deiner vorhandenen Musik: verwandte Künstler und Genres,
-          deine Favoriten und dein Hörverlauf. Ohne zusätzliche Downloads.
+          deine Favoriten und dein Hörverlauf. Ohne zusätzliche Aufträge.
           Kürzlich gehörte Songs rücken nach hinten.
         </p>
         <div className="flex flex-wrap gap-3 items-center">
