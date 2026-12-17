@@ -162,7 +162,7 @@ function ContinueListening() {
             {playing ? <PauseIcon /> : <PlayIcon className="fill-current" />}
             {playing ? 'Pause' : 'Weiterhören'}
           </Button>
-          <Button variant="outline" nativeButton={false} render={<Link href={paths.player()} />}>
+          <Button variant="outline" className="max-sm:flex-1" nativeButton={false} render={<Link href={paths.player()} />}>
             Zum Player
           </Button>
         </div>
@@ -250,7 +250,7 @@ function HistorySection({ state, onRetry }: { state: AsyncState<HistoryTrack[]>;
       {state.status === 'error' && <ErrorState error={state.error} onRetry={onRetry} className="py-8" />}
       {tracks.length > 0 && (
         <Panel className="p-2">
-          <ul className="grid gap-x-2 lg:grid-cols-2">
+          <ul className="@container/history grid grid-cols-1 gap-x-2 lg:grid-cols-2">
             {tracks.map((track, index) => (
               <li
                 key={track.id}
@@ -286,7 +286,7 @@ function HistorySection({ state, onRetry }: { state: AsyncState<HistoryTrack[]>;
                       <TrackArtistLink track={track} />
                     </span>
                   </span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{formatRelative(track.last_played_at)}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground @max-[17rem]/history:hidden">{formatRelative(track.last_played_at)}</span>
                 </div>
                 <TrackMenu track={track} className="relative" />
               </li>

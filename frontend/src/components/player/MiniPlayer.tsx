@@ -71,7 +71,7 @@ export function MiniPlayer() {
         <div className="flex min-w-0 items-center gap-2 sm:gap-3 lg:gap-3.5 flex-1 lg:flex-initial lg:w-72">
           <Link
             href={paths.player ? paths.player() : '/player'}
-            className="group relative shrink-0 overflow-hidden rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="mini-artwork group relative shrink-0 overflow-hidden rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             title="Now Playing öffnen"
           >
             <Cover
@@ -147,7 +147,7 @@ export function MiniPlayer() {
               variant="ghost"
               size="icon-sm"
               onClick={previous}
-              className="size-11 sm:size-9 sm:pointer-coarse:size-10 rounded-full text-foreground/80 hover:text-foreground hover:bg-secondary transition-colors"
+              className="mini-transport size-11 sm:size-9 sm:pointer-coarse:size-10 rounded-full text-foreground/80 hover:text-foreground hover:bg-secondary transition-colors"
               title="Vorheriger Titel / Neustart"
               aria-label="Vorheriger Titel"
             >
@@ -160,7 +160,7 @@ export function MiniPlayer() {
               size="icon"
               onClick={togglePlayPause}
               aria-busy={isBuffering || undefined}
-              className="size-11 rounded-full bg-primary text-primary-foreground shadow-md shadow-primary/20 hover:bg-primary/90 transition-colors duration-150"
+              className="mini-transport size-11 rounded-full bg-primary text-primary-foreground shadow-md shadow-primary/20 hover:bg-primary/90 transition-colors duration-150"
               title={isBuffering ? 'Wird geladen – anhalten' : isPlaying ? 'Pause' : 'Wiedergabe'}
               aria-label={isPlaying || isBuffering ? 'Pause' : 'Wiedergabe'}
             >
@@ -178,7 +178,7 @@ export function MiniPlayer() {
               variant="ghost"
               size="icon-sm"
               onClick={() => next(true)}
-              className="size-11 sm:size-9 sm:pointer-coarse:size-10 rounded-full text-foreground/80 hover:text-foreground hover:bg-secondary transition-colors"
+              className="mini-transport size-11 sm:size-9 sm:pointer-coarse:size-10 rounded-full text-foreground/80 hover:text-foreground hover:bg-secondary transition-colors"
               title="Nächster Titel"
               aria-label="Nächster Titel"
             >
@@ -239,7 +239,7 @@ export function MiniPlayer() {
             variant="ghost"
             size="icon-sm"
             onClick={() => setQueueOpen((prev) => !prev)}
-            className={`relative flex items-center justify-center size-11 sm:size-8 sm:pointer-coarse:size-10 rounded-lg transition-colors ${
+            className={`mini-transport relative flex items-center justify-center size-11 sm:size-8 sm:pointer-coarse:size-10 rounded-lg transition-colors ${
               queueOpen
                 ? 'text-primary bg-primary/15'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted'
