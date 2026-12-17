@@ -227,8 +227,7 @@ export function SubscriptionImportDialog({
                 <InfoIcon className="size-4 shrink-0 text-primary mt-0.5" />
                 <p className="leading-relaxed">
                   <strong>Sicherer zweistufiger Import:</strong> Beim Auswählen der Datei wird zuerst
-                  eine vollständige Vorschau erstellt. Es werden keine Downloads gestartet oder Jobs
-                  erzeugt.
+                  eine vollständige Vorschau erstellt. Dabei werden keine Aufträge angelegt oder gestartet.
                 </p>
               </div>
             </div>
@@ -307,7 +306,7 @@ export function SubscriptionImportDialog({
                 <div className="space-y-0.5">
                   <p className="text-sm font-semibold">Import erfolgreich angewendet</p>
                   <p className="text-xs text-success/80">
-                    Abonnements wurden aktualisiert. Bestehende Jobs und Downloads bleiben unverändert.
+                    Abonnements wurden aktualisiert. Bestehende Aufträge bleiben unverändert.
                   </p>
                 </div>
               </div>

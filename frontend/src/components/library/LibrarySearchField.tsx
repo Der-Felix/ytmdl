@@ -266,7 +266,7 @@ export function LibrarySearchField({
                         {artist.name}
                       </p>
                       <p className="text-xs text-muted-foreground truncate">
-                        {pluralize(artist.release_count, 'Release', 'Releases')} ·{' '}
+                        {pluralize(artist.release_count, 'Album', 'Alben')} ·{' '}
                         {pluralize(artist.track_count, 'Titel', 'Titel')}
                       </p>
                     </div>
@@ -281,7 +281,7 @@ export function LibrarySearchField({
             <div className="space-y-1">
               <div className="px-2 py-1 text-[0.7rem] font-semibold tracking-wider uppercase text-muted-foreground/80 flex items-center gap-1.5">
                 <Disc3Icon className="size-3" />
-                <span>Alben & Releases ({results.releases.length}{results.has_more?.releases && '+'})</span>
+                <span>Alben ({results.releases.length}{results.has_more?.releases && '+'})</span>
               </div>
               <div className="space-y-0.5">
                 {results.releases.map((release) => (
@@ -395,8 +395,8 @@ export function LibrarySearchField({
                                 playerActions.addToQueue(track)
                               }}
                               className="size-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
-                              title="Zur Queue hinzufügen"
-                              aria-label="Zur Queue hinzufügen"
+                              title="Zur Warteschlange hinzufügen"
+                              aria-label="Zur Warteschlange hinzufügen"
                             >
                               <ListPlus className="size-3.5" />
                             </button>

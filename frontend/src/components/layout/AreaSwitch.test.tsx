@@ -52,7 +52,7 @@ describe('AreaSwitch', () => {
     render(<AreaSwitch area="listen" activeDownloads={1643} />)
     const download = screen.getByRole('link', { name: /Laden/ })
     expect(download.textContent).toContain('1.643')
-    expect(download.textContent).toContain('1.643 offene Downloads')
+    expect(download.textContent).toContain('1.643 offene Aufträge')
   })
 
   it('shows no count while the user is in Laden or nothing is open', () => {

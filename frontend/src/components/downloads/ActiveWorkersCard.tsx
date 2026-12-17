@@ -34,7 +34,7 @@ export function ActiveWorkersCard({ workers, className }: ActiveWorkersCardProps
           <ArrowDownToLineIcon className="size-8 stroke-[1.25] text-muted-foreground/50 mb-2" />
           <p className="text-sm font-medium text-foreground/80">Keine Downloads in Bearbeitung</p>
           <p className="text-xs text-muted-foreground max-w-sm mt-0.5">
-            Wartende Downloads werden automatisch gestartet, sobald freie Worker-Kapazität verfügbar ist.
+            Sobald die Voraussetzungen erfüllt sind, werden wartende Titel automatisch verarbeitet.
           </p>
         </div>
       ) : (

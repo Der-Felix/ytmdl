@@ -421,8 +421,8 @@ export function Subscriptions() {
             title="Noch keine Abonnements"
             description={
               isAdmin
-                ? 'Öffne einen Künstler unter Entdecken und abonniere ihn, um seine Diskografie im Blick zu behalten.'
-                : 'Abonnements legt ein Administrator an. Unter Entdecken findest du Künstler und ihre Diskografie.'
+                ? 'Öffne einen Künstler über die Suche und abonniere ihn, um seine Diskografie im Blick zu behalten.'
+                : 'Abonnements legt ein Administrator an. Über die Suche findest du Künstler und ihre Diskografie.'
             }
             action={
               <div className="flex items-center gap-2">
@@ -503,16 +503,16 @@ export function Subscriptions() {
 
               {/* Auto Download filter */}
               <select
-                aria-label="Nach Auto-Download filtern"
+                aria-label="Nach automatischen Downloads filtern"
                 value={autoDownloadFilter}
                 onChange={(e) =>
                   setAutoDownloadFilter(e.target.value as 'all' | 'on' | 'off')
                 }
                 className="h-9 rounded-xl border border-border bg-background px-2.5 text-xs text-foreground focus-ring"
               >
-                <option value="all">Auto-Download: Alle</option>
-                <option value="on">Auto-Download: Aktiviert</option>
-                <option value="off">Auto-Download: Deaktiviert</option>
+                <option value="all">Automatische Downloads: Alle</option>
+                <option value="on">Automatische Downloads: Aktiviert</option>
+                <option value="off">Automatische Downloads: Deaktiviert</option>
               </select>
 
               {/* Provider filter */}
@@ -830,7 +830,7 @@ function AppearancesChoice({
         <option value="never">Nie laden</option>
       </select>
       <p id="sub-appearances-help" className="text-xs text-muted-foreground">
-        Lädt auch Releases anderer Künstler, an denen dieser Künstler beteiligt ist.
+        Lädt auch Alben anderer Künstler, an denen dieser Künstler beteiligt ist.
       </p>
     </div>
   )
@@ -920,7 +920,7 @@ function SubscriptionTableRow({
     // the server-wide setting. An older backend sends no effective value.
     const effective =
       subscription.effective_include_appearances ?? subscription.include_appearances !== false
-    const ownOnly = effective ? '' : ', nur eigene Releases'
+    const ownOnly = effective ? '' : ', nur eigene Alben'
     if (!f) return `Standard${ownOnly}`
     const active: string[] = []
     if (f.albums) active.push('Alben')
@@ -1028,7 +1028,7 @@ function SubscriptionTableRow({
             )}
             {subscription.auto_download && (
               <Badge variant="outline" className="text-[10px]">
-                Auto-Download
+                Automatische Downloads
               </Badge>
             )}
           </div>
@@ -1039,7 +1039,7 @@ function SubscriptionTableRow({
           {canManage ? (
             <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
               <Checkbox
-                aria-label={`Auto-Download für ${subscription.artist_name}`}
+                aria-label={`Automatische Downloads für ${subscription.artist_name}`}
                 checked={subscription.auto_download}
                 onCheckedChange={(checked) =>
                   onUpdate({ auto_download: checked === true })
@@ -1177,7 +1177,7 @@ function SubscriptionTableRow({
                     checked={editAutoDownload}
                     onCheckedChange={(checked) => setEditAutoDownload(checked === true)}
                   />
-                  Automatischer Download neuer Tracks
+                  Neue Titel automatisch herunterladen
                 </label>
               </div>
 
@@ -1189,7 +1189,7 @@ function SubscriptionTableRow({
 
               <div className="space-y-2">
                 <label htmlFor="sub-priority" className="text-xs font-medium text-foreground">
-                  Download-Priorität:
+                  Auftragspriorität:
                 </label>
                 <select
                   id="sub-priority"

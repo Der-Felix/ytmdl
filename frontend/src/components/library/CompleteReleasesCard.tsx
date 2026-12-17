@@ -100,9 +100,9 @@ function failedReasons(byCode: Record<string, number>): string {
 
 /** The lines that keep the figures explainable: what was left alone and why. */
 function explanations(result: CompleteReleasesResult): string[] {
-  const lines = [`${pluralize(result.releases_examined, 'Release')} geprüft.`]
+  const lines = [`${pluralize(result.releases_examined, 'Album', 'Alben')} geprüft.`]
   if (result.held_tracks > 0) {
-    lines.push(`${pluralize(result.held_tracks, 'Song')} ${result.held_tracks === 1 ? 'liegt' : 'liegen'} schon im richtigen Release.`)
+    lines.push(`${pluralize(result.held_tracks, 'Song')} ${result.held_tracks === 1 ? 'liegt' : 'liegen'} schon im richtigen Album.`)
   }
   if (result.unknown_tracks > 0) {
     lines.push(
@@ -112,12 +112,12 @@ function explanations(result: CompleteReleasesResult): string[] {
   if (result.releases_failed > 0) {
     const reasons = failedReasons(result.failed_by_code)
     lines.push(
-      `${pluralize(result.releases_failed, 'Release')} ${result.releases_failed === 1 ? 'konnte' : 'konnten'} nicht geprüft werden${reasons ? `: ${reasons}` : ''}.`,
+      `${pluralize(result.releases_failed, 'Album', 'Alben')} ${result.releases_failed === 1 ? 'konnte' : 'konnten'} nicht geprüft werden${reasons ? `: ${reasons}` : ''}.`,
     )
   }
   if (result.releases_without_source > 0) {
     lines.push(
-      `${pluralize(result.releases_without_source, 'Release')} ohne Provider-Kennung ${result.releases_without_source === 1 ? 'wurde' : 'wurden'} ausgelassen.`,
+      `${pluralize(result.releases_without_source, 'Album', 'Alben')} ohne Provider-Kennung ${result.releases_without_source === 1 ? 'wurde' : 'wurden'} ausgelassen.`,
     )
   }
   return lines
@@ -208,13 +208,13 @@ export function CompleteReleasesCard({ isAdmin, refreshMs = REFRESH_MS }: Comple
       setApplied(result)
       if (result.failed_jobs > 0) {
         notifyError(
-          'Nicht alle Releases wurden eingereiht',
-          `${pluralize(result.failed_jobs, 'Release')} fehlen noch. Auffüllen lässt sich erneut starten.`,
+          'Nicht alle Alben wurden eingereiht',
+          `${pluralize(result.failed_jobs, 'Album', 'Alben')} fehlen noch. Auffüllen lässt sich erneut starten.`,
         )
       } else {
         notifySuccess(
           'Auffüllen gestartet',
-          `${pluralize(result.queued_jobs, 'Auftrag', 'Aufträge')} unter Downloads eingereiht.`,
+          `${pluralize(result.queued_jobs, 'Auftrag', 'Aufträge')} eingereiht.`,
         )
       }
       setConfirmOpen(false)
@@ -290,21 +290,21 @@ export function CompleteReleasesCard({ isAdmin, refreshMs = REFRESH_MS }: Comple
       </div>
 
       <p className="text-muted-foreground">
-        Legt Songs, die schon in der Bibliothek liegen, als Kopie auch in die anderen Releases, auf denen sie
+        Legt Songs, die schon in der Bibliothek liegen, als Kopie auch in die anderen Alben, auf denen sie
         erscheinen. So zeigen Medienserver vollständige Alben; heruntergeladen wird dabei nichts.
       </p>
 
       {!status.setting_enabled && (
         <p className="text-muted-foreground">
-          „Alben vollständig halten“ ist ausgeschaltet: Auffüllen funktioniert hier trotzdem, neue Downloads halten
-          Releases aber nicht vollständig.
+          „Alben vollständig halten“ ist ausgeschaltet: Auffüllen funktioniert hier trotzdem, neue Aufträge halten
+          Alben aber nicht vollständig.
         </p>
       )}
 
       {view === 'scanning' && (
         <div className="space-y-1.5">
           <div className="flex justify-between gap-3 text-muted-foreground text-[11px]">
-            <span>Prüft Releases …</span>
+            <span>Prüft Alben …</span>
             <span className="figures">
               {status.progress.total > 0
                 ? `${formatNumber(status.progress.done)} / ${formatNumber(status.progress.total)}`
@@ -341,7 +341,7 @@ export function CompleteReleasesCard({ isAdmin, refreshMs = REFRESH_MS }: Comple
         <div className="space-y-1">
           <p className="flex items-center gap-1.5 font-medium text-foreground">
             <CircleCheckIcon className="size-4 shrink-0 text-success" aria-hidden="true" />
-            Keine Kopien nötig: Alle Releases enthalten die Songs, die in der Bibliothek liegen.
+            Keine Kopien nötig: Alle Alben enthalten die Songs, die in der Bibliothek liegen.
           </p>
           <Explanations result={result} />
         </div>
@@ -352,12 +352,12 @@ export function CompleteReleasesCard({ isAdmin, refreshMs = REFRESH_MS }: Comple
           <p className="flex items-center gap-1.5 font-medium text-foreground">
             <CircleCheckIcon className="size-4 shrink-0 text-success" aria-hidden="true" />
             {applied
-              ? `${pluralize(applied.queued_jobs, 'Auftrag', 'Aufträge')} unter Downloads eingereiht.`
-              : 'Die Aufträge wurden unter Downloads eingereiht.'}
+              ? `${pluralize(applied.queued_jobs, 'Auftrag', 'Aufträge')} eingereiht.`
+              : 'Die Aufträge wurden eingereiht.'}
           </p>
           {applied && applied.already_queued > 0 && (
             <p className="text-muted-foreground">
-              {pluralize(applied.already_queued, 'Release')} {applied.already_queued === 1 ? 'hatte' : 'hatten'} schon
+              {pluralize(applied.already_queued, 'Album', 'Alben')} {applied.already_queued === 1 ? 'hatte' : 'hatten'} schon
               einen offenen Auftrag.
             </p>
           )}
@@ -419,15 +419,15 @@ export function CompleteReleasesCard({ isAdmin, refreshMs = REFRESH_MS }: Comple
         >
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Releases auffüllen?</DialogTitle>
+              <DialogTitle>Alben auffüllen?</DialogTitle>
               <DialogDescription>
-                Für {pluralize(result.releases_incomplete, 'Release')} werden{' '}
+                Für {pluralize(result.releases_incomplete, 'Album', 'Alben')} werden{' '}
                 {pluralize(result.copies, 'Datei', 'Dateien')} angelegt, zusammen etwa {formatBytes(result.bytes)}.
                 Es sind Kopien von Songs, die schon in der Bibliothek liegen.
               </DialogDescription>
             </DialogHeader>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Die Kopien erscheinen als Aufträge unter Downloads und lassen sich dort abbrechen.
+              Du kannst die Kopien unter „Downloads“ abbrechen.
             </p>
             {tooBig && result.free_bytes !== undefined && (
               <p className="flex items-start gap-2 text-xs leading-relaxed text-warning">
@@ -470,7 +470,7 @@ function ScanResult({
   expiresAt?: string
 }) {
   const figures: Array<{ label: string; value: string; warn?: boolean }> = [
-    { label: 'Unvollständige Releases', value: formatNumber(result.releases_incomplete) },
+    { label: 'Unvollständige Alben', value: formatNumber(result.releases_incomplete) },
     { label: 'Kopien anzulegen', value: formatNumber(result.copies) },
     { label: 'Benötigter Platz', value: formatBytes(result.bytes) },
     {
@@ -517,11 +517,11 @@ function ScanResult({
 
       <details className="group rounded-lg border border-border/60">
         <summary className="cursor-pointer rounded-lg px-3 py-2 font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-ring max-sm:py-3">
-          Betroffene Releases ({formatNumber(result.releases_incomplete)})
+          Betroffene Alben ({formatNumber(result.releases_incomplete)})
         </summary>
         <div className="border-t border-border/60">
           <p className="px-3 py-2 text-[11px] text-muted-foreground">
-            „7 von 12“: so viele Songs liegen schon im Release. „+3“: so viele Kopien kommen dazu.
+            „7 von 12“: so viele Songs liegen schon im Album. „+3“: so viele Kopien kommen dazu.
           </p>
           <ul className="max-h-64 overflow-y-auto divide-y divide-border border-t border-border/60">
             {result.releases.map((release) => (
@@ -545,7 +545,7 @@ function ScanResult({
           {result.releases_truncated && (
             <p className="border-t border-border/60 px-3 py-2 text-muted-foreground">
               Angezeigt werden {formatNumber(result.releases.length)} von{' '}
-              {formatNumber(result.releases_incomplete)} Releases. Auffüllen erfasst alle.
+              {formatNumber(result.releases_incomplete)} Alben. Auffüllen erfasst alle.
             </p>
           )}
         </div>

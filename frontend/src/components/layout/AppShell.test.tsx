@@ -226,8 +226,8 @@ describe('AppShell areas', () => {
 
   it('lists the download entries, in order, plus administration in Laden', () => {
     expect(sidebarLabels({ name: 'downloads' })).toEqual([
+      'Übersicht',
       'Suche',
-      'Entdecken',
       'Downloads',
       'Abonnements',
       'Benutzerverwaltung',
@@ -243,7 +243,7 @@ describe('AppShell areas', () => {
   it('shows the last area on a neutral page', () => {
     saveArea('download')
     const labels = sidebarLabels({ name: 'profile' })
-    expect(labels[0]).toBe('Suche')
+    expect(labels[0]).toBe('Übersicht')
     const switches = screen.getAllByRole('navigation', { name: 'Bereich' })
     for (const area of switches) {
       expect(within(area).getByRole('link', { name: /Laden/ }).getAttribute('aria-current')).toBe('true')

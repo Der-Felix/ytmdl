@@ -48,7 +48,7 @@ export function TrashPanel() {
       <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-2">
         <h3 className="font-semibold">Dein Papierkorb</h3>
         <p className="text-sm text-muted-foreground">
-          Entfernte Duplikate bleiben sieben Tage mit Audio und Lyrics auf dem
+          Entfernte Duplikate bleiben sieben Tage mit Audio und Songtext auf dem
           Server erhalten. Danach werden sie automatisch endgültig gelöscht.
           Wiederherstellen bringt Favoriten und Zuordnungen zu noch vorhandenen
           Playlists zurück; neu hinzugefügte Titel bleiben erhalten.

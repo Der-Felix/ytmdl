@@ -74,7 +74,11 @@ describe('Für dich', () => {
   })
 
   it('renders the mixes as cards and plays one directly', async () => {
-    mixes = [mix('genre-1', 'genre', 'Dein Mix 1', { genre: 'Rock' }), mix('on_repeat', 'on_repeat', 'In Dauerschleife')]
+    mixes = [
+      mix('genre-1', 'genre', 'Dein Mix 1', { genre: 'Rock' }),
+      mix('on_repeat', 'on_repeat', 'In Dauerschleife'),
+      mix('unheard', 'unheard', 'Noch nicht gehört'),
+    ]
     detail = { ...mixes[0]!, tracks }
     render(<ForYou />)
     const card = (await screen.findByText('Dein Mix 1')).closest('article')!
@@ -82,8 +86,13 @@ describe('Für dich', () => {
     expect(within(card).getByText('12 Titel')).toBeTruthy()
     expect(card.querySelectorAll('img').length).toBe(4)
     expect(within(card).getByRole('link').getAttribute('href')).toBe('/mixes/genre-1')
-    expect(screen.getByRole('heading', { name: 'Deine Mixe' })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Aus deinem Hören' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Für dich gemacht' })).toBeTruthy()
+    const personal = screen.getByRole('region', { name: 'Für dich gemacht' })
+    expect(within(personal).getAllByRole('article')).toHaveLength(2)
+    expect(within(personal).getByText('In Dauerschleife')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Entdecken' })).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Entdecken' })).getByText('Noch nicht gehört')).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Rückblick' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Dein Mix 1 abspielen' }))
     await waitFor(() => expect(playAlbum).toHaveBeenCalledTimes(1))
     expect(playAlbum.mock.calls[0]![0].map((t) => t.id)).toEqual(tracks.map((t) => t.id))
