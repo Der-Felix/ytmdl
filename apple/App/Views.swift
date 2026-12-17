@@ -1007,7 +1007,7 @@ struct ArtistListView: View {
         }.navigationTitle("Künstler")
         #if os(tvOS)
         // Beside the letters, the list would leave the bar's title behind its rows.
-        .toolbar(whole ? .hidden : .automatic, for: .navigationBar)
+        .toolbar(whole && list.phase == .ready && list.count > 0 ? .hidden : .automatic, for: .navigationBar)
         #endif
         .shows(Self.query, in: list, model: model)
         .task(id: whole) { if !whole && artists.isEmpty { await load() } }

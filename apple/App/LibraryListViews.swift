@@ -82,14 +82,15 @@ struct LibraryWindowFailure<Item: LibraryItem>: View {
     var position = ScrollPosition(edge: .top)
     private(set) var lines = LineWindow()
     @ObservationIgnored fileprivate var top: CGFloat = 0
-    @ObservationIgnored fileprivate var height: CGFloat = 1
+    /// Nil until lines are there: a page without them scrolls by itself.
+    @ObservationIgnored fileprivate var height: CGFloat?
     @ObservationIgnored private var offset: CGFloat = 0
     /// While a jump takes place, positions of before still come in.
     @ObservationIgnored private var settling: Task<Void, Never>?
     func jump(to line: Int) {
         // With lines of one height, the place is known without building them.
         lines.jump(to: line)
-        show(at: top + CGFloat(line - lines.lower) * height)
+        show(at: top + CGFloat(line - lines.lower) * (height ?? 1))
     }
     func reset() {
         settling?.cancel(); settling = nil
@@ -106,8 +107,11 @@ struct LibraryWindowFailure<Item: LibraryItem>: View {
     }
     fileprivate func moved(to offset: CGFloat) {
         self.offset = offset
-        guard settling == nil else { return }
-        let shift = lines.moved(to: lines.lower + Int((offset - top) / height))
+        guard settling == nil, let height else { return }
+        // Only a change is set: every other one would build the lines again.
+        var next = lines
+        let shift = next.moved(to: lines.lower + Int((offset - top) / height))
+        if next != lines { lines = next }
         // What is on screen stays where it is.
         if shift != 0 { show(at: offset + CGFloat(shift) * height) }
     }
@@ -128,7 +132,9 @@ struct TVLines<Line: View>: View {
                 line(row).frame(height: height, alignment: .top)
             }
         }
-        .onChange(of: height, initial: true) { scroll.height = height }
+        .onAppear { scroll.height = height }
+        .onChange(of: height) { scroll.height = height }
+        .onDisappear { scroll.height = nil }
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(TVLinesScroll.page)).minY } action: { scroll.top = $0 }
     }
 }

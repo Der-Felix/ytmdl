@@ -489,7 +489,7 @@ struct AppNotice: Identifiable, Equatable, Sendable {
             if LibraryText.fold(value).unicodeScalars.count > 2 { localLibrary.searched(in: ContinuousClock.now - started) }
             return found
         }
-        catch let error as SQLiteError { localLibrary.readingFailed(error); return nil }
+        catch let error as SQLiteError { localLibrary.readingFailed(error, of: reader); return nil }
     }
     /// Not on the main thread, and cancelled with the task that asks.
     @concurrent private static func search(_ reader: LibraryReader, _ value: String) async throws -> SearchResults {

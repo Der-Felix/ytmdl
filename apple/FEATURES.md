@@ -1,4 +1,4 @@
-# Native listening preview 0.7.0 — build 48
+# Native listening preview 0.7.0 — build 49
 
 The native app is a player for an existing YTMDL library. Its version is independent
 of the server version. This preview does not promise full Spotify/Plexamp parity.

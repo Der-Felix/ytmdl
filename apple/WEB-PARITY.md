@@ -1,6 +1,6 @@
 # Web/App-Abgleich: Musik hören und Sammlungen verwalten
 
-Stand: 16. Dezember 2026, native Vorschau 0.7.0 (48). Die Abschnitte zu den Builds 34 bis 37
+Stand: 16. Dezember 2026, native Vorschau 0.7.0 (49). Die Abschnitte zu den Builds 34 bis 37
 beschreiben, was seit Build 32 dazukam; installiert ist auf dem iPhone weiterhin Build 32.
 Dies ist eine Funktionsprüfung, keine Freigabe als vollständiges oder fehlerfreies
 Stable-Release. Downloads vom Provider, Serververwaltung und Bibliothekswartung

@@ -1,4 +1,4 @@
-# Apple app handoff — preview 0.7.0, build 48
+# Apple app handoff — preview 0.7.0, build 49
 
 The Apple client arrived in `dev` with
 [PR #42](https://github.com/Der-Felix/ytmdl/pull/42) (merged 7 October 2026).

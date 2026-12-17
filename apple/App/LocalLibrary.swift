@@ -88,7 +88,7 @@ import YTMDLCore
         self.constrained = constrained ?? { NetworkCost.shared.constrained }
         #if !os(tvOS)
         let left = Self.markedCopies(in: root)
-        if !left.isEmpty { afterwards { _ in for url in left { try? FileManager.default.removeItem(at: url) } } }
+        if !left.isEmpty { afterwards { _ in for url in left { Self.delete(url) } } }
         if constrained == nil {
             NetworkCost.shared.onRelief = { [weak self] in
                 guard let self, phase == .waiting else { return }
@@ -148,8 +148,9 @@ import YTMDLCore
     }
     /// A list could not be read. Of a damaged copy nothing is used any more: the
     /// lists ask the server until the next run has fetched a new one.
-    func readingFailed(_ error: any Error) {
-        guard let failure = error as? SQLiteError, failure.isDamage, rows != nil else { return }
+    func readingFailed(_ error: any Error, of reader: LibraryReader) {
+        // A reader of before says nothing about the copy that replaced its own.
+        guard let failure = error as? SQLiteError, failure.isDamage, reader === rows || reader === lists || reader === search else { return }
         rows = nil; lists = nil; search = nil; info = nil; damaged = true; revision += 1
         sync()
     }
@@ -174,7 +175,13 @@ import YTMDLCore
     private static let mark = "signed-out"
     private static func markedCopies(in root: URL) -> [URL] {
         ((try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? [])
-            .filter { FileManager.default.fileExists(atPath: $0.appendingPathComponent(mark).path) }
+            .filter { $0.lastPathComponent.hasPrefix(mark) || FileManager.default.fileExists(atPath: $0.appendingPathComponent(mark).path) }
+    }
+    /// Under a name that says so first: the next start ends what was cut short.
+    private static func delete(_ directory: URL) {
+        let leaving = directory.deletingLastPathComponent().appendingPathComponent(mark + "-" + UUID().uuidString, isDirectory: true)
+        let moved = (try? FileManager.default.moveItem(at: directory, to: leaving)) != nil
+        try? FileManager.default.removeItem(at: moved ? leaving : directory)
     }
     /// After signing out: nothing of the library stays on the device. A copy that
     /// somebody signs in to meanwhile begins after this.
@@ -184,7 +191,7 @@ import YTMDLCore
         detach()
         afterwards { _ in
             await writer?.removeAll()
-            try? FileManager.default.removeItem(at: directory)
+            Self.delete(directory)
         }
         await ending?.value
     }
@@ -256,6 +263,8 @@ import YTMDLCore
         let info = file == nil ? nil : try await writer.info()
         let changes = await writer.changes
         guard !Task.isCancelled, self.writer === writer else { return }
+        // Found while this run was on its way: the next one fetches a new copy.
+        guard !damaged else { return }
         self.info = info
         guard let file else { return }
         if rows?.url != file {
