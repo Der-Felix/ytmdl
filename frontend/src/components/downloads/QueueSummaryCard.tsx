@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   AlertTriangleIcon,
   ClockIcon,
+  ChevronDownIcon,
   GaugeIcon,
   ListMusicIcon,
   Loader2Icon,
@@ -24,6 +25,8 @@ import type { QueueSummary } from '@/types/api'
 interface QueueSummaryCardProps {
   summary: QueueSummary
   className?: string
+  expanded?: boolean
+  onToggleDetails?: () => void
   /** Shows the queue-wide actions (probe now, requeue blocked failures); admins only. */
   canManage?: boolean
   /** Called after an action changed the queue, so the summary is reloaded. */
@@ -37,6 +40,8 @@ export function QueueSummaryCard({
   summary,
   className,
   canManage = false,
+  expanded = true,
+  onToggleDetails,
   onChanged,
   timeZone,
   now,
@@ -97,12 +102,26 @@ export function QueueSummaryCard({
   }
 
   return (
-    <Panel className={cn('p-4 space-y-4 sm:p-5', className)}>
+    <Panel className={cn('flex flex-col gap-3 p-3 lg:gap-4 lg:p-5', className)}>
       <PanelHeader
-        className="flex-col gap-2 sm:flex-row"
+        className="flex-wrap items-center gap-2"
         title={
           <div className="flex items-center gap-2">
-            <span className="font-heading font-semibold">Deine Warteschlange</span>
+            <span className="font-heading font-semibold max-lg:sr-only">Deine Warteschlange</span>
+            {onToggleDetails && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="px-1 lg:hidden"
+                aria-label="Details zu den Downloads"
+                aria-expanded={expanded}
+                aria-controls="queue-metrics queue-preview"
+                onClick={onToggleDetails}
+              >
+                Details
+                <ChevronDownIcon className={cn('size-4', expanded && 'rotate-180')} />
+              </Button>
+            )}
           </div>
         }
         action={
@@ -185,7 +204,7 @@ export function QueueSummaryCard({
       {/* Primary KPI Grid */}
       {/* Five columns only from xl: beside the sidebar at lg the labels
           ("In Bearbeitung", "Wiederholung geplant") would wrap. */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <div id="queue-metrics" className={cn('grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5', expanded ? 'grid' : 'hidden lg:grid')}>
         {/* Open Tracks */}
         <div className="rounded-lg border border-border/50 bg-muted p-3">
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">

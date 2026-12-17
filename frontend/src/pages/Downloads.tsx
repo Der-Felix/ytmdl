@@ -4,6 +4,7 @@ import {
   CheckCircle2Icon,
   ClockIcon,
   DownloadIcon,
+  EllipsisIcon,
   Loader2Icon,
   PauseCircleIcon,
   PlayCircleIcon,
@@ -54,6 +55,8 @@ const PAGE_SIZE = 20
 
 function Downloads({ jobId }: DownloadsPageProps) {
   const { isAdmin } = useAuth()
+  const [managing, setManaging] = useState(false)
+  const [showDetails, setShowDetails] = useState(false)
   const { params } = useLocation()
   const navigate = useNavigate()
 
@@ -183,33 +186,23 @@ function Downloads({ jobId }: DownloadsPageProps) {
   ]
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 lg:gap-6">
+      <header className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
         <div className="space-y-1">
           <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
             Downloads
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="hidden text-sm text-muted-foreground lg:block">
             Fortschritt verfolgen, Wartezeiten verstehen und fehlgeschlagene Tracks prüfen.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-          {isAdmin && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setCleanupOpen(true)}
-              title="Bereinigt alte Verlaufsdaten aus der Warteschlange"
-            >
-              <Trash2Icon className="size-3.5" />
-              Verlauf bereinigen
-            </Button>
-          )}
-
+        <div className="ml-auto flex items-center gap-2">
           <Button
             variant="outline"
             size="sm"
+            aria-label="Aktualisieren"
+            className="max-lg:size-10 max-lg:p-0"
             onClick={() => {
               reload()
               reloadSummary()
@@ -222,14 +215,43 @@ function Downloads({ jobId }: DownloadsPageProps) {
                 (state.status === 'loading' || summaryRefreshing) && 'animate-spin',
               )}
             />
-            Aktualisieren
+            <span className="hidden lg:inline">Aktualisieren</span>
           </Button>
+          {isAdmin && (
+            <Button
+              variant="outline"
+              size="icon"
+              className="lg:hidden"
+              aria-label="Verwalten"
+              aria-expanded={managing}
+              aria-controls="download-management"
+              onClick={() => setManaging(!managing)}
+            >
+              <EllipsisIcon />
+            </Button>
+          )}
         </div>
+        {isAdmin && (
+          <div
+            id="download-management"
+            className={cn('max-lg:w-full', !managing && 'hidden lg:block')}
+          >
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCleanupOpen(true)}
+              title="Bereinigt alte Verlaufsdaten aus der Warteschlange"
+            >
+              <Trash2Icon className="size-3.5" />
+              Verlauf bereinigen
+            </Button>
+          </div>
+        )}
       </header>
 
       {/* Live Queue ETA and Worker Previews */}
       {summary && (
-        <section aria-label="Warteschlangen-Status und Vorschau" className="space-y-4">
+        <section aria-label="Warteschlangen-Status und Vorschau" className="flex flex-col gap-4">
           {summaryState.status === 'error' && (
             <div role="status" className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-warning/30 bg-warning/10 px-4 py-2.5 text-xs text-warning">
               <div className="flex items-start sm:items-center gap-2 min-w-0">
@@ -246,10 +268,16 @@ function Downloads({ jobId }: DownloadsPageProps) {
               </Button>
             </div>
           )}
-          <QueueSummaryCard summary={summary} canManage={isAdmin} onChanged={reloadSummary} />
+          <QueueSummaryCard
+            summary={summary}
+            canManage={isAdmin}
+            onChanged={reloadSummary}
+            expanded={showDetails}
+            onToggleDetails={() => setShowDetails(!showDetails)}
+          />
 
           {/* Side by side from xl; narrower, the card titles would wrap unevenly. */}
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <div id="queue-preview" className={cn('grid-cols-1 gap-4 xl:grid-cols-2', showDetails ? 'grid' : 'hidden lg:grid')}>
             <ActiveWorkersCard workers={summary.current} />
             <NextUpCard jobs={summary.next} />
           </div>
@@ -275,9 +303,9 @@ function Downloads({ jobId }: DownloadsPageProps) {
       )}
 
       {/* Filter Toolbar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-3">
+      <div className="flex flex-col gap-1.5 border-b border-border pb-2 sm:gap-3 sm:pb-3 lg:flex-row lg:items-center lg:justify-between">
         {/* Status Tabs */}
-        <div role="group" aria-label="Status" className="flex flex-wrap items-center gap-1.5 py-1">
+        <div role="group" aria-label="Status" className="flex flex-wrap items-center gap-1 sm:gap-1.5 sm:py-1">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.key
             return (
@@ -288,7 +316,7 @@ function Downloads({ jobId }: DownloadsPageProps) {
                 onClick={() => updateUrl({ view: tab.key, page: 1 })}
                 className={cn(
                   // A fixed height: tabs with a count badge are no taller than those without.
-                  'focus-ring flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors',
+                  'focus-ring flex h-9 items-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors max-sm:[&>svg]:hidden sm:h-8 sm:gap-1.5 sm:px-3',
                   isActive
                     ? 'bg-primary text-primary-foreground shadow-sm'
                     : 'text-muted-foreground hover:bg-muted hover:text-foreground',
@@ -378,7 +406,7 @@ function Downloads({ jobId }: DownloadsPageProps) {
       )}
 
       {state.status === 'success' && filteredJobs.length > 0 && (
-        <div className="space-y-4">
+        <div className="space-y-2 sm:space-y-4">
           {meta?.total !== undefined && (
             <p className="text-xs text-muted-foreground">{formatNumber(meta.total)} {meta.total === 1 ? 'Auftrag' : 'Aufträge'} in dieser Ansicht{meta.total > PAGE_SIZE ? ` · Seite ${formatNumber(page)}` : ''}</p>
           )}
