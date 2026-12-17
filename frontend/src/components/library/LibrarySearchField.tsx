@@ -32,6 +32,7 @@ import type {
 export interface LibrarySearchFieldProps {
   defaultValue?: string
   placeholder?: string
+  describedBy?: string
   onSearchSubmit?: (query: string) => void
   onClear?: () => void
   autoFocus?: boolean
@@ -41,6 +42,7 @@ export interface LibrarySearchFieldProps {
 export function LibrarySearchField({
   defaultValue = '',
   placeholder = 'Bibliothek durchsuchen (Künstler, Alben, Titel)...',
+  describedBy,
   onSearchSubmit,
   onClear,
   autoFocus,
@@ -187,6 +189,7 @@ export function LibrarySearchField({
             onChange={(e) => handleInputChange(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
+            aria-describedby={describedBy}
             aria-label="Bibliothek durchsuchen"
             aria-expanded={isOpen}
             className={cn(

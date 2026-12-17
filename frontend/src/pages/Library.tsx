@@ -103,6 +103,18 @@ export function Library() {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const managing = view === 'maintenance' || view === 'tools'
 
+  // Count only filters the visible list uses. Ordering is independent.
+  const activeFilters = [
+    filters.q,
+    filters.genre || filters.genreMissing,
+    view !== 'artists' && filters.year !== undefined,
+    view !== 'artists' && filters.artistId,
+    view === 'releases' && filters.type,
+    view === 'tracks' && filters.lyrics,
+    view === 'tracks' && filters.favorite,
+    view === 'tracks' && filters.releaseId,
+  ].filter(Boolean).length
+
   // Decided once for every list the address leads to.
   const [opening, setOpening] = useState(() => ({ key: listKey, position: openingOf(params) }))
   if (opening.key !== listKey) setOpening({ key: listKey, position: openingOf(params) })
@@ -326,6 +338,7 @@ export function Library() {
         <LibrarySearchField
           defaultValue={currentQ}
           placeholder="Bibliothek durchsuchen"
+          describedBy="library-search-hint"
           onSearchSubmit={(q) => {
             setView('tracks')
             updateUrl({ view: 'tracks', q: q || undefined })
@@ -334,6 +347,9 @@ export function Library() {
             updateUrl({ q: undefined })
           }}
         />
+        <p id="library-search-hint" className="mt-1 px-1 text-xs text-muted-foreground">
+          Nach Künstler, Album, Titel oder ISRC suchen
+        </p>
       </div>
 
       <div className="flex items-center gap-1 border-b border-border pb-2 sm:gap-2">
@@ -346,32 +362,38 @@ export function Library() {
             key={key}
             variant={view === key ? 'default' : 'ghost'}
             size="sm"
-            className="min-w-0 flex-1 px-1 sm:flex-none sm:px-3"
+            className="h-auto min-h-10 min-w-0 flex-1 flex-col gap-0.5 px-1 py-1 sm:flex-row sm:gap-1.5 lg:flex-none lg:px-3"
             aria-label={count === undefined ? label : `${label} (${formatNumber(count)})`}
             aria-pressed={view === key}
             onClick={() => handleTabChange(key)}
           >
-            <Icon className="hidden sm:block" />
+            <Icon className="hidden lg:block" />
             {label}
+            {count !== undefined && <span className="figures text-xs">{formatNumber(count)}</span>}
           </Button>
         ))}
         {!managing && (
           <Button
-            variant={filtersOpen ? 'accent' : 'outline'}
+            variant={filtersOpen || activeFilters ? 'accent' : 'outline'}
             size="sm"
-            className="ml-auto w-10 px-0 sm:w-auto sm:px-3 lg:hidden"
-            aria-label="Filter und Sortierung"
+            className="relative ml-auto w-10 px-0 sm:w-auto sm:px-3 lg:hidden"
+            aria-label={activeFilters ? `Filter und Sortierung, ${activeFilters} aktiv` : 'Filter und Sortierung'}
             aria-expanded={filtersOpen}
             onClick={() => setFiltersOpen(!filtersOpen)}
           >
             <SlidersHorizontalIcon />
             <span className="hidden sm:inline">Filter</span>
+            {activeFilters > 0 && (
+              <span className="figures absolute -top-1.5 -right-1 grid size-5 place-items-center rounded-full bg-primary text-xs text-primary-foreground">
+                {activeFilters}
+              </span>
+            )}
           </Button>
         )}
       </div>
       {managing && <h2 className="font-heading text-lg font-semibold">{view === 'tools' ? 'Werkzeuge' : 'Wartung'}</h2>}
       {!managing && (
-        <div className={`flex flex-wrap items-center gap-3 ${!filtersOpen && !currentGenre && !currentGenreMissing && !genreError ? 'max-lg:hidden' : ''}`}>
+        <div className={`flex flex-wrap items-center gap-3 ${!filtersOpen && !activeFilters && !genreError ? 'max-lg:hidden' : ''}`}>
           <label className="hidden min-w-0 items-center gap-2 text-sm text-muted-foreground group-data-[filters-open=true]/library:flex lg:flex">
             Genre
             <select aria-label="Genre" className="min-w-0 max-w-64 rounded-lg border border-border bg-background px-3 py-2 text-foreground"
@@ -386,6 +408,18 @@ export function Library() {
             </select>
           </label>
           {(currentGenre || currentGenreMissing) && <Button variant="ghost" size="sm" className="min-w-0 max-w-full" aria-label="Genre zurücksetzen" onClick={() => updateUrl({ genre: undefined, genre_missing: undefined })}><span className="truncate">{currentGenre || 'Ohne Genre'}</span> <X aria-hidden className="size-3" /></Button>}
+          {activeFilters > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => updateUrl({
+                q: undefined, genre: undefined, genre_missing: undefined, type: undefined,
+                year: undefined, lyrics: undefined, favorite: undefined, artist: undefined, release: undefined,
+              })}
+            >
+              Filter zurücksetzen
+            </Button>
+          )}
           {genreError && <p role="status" className="text-xs text-muted-foreground">{genreError}</p>}
         </div>
       )}

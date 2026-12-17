@@ -21,6 +21,8 @@ export async function check(page) {
     assert(cover.y + Math.min(100, cover.height) < player.y, 'Album vom Player verdeckt bei ' + width + ' px')
     for (const name of ['Alben (4)', 'Titel (48)', 'Künstler (5)']) {
       const tab = await page.getByRole('button', { name, exact: true }).first().boundingBox()
+      const button = page.getByRole('button', { name, exact: true }).first()
+      assert((await button.innerText()).includes(name.match(/\d+/)[0]), 'Anzahl fehlt im Reiter')
       assert(tab.x >= 0 && tab.x + tab.width <= width)
     }
     const filter = page.getByRole('button', { name: 'Filter und Sortierung' })
@@ -29,6 +31,16 @@ export async function check(page) {
     await page.getByRole('combobox', { name: 'Sortierung' }).waitFor()
     await filter.click()
     assert.equal(await filter.getAttribute('aria-expanded'), 'false')
+    await page.getByText(/Nach Künstler, Album, Titel oder ISRC/).waitFor()
+    await filter.click()
+    await page.getByRole('combobox', { name: 'Genre' }).selectOption('genre:Pop')
+    await page.getByRole('button', { name: 'Album', exact: true }).click()
+    await filter.click()
+    assert.equal((await filter.innerText()).trim().slice(-1), '2')
+    const reset = page.getByRole('button', { name: 'Filter zurücksetzen', exact: true })
+    await reset.click()
+    await reset.waitFor({ state: 'hidden' })
+    assert.equal(await filter.getAttribute('aria-label'), 'Filter und Sortierung')
     const manage = page.getByRole('button', { name: 'Verwalten', exact: true })
     await manage.click()
     for (const name of ['Scan', 'Kompatibilität', 'Songtexte ergänzen', 'Werkzeuge', 'Wartung']) {

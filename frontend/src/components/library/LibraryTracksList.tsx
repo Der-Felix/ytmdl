@@ -66,6 +66,14 @@ interface LibraryTracksListProps {
   onMetadataUpdated: () => void
 }
 
+const songtextFilters = [
+  ['', 'Alle'],
+  ['available_synced', 'Synchronisiert'],
+  ['available_plain', 'Nur Text'],
+  ['instrumental', 'Instrumental'],
+  ['not_found', 'Nicht gefunden'],
+] as const
+
 /** The library's title list: filters, sorting, and every title in one long list. */
 export function LibraryTracksList({
   filters,
@@ -243,14 +251,8 @@ export function LibraryTracksList({
 
           <span className="text-muted-foreground/80 mx-1">·</span>
 
-          <span className="text-muted-foreground/80 mr-1">Lyrics:</span>
-          {[
-            ['', 'Alle'],
-            ['available_synced', 'Synced'],
-            ['available_plain', 'Plain'],
-            ['instrumental', 'Instrumental'],
-            ['not_found', 'Nicht gefunden'],
-          ].map(([value, label]) => (
+          <span className="text-muted-foreground/80 mr-1">Songtext:</span>
+          {songtextFilters.map(([value, label]) => (
             <Button
               key={value}
               variant={lyrics === value ? 'secondary' : 'ghost'}
@@ -298,8 +300,8 @@ export function LibraryTracksList({
             </FilterChip>
           )}
           {lyrics && (
-            <FilterChip removeLabel="Lyrics-Filter entfernen" onRemove={() => updateUrl({ lyrics: undefined })}>
-              <span>Lyrics: {lyrics}</span>
+            <FilterChip removeLabel="Songtext-Filter entfernen" onRemove={() => updateUrl({ lyrics: undefined })}>
+              <span>Songtext: {songtextFilters.find(([value]) => value === lyrics)?.[1] ?? 'Unbekannt'}</span>
             </FilterChip>
           )}
           {artistId && (
@@ -308,18 +310,10 @@ export function LibraryTracksList({
             </FilterChip>
           )}
           {releaseId && (
-            <FilterChip removeLabel="Release-Filter entfernen" onRemove={() => updateUrl({ release: undefined })}>
-              <span>Release gewählt</span>
+            <FilterChip removeLabel="Album-Filter entfernen" onRemove={() => updateUrl({ release: undefined })}>
+              <span>Album gewählt</span>
             </FilterChip>
           )}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-6 text-xs text-muted-foreground hover:text-accent-foreground px-1.5"
-            onClick={resetFilters}
-          >
-            Filter zurücksetzen
-          </Button>
         </div>
       )}
 
