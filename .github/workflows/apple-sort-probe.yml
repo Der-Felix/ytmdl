@@ -1,0 +1,70 @@
+name: Apple sort menu probe
+
+# One-off measurement for the tracks sort menu, never merged: the artist
+# list test after the test that precedes it in CI, in three app variants.
+on:
+  push:
+    branches: [probe/apple-sort-menu]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-sort-probe
+  cancel-in-progress: true
+
+jobs:
+  iphone:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        variant: [current, no-id, buttons]
+    name: iPhone sort menu ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Apply the variant
+        env:
+          YTMDL_VARIANT: ${{ matrix.variant }}
+        run: |
+          if [ "$YTMDL_VARIANT" != current ]; then git apply ".github/probe/$YTMDL_VARIANT.diff"; fi
+          git diff --stat
+      - name: Boot iPhone 18 Pro on iOS 27.2
+        timeout-minutes: 8
+        run: |
+          xcrun simctl list devices available --json > "$RUNNER_TEMP/sims.json"
+          python3 - "$RUNNER_TEMP/sims.json" > "$RUNNER_TEMP/sim.env" <<'PYTHON'
+          import json, sys
+          devices = json.load(open(sys.argv[1]))['devices']
+          d = next(d for r, ds in devices.items() if r.endswith('.iOS-27-2') for d in ds if d['name'] == 'iPhone 18 Pro')
+          print('YTMDL_TEST_SIM=' + d['udid'])
+          PYTHON
+          cat "$RUNNER_TEMP/sim.env" >> "$GITHUB_ENV"
+          source "$RUNNER_TEMP/sim.env"
+          xcrun simctl bootstatus "$YTMDL_TEST_SIM" -b > /dev/null
+      - name: Two tests in CI order
+        timeout-minutes: 15
+        run: |
+          python3 apple/Scripts/fixture-server.py --port 59583 --audit-failures > "$RUNNER_TEMP/fixture.log" 2>&1 &
+          trap 'kill %1' EXIT
+          for attempt in {1..20}; do curl --fail --silent http://127.0.0.1:59583/api/v1/health > /dev/null && break; sleep 1; done
+          set -o pipefail
+          xcodebuild -project apple/YTMDL.xcodeproj -scheme YTMDL-iOS -destination "platform=iOS Simulator,id=$YTMDL_TEST_SIM" -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO -collect-test-diagnostics never -parallel-testing-enabled NO test \
+            -only-testing:YTMDLUITests-iOS/PlayerUITests/testMiniPlayerRemainsReachableInPlaylistWithoutPlayback \
+            -only-testing:YTMDLUITests-iOS/PlayerUITests/testMobileArtistListTitlesAndGenresWithoutPlayback 2>&1 \
+            | tee "$RUNNER_TEMP/xcodebuild.log" \
+            | grep -E --line-buffered "Test Case .*(passed|failed)|\*\* TEST|error:|animations complete|Tap \"tracks-sort\"|Tap \"Titel\"" | sed -E 's#/[^ ]*/##g'
+      - name: Summarize
+        if: always()
+        timeout-minutes: 3
+        run: |
+          waits=$(grep -c "animations complete notification not received" "$RUNNER_TEMP/xcodebuild.log" || true)
+          artist=$(grep -oE "testMobileArtistListTitlesAndGenresWithoutPlayback\]' (passed|failed) \([0-9.]+ seconds\)" "$RUNNER_TEMP/xcodebuild.log" | grep -oE "(passed|failed) \([0-9.]+" | tr -d '(')
+          stalls=$(xcrun simctl spawn "$YTMDL_TEST_SIM" log show --last 30m --style compact --predicate 'subsystem == "org.ytmdl.player" AND category == "main-thread"' 2>/dev/null | grep -oE "blocked for [0-9]+ ms" | awk '{n++; if ($3>m) m=$3} END {printf "%d stalls over 1 s, longest %d ms", n, m}')
+          echo "::notice::Artist test: ${artist:-unknown} s; idle waits of 60 s: $waits; main thread: $stalls"

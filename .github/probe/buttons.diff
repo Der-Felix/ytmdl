@@ -1,0 +1,19 @@
+diff --git a/apple/App/LibraryViews.swift b/apple/App/LibraryViews.swift
+index 433e8f7..be6cb68 100644
+--- a/apple/App/LibraryViews.swift
++++ b/apple/App/LibraryViews.swift
+@@ -680,9 +680,11 @@ struct LibraryTracksView: View {
+         .toolbar {
+             ToolbarItem(placement: .primaryAction) {
+                 Menu {
+-                    Picker("Sortieren nach", selection: $orderName) {
+-                        ForEach(Order.allCases) { Text($0.label).tag($0.rawValue) }
+-                    }.pickerStyle(.inline)
++                    ForEach(Order.allCases) { option in
++                        Button { orderName = option.rawValue } label: {
++                            if option == order { Label(option.label, systemImage: "checkmark") } else { Text(option.label) }
++                        }
++                    }
+                 } label: { Label("Sortieren", systemImage: "arrow.up.arrow.down") }
+                     .accessibilityLabel("Titel sortieren").accessibilityValue(order.label)
+                     .accessibilityIdentifier("tracks-sort")
