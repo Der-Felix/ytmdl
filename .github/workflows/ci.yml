@@ -332,6 +332,9 @@ jobs:
     timeout-minutes: 50
     strategy:
       fail-fast: false
+      # Only three macOS runners are available at a time; a fourth job that
+      # waits for one is cancelled after 15 minutes, so it waits here instead.
+      max-parallel: 3
       matrix:
         include:
           - device: iPhone
@@ -377,6 +380,9 @@ jobs:
           source "$RUNNER_TEMP/apple-selected.env"
           xcrun simctl bootstatus "$YTMDL_TEST_SIM" -b
       - name: Test native playback and navigation against loopback fixtures
+        # Ends before the job does: a job cancelled at its limit keeps no log,
+        # a failed step does, and the screenshots below are still exported.
+        timeout-minutes: 44
         env:
           YTMDL_TEST_SCHEME: ${{ matrix.scheme }}
           YTMDL_TEST_PLATFORM: ${{ matrix.platform }}
