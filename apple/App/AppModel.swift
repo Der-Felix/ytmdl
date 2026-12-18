@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 import YTMDLCore
 
 /// "Zur Warteschlange hinzugefügt" and similar: what just happened, in one line.
@@ -1040,6 +1041,7 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         let args = ProcessInfo.processInfo.arguments
         guard let index = args.firstIndex(of: "--fixture-server"), args.indices.contains(index+1),
               let url = URL(string: args[index+1]), ["127.0.0.1", "localhost"].contains(url.host ?? "") else { return }
+        MainThreadWatch.start()
         do {
             offline = OfflineLibrary(root: FileManager.default.temporaryDirectory.appendingPathComponent("YTMDL-Fixture-" + UUID().uuidString))
             player.offlineLibrary = offline
@@ -1062,3 +1064,33 @@ struct AppNotice: Identifiable, Equatable, Sendable {
     }
     #endif
 }
+
+#if DEBUG
+/// Fixture runs only: notes when the main thread does not answer for more than
+/// a second, so a stuck UI test shows whether the app or the simulator stood
+/// still. The entry holds the duration and nothing else (`log show` with
+/// subsystem `org.ytmdl.player`, category `main-thread`).
+enum MainThreadWatch {
+    private static let started = OSAllocatedUnfairLock(initialState: false)
+    static func start() {
+        guard started.withLock({ was in defer { was = true }; return !was }) else { return }
+        let log = Logger(subsystem: "org.ytmdl.player", category: "main-thread")
+        let watch = Thread {
+            while true {
+                let answered = DispatchSemaphore(value: 0)
+                let asked = DispatchTime.now()
+                DispatchQueue.main.async { answered.signal() }
+                if answered.wait(timeout: asked + .seconds(1)) == .timedOut {
+                    answered.wait()
+                    let milliseconds = (DispatchTime.now().uptimeNanoseconds - asked.uptimeNanoseconds) / 1_000_000
+                    log.notice("Main thread blocked for \(milliseconds, privacy: .public) ms")
+                }
+                Thread.sleep(forTimeInterval: 0.25)
+            }
+        }
+        watch.name = "main-thread-watch"
+        watch.qualityOfService = .utility
+        watch.start()
+    }
+}
+#endif
