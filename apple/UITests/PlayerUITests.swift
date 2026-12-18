@@ -1056,8 +1056,10 @@ final class PlayerUITests: XCTestCase {
         customize.tap()
         XCTAssertTrue(app.navigationBars["Start anpassen"].waitForExistence(timeout: 10))
         let resetButton = app.buttons["home-editor-reset"]
-        if reset, resetButton.waitForExistence(timeout: 5) {
+        if reset {
+            // The button ends a lazy list: it exists only once it is scrolled to.
             reveal(resetButton, in: app)
+            XCTAssertTrue(resetButton.waitForExistence(timeout: 5), "Start anpassen offers its reset.")
             if resetButton.isEnabled {
                 resetButton.tap()
                 let confirm = app.buttons["Zurücksetzen"].firstMatch
