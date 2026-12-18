@@ -382,7 +382,7 @@ jobs:
       - name: Test native playback and navigation against loopback fixtures
         # Ends before the job does: a job cancelled at its limit keeps no log,
         # a failed step does, and the screenshots below are still exported.
-        timeout-minutes: 44
+        timeout-minutes: 42
         env:
           YTMDL_TEST_SCHEME: ${{ matrix.scheme }}
           YTMDL_TEST_PLATFORM: ${{ matrix.platform }}
@@ -448,8 +448,11 @@ jobs:
           fi
       - name: Export fixture screenshots
         # Always: the attached screenshots are the review of every UI change,
-        # not only a diagnosis of failures.
+        # not only a diagnosis of failures. A result bundle left behind by a
+        # stopped test step can make the export hang; it must not take the
+        # job to its limit, where its log is lost.
         if: always()
+        timeout-minutes: 3
         run: |
           if [ -d "$RUNNER_TEMP/apple-ui-results.xcresult" ]; then
             # Screenshots attached to test activities are omitted by
