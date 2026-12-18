@@ -73,7 +73,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('frontend/bun.lock', 'docs/bun.lock') }}
+          key: bun-${{ runner.os }}-${{ hashFiles('frontend/bun.lock') }}
           restore-keys: bun-${{ runner.os }}-
       - name: Install dependencies
         working-directory: frontend
@@ -83,12 +83,6 @@ jobs:
         run: |
           bun test
           bun run lint
-          bun run build
-
-      - name: Build documentation
-        working-directory: docs
-        run: |
-          bun install --frozen-lockfile
           bun run build
 
   backend:
@@ -197,7 +191,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.bun/install/cache
-          key: bun-browser-${{ runner.os }}-${{ hashFiles('frontend/bun.lock', 'scripts/browser/bun.lock') }}
+          key: bun-browser-${{ runner.os }}-${{ hashFiles('frontend/bun.lock', 'docs/bun.lock', 'scripts/browser/bun.lock') }}
           restore-keys: bun-browser-${{ runner.os }}-
       - name: Restore the Playwright browsers
         id: playwright-cache
@@ -224,6 +218,13 @@ jobs:
           else
             bunx playwright install --with-deps chromium firefox
           fi
+      - name: Build documentation
+        working-directory: docs
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+      - name: Qualify documentation homepage in Chromium
+        run: node scripts/browser/qualify-docs.mjs
       - name: Qualify browser-local copies and offline restart
         run: bun scripts/browser/qualify-offline.mjs frontend/dist
 
