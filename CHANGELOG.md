@@ -1,12 +1,40 @@
 # Changelog
 
-## Unreleased
+## 1.15.0-rc.3 — 2026-12-18
+
+Third release candidate for the development channel: the web app on phones, tablets and with large text, and one set of words for downloads, albums and lyrics. The server and the database are unchanged.
+
+### Changes
+
+- **Clear words in the web app:** a *Download* is the activity, the area and a single file; an *Auftrag* is a queued request that can hold several tracks (*Deine Aufträge*, *offene Aufträge*); a *Titel* is a single track. Single works are called *Album* and *Alben* everywhere, including page titles, download actions, job states and subscription messages; *Release-Typen* and *Release-Filter* in settings and subscriptions and the program versions keep their names. *Lyrics* and *Liedtext* became *Songtext* and *Songtexte*, and *Warteschlange* now means only the player's queue. The download area's start page is *Übersicht*, the search for new music *Suche*, and the listening start page *Start*; on phones the bottom bar says *Abos*.
+- **Settings say what they do:** *Parallele Verarbeitung* with *Automatisch nach Kapazität* (at least 2 and at most 16, after the downloads the sessions can serve at once) and the current limit; *Bandbreite pro Titel*, which applies to each yt-dlp call for one track (`--limit-rate`), so parallel downloads can use more together. A failed track reads *Titel konnte nicht heruntergeladen werden*, a track over its time limit *Zeitlimit für diesen Titel überschritten*. The notices of a provider pause say whether the check on a single track is pending or running.
+- **Phones:** *Abmelden* stays clickable above the mini player (#170). Title and actions of the player's queue stay visible at 320 pixels (#172). A playback error leaves room for its description and puts *Erneut versuchen* below it (#173). The downloads page shows the first job before the statistics, which open under *Details* (#180). The library shows music before its tools: *Verwalten* gathers scan, compatibility, missing lyrics, tools and maintenance, the filter button counts active filters and *Filter zurücksetzen* stays visible (#175).
+- **Narrow track lists:** on narrow screens the track table arranges its cells in two rows, keeps selection, playback and actions reachable, and gives each of the six cells its column header for screen readers (#176).
+- **Tablets and large text:** mix cards on the start page and *Für dich* come two to a row on tablets, and the mini player keeps room for the title and the favourite heart (#174). At 125 percent text size, navigation, *Weiterhören* and the mini player stay inside the screen (#182).
+- **Readable library search:** the active track and *Alle Ergebnisse in Titeln anzeigen* have a contrast of 9.88 to 1 instead of 1.21 to 1 (#171); the browser check measures every background layer down to an opaque surface (#183).
+- **Für dich in groups:** personal mixes are grouped by the server's `group` into discovery and looking back, genre mixes first in each group; mixes without a known group stay under *Weitere Mixe* (#179).
 
 ### Apple app (native preview, independent version)
 
 - **Lists of the whole library (0.7.0, build 48):** artists, albums and tracks are one list each from the first to the last entry, read from the copy on the device while scrolling. Letters beside the lists jump anywhere; the order is the server's. Mac and Apple TV get a page *Titel*; the album page there can be sorted like on iPhone. Apple TV and filters the copy does not know read the same lists in windows from the server (`library.windows`). With 250,000 tracks, lists open in 24 to 97 ms (median) instead of 77 to 242 ms. Numbers and symbols now stand first. Older servers keep the lists in pages.
 - **The library on the device (0.7.0, build 47):** with a server that reports `library.changes`, iPhone, iPad and Mac fetch the names of all artists, albums and tracks once and after that only what changed. The app can be used meanwhile; in Low Data Mode the first copy waits for another network or for *Jetzt laden*. *Einstellungen → Bibliothek auf diesem Gerät* shows state, size and duration; signing out deletes the copy. 250,000 tracks take 13 seconds in the simulator and 134 MB. Build 48 uses it for the lists. Older servers and Apple TV work as before.
 - **Measuring with a large library:** `apple/Scripts/library-server.py` runs the server of this checkout with the synthetic library of 250,000 tracks and covers on loopback, directly and as if it were 60 ms away. `apple/Scripts/measure.py` opens the app's lists and searches against it and prints times and memory (apple/README.md, "Measuring with a large library"). Only Debug builds can be measured; released builds do not change.
+
+### Upgrade from v1.15.0-rc.2, v1.15.0-rc.1 or v1.14.1
+
+This is a release candidate. It never becomes `latest`, and no stable
+installation is offered it. The database stays at schema 29; coming from
+v1.15.0-rc.2 there is no migration. With the two-image layout, use the
+checksum-verified v1.15.0-rc.3 CLI from this release and run
+`ytmdlctl update --channel development --target 1.15.0-rc.3 --dry-run` before
+`ytmdlctl update --channel development --target 1.15.0-rc.3`. With the single
+image, take a database backup, set the image tag to `1.15.0-rc.3` and recreate the
+stack. Coming from v1.15.0-rc.1 or v1.14.1, read the notes of
+[v1.15.0-rc.2](https://github.com/Der-Felix/ytmdl/releases/tag/v1.15.0-rc.2) and
+[v1.15.0-rc.1](https://github.com/Der-Felix/ytmdl/releases/tag/v1.15.0-rc.1) as well:
+the step to schema 29 needs a verified backup. Preserve private configuration,
+proxy settings, mounts, cookies and the database volume, and protect the media
+separately; the database dump does not contain music files.
 
 ## 1.15.0-rc.2 — 2026-12-16
 
