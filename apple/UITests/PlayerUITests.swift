@@ -915,9 +915,15 @@ final class PlayerUITests: XCTestCase {
         let albums = app.staticTexts["Alben"].firstMatch
         for _ in 0..<4 where !(albums.exists && albums.isHittable) { app.swipeUp() }
         XCTAssertTrue(albums.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Singles & EPs"].firstMatch.waitForExistence(timeout: 10), "The EP is listed apart from the albums.")
+        // The EPs follow the albums in a lazy stack: on a tall screen "Alben"
+        // shows without scrolling, and the section below exists only once
+        // it is scrolled to.
+        let singles = app.staticTexts["Singles & EPs"].firstMatch
+        reveal(singles, in: app)
+        XCTAssertTrue(singles.waitForExistence(timeout: 10), "The EP is listed apart from the albums.")
         XCTAssertTrue(app.buttons["release-card-r4"].exists)
         let order = app.buttons["artist-album-sort"]
+        for _ in 0..<4 where !(order.exists && order.isHittable) { app.swipeDown() }
         XCTAssertEqual(order.value as? String, "Neueste zuerst")
         attach(app, name: "Artist albums")
         order.tap()
