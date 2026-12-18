@@ -325,7 +325,10 @@ jobs:
     # exhausted the build job's time budget before UI checks could finish.
     runs-on: xcode-27
     needs: apple
-    # The iPhone suite alone takes 30-38 minutes since the light-mode test.
+    # The iPhone suite needs 36-40 minutes of tests plus about 13 minutes of
+    # boot and build, more than the job's budget, so it runs in two parts.
+    # Each part enumerates the built tests and takes every second one by
+    # name, so a new test always lands in one of them.
     timeout-minutes: 50
     strategy:
       fail-fast: false
@@ -335,6 +338,12 @@ jobs:
             runtime: iOS-27-
             scheme: YTMDL-iOS
             platform: iOS Simulator
+            part: 1-of-2
+          - device: iPhone
+            runtime: iOS-27-
+            scheme: YTMDL-iOS
+            platform: iOS Simulator
+            part: 2-of-2
           - device: iPad
             runtime: iOS-27-
             scheme: YTMDL-iOS
@@ -371,6 +380,7 @@ jobs:
         env:
           YTMDL_TEST_SCHEME: ${{ matrix.scheme }}
           YTMDL_TEST_PLATFORM: ${{ matrix.platform }}
+          YTMDL_TEST_PART: ${{ matrix.part }}
         run: |
           python3 apple/Scripts/fixture-server.py --port 59583 --audit-failures > "$RUNNER_TEMP/apple-fixture.log" 2>&1 &
           ytmdl_fixture_pid=$!
@@ -384,10 +394,38 @@ jobs:
             sleep 1
           done
           if [ "$ytmdl_fixture_ready" != true ]; then exit 1; fi
+          set -o pipefail
+          ytmdl_xcodebuild=(-project apple/YTMDL.xcodeproj -scheme "$YTMDL_TEST_SCHEME" -destination "platform=$YTMDL_TEST_PLATFORM,id=$YTMDL_TEST_SIM" -derivedDataPath "$RUNNER_TEMP/apple-ui" CODE_SIGNING_ALLOWED=NO)
+          # A test that hangs fails after ten minutes with its name instead of
+          # using up the whole job. The longest passing test took 440 seconds.
+          ytmdl_limits=(-test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 600)
+          ytmdl_action=(test)
+          if [ -n "$YTMDL_TEST_PART" ]; then
+            xcodebuild "${ytmdl_xcodebuild[@]}" build-for-testing 2>&1 | tee "$RUNNER_TEMP/apple-ui-build.log"
+            xcodebuild "${ytmdl_xcodebuild[@]}" test-without-building -enumerate-tests -test-enumeration-style flat -test-enumeration-format json -test-enumeration-output-path "$RUNNER_TEMP/apple-ui-tests.json"
+            python3 - "$RUNNER_TEMP/apple-ui-tests.json" "$YTMDL_TEST_PART" > "$RUNNER_TEMP/apple-ui-part.txt" <<'PYTHON'
+          import json, sys
+          listing = json.load(open(sys.argv[1]))
+          if listing.get('errors'):
+              raise SystemExit('Test enumeration reported errors')
+          tests = sorted(t['identifier'] for v in listing['values'] for t in v['enabledTests'])
+          part, of, parts = sys.argv[2].partition('-of-')
+          part, parts = int(part), int(parts)
+          if of != '-of-' or not 1 <= part <= parts:
+              raise SystemExit('Part must read N-of-M')
+          chosen = tests[part - 1::parts]
+          if not chosen:
+              raise SystemExit('This part has no tests')
+          sys.stderr.write(f'Part {part} of {parts}: {len(chosen)} of {len(tests)} tests\n')
+          for test in chosen:
+              sys.stderr.write('  ' + test + '\n')
+              print(test.removesuffix('()'))
+          PYTHON
+            ytmdl_action=(test-without-building -only-testing "@$RUNNER_TEMP/apple-ui-part.txt")
+          fi
           run_ui_tests() {
             rm -rf "$RUNNER_TEMP/apple-ui-results.xcresult"
-            set -o pipefail
-            xcodebuild -project apple/YTMDL.xcodeproj -scheme "$YTMDL_TEST_SCHEME" -destination "platform=$YTMDL_TEST_PLATFORM,id=$YTMDL_TEST_SIM" -derivedDataPath "$RUNNER_TEMP/apple-ui" -resultBundlePath "$RUNNER_TEMP/apple-ui-results.xcresult" CODE_SIGNING_ALLOWED=NO -collect-test-diagnostics never -parallel-testing-enabled NO test 2>&1 | tee "$RUNNER_TEMP/apple-ui-xcodebuild.log"
+            xcodebuild "${ytmdl_xcodebuild[@]}" -resultBundlePath "$RUNNER_TEMP/apple-ui-results.xcresult" -collect-test-diagnostics never -parallel-testing-enabled NO "${ytmdl_limits[@]}" "${ytmdl_action[@]}" 2>&1 | tee "$RUNNER_TEMP/apple-ui-xcodebuild.log"
           }
           if run_ui_tests; then exit 0; fi
           # A simulator that could not start the test runner, or whose runtime
@@ -417,7 +455,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: apple-ui-screens-${{ matrix.device }}
+          name: apple-ui-screens-${{ matrix.device }}${{ matrix.part && format('-{0}', matrix.part) || '' }}
           # Only PNGs from loopback fixture tests and the manifest that names
           # them: no raw result bundles, simulator diagnostics or logs.
           path: |
