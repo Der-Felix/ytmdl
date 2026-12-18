@@ -384,10 +384,17 @@ jobs:
           import json, os, sys
           devices = json.load(open(sys.argv[1]))['devices']
           # The runtime by its exact name: iOS-27-2 must not pick a
-          # device-specific runtime such as iOS-27-2-iPhone19-4.
-          match = next((d['udid'] for r, ds in devices.items()
-                        if r.endswith('.' + os.environ['YTMDL_SIM_RUNTIME'])
-                        for d in ds if d['name'].startswith(os.environ['YTMDL_SIM_DEVICE'])), None)
+          # device-specific runtime such as iOS-27-2-iPhone19-4. The device
+          # by its exact name, since "iPhone 18 Pro" is also the start of
+          # "iPhone 18 Pro Max"; only without an exact match by its start.
+          want = os.environ['YTMDL_SIM_DEVICE']
+          candidates = [d for r, ds in devices.items()
+                        if r.endswith('.' + os.environ['YTMDL_SIM_RUNTIME']) for d in ds]
+          chosen = next((d for d in candidates if d['name'] == want), None) \
+              or next((d for d in candidates if d['name'].startswith(want)), None)
+          match = chosen and chosen['udid']
+          if chosen:
+              sys.stderr.write(f"Simulator: {chosen['name']}\n")
           if not match:
               raise SystemExit('Required OS 27 simulator is missing')
           print('YTMDL_TEST_SIM=' + match)
