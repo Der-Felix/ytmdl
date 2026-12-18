@@ -1015,6 +1015,27 @@ final class PlayerUITests: XCTestCase {
         app.staticTexts["Abends unterwegs"].firstMatch.tap()
         XCTAssertTrue(app.buttons["collection-play"].waitForExistence(timeout: 10))
         attach(app, name: "Tablet playlist page")
+        // Titel: the order menu sits on the page and the list follows it.
+        app.staticTexts["Bibliothek"].firstMatch.tap()
+        let titles = app.buttons["library-shortcut-tracks"]
+        XCTAssertTrue(titles.waitForExistence(timeout: 10))
+        titles.tap()
+        let newest = app.buttons["Aktionen für Nachtfahrt"], oldest = app.buttons["Aktionen für Lichtblick"]
+        XCTAssertTrue(newest.waitForExistence(timeout: 10))
+        XCTAssertLessThan(newest.frame.minY, oldest.frame.minY, "The newest title first.")
+        let order = app.buttons["tracks-sort"]
+        XCTAssertTrue(order.isHittable, "The order menu fits the page.")
+        attach(app, name: "Tablet titles")
+        order.tap()
+        app.buttons["Album"].firstMatch.tap()
+        expectation(for: NSPredicate(format: "value == %@", "Album"), evaluatedWith: order)
+        waitForExpectations(timeout: 10)
+        order.tap()
+        app.buttons["Zuletzt hinzugefügt"].firstMatch.tap()
+        expectation(for: NSPredicate(format: "value == %@", "Zuletzt hinzugefügt"), evaluatedWith: order)
+        waitForExpectations(timeout: 10)
+        XCTAssertLessThan(newest.frame.minY, oldest.frame.minY, "Back to the newest first.")
+        app.navigationBars["Titel"].buttons.firstMatch.tap()
         // The genres with their covers, and a confirmation clear of the navigation bar.
         app.staticTexts["Bibliothek"].firstMatch.tap()
         let genres = app.buttons["library-shortcut-genres"]
