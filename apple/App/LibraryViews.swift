@@ -644,11 +644,14 @@ struct LibraryTracksView: View {
         List {
             Section {
                 HStack(spacing: ListenMetrics.shelfGap) {
-                    Button { if whole { Task { await model.playTitles(from: 0) } } else { play(tracks) } } label: { Label("Abspielen", systemImage: "play.fill") }
-                        .buttonStyle(MobileActionStyle(prominent: true)).accessibilityIdentifier("tracks-play")
-                    Button { if whole { Task { await model.shuffleTitles() } } else { play(tracks.shuffled()) } } label: { Label("Zufall", systemImage: "shuffle") }
-                        .buttonStyle(MobileActionStyle()).accessibilityIdentifier("tracks-shuffle")
-                }.disabled(whole ? !list.filled : tracks.isEmpty)
+                    HStack(spacing: ListenMetrics.shelfGap) {
+                        Button { if whole { Task { await model.playTitles(from: 0) } } else { play(tracks) } } label: { Label("Abspielen", systemImage: "play.fill") }
+                            .buttonStyle(MobileActionStyle(prominent: true)).accessibilityIdentifier("tracks-play")
+                        Button { if whole { Task { await model.shuffleTitles() } } else { play(tracks.shuffled()) } } label: { Label("Zufall", systemImage: "shuffle") }
+                            .buttonStyle(MobileActionStyle()).accessibilityIdentifier("tracks-shuffle")
+                    }.disabled(whole ? !list.filled : tracks.isEmpty)
+                    sortMenu
+                }
                     .listRowInsets(EdgeInsets(top: 8, leading: ListenMetrics.pageMargin, bottom: 16, trailing: ListenMetrics.pageMargin))
                     .listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
@@ -677,23 +680,27 @@ struct LibraryTracksView: View {
         .overlay(alignment: .bottom) { if whole { LibraryWindowFailure(model: model, list: list) } }
         .modifier(ReadableContentWidth())
         .navigationTitle("Titel")
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Picker("Sortieren nach", selection: $orderName) {
-                        ForEach(Order.allCases) { Text($0.label).tag($0.rawValue) }
-                    }.pickerStyle(.inline)
-                } label: { Label("Sortieren", systemImage: "arrow.up.arrow.down") }
-                    .accessibilityLabel("Titel sortieren").accessibilityValue(order.label)
-                    .accessibilityIdentifier("tracks-sort")
-            }
-        }
         .measured("tracks-" + orderName, when: whole ? list.filled && list.query == order.query : !tracks.isEmpty)
         .shows(order.query, in: list, model: model)
         .task(id: Paging(order: orderName, needed: !whole)) { if !whole { await reload() } }
         .refreshable { if whole { await list.refresh(model) } else { await reload() } }
     }
     private struct Paging: Equatable { let order: String; let needed: Bool }
+    /// The order beside the play buttons, as on the album page. In the navigation
+    /// bar the menu's opening animation did not end on slower devices while it
+    /// stayed open: the view never came to rest.
+    private var sortMenu: some View {
+        Menu {
+            Picker("Sortieren nach", selection: $orderName) {
+                ForEach(Order.allCases) { Text($0.label).tag($0.rawValue) }
+            }.pickerStyle(.inline)
+        } label: {
+            Image(systemName: "arrow.up.arrow.down").font(.body.weight(.semibold))
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel("Titel sortieren").accessibilityValue(order.label)
+        .accessibilityIdentifier("tracks-sort")
+    }
     private var noTitles: some View {
         ContentUnavailableView("Noch keine Titel", systemImage: "music.note", description: Text("Füge im Web Musik hinzu. Sie erscheint dann hier."))
             .listRowSeparator(.hidden)

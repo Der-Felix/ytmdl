@@ -915,9 +915,15 @@ final class PlayerUITests: XCTestCase {
         let albums = app.staticTexts["Alben"].firstMatch
         for _ in 0..<4 where !(albums.exists && albums.isHittable) { app.swipeUp() }
         XCTAssertTrue(albums.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Singles & EPs"].firstMatch.waitForExistence(timeout: 10), "The EP is listed apart from the albums.")
+        // The EPs follow the albums in a lazy stack: on a tall screen "Alben"
+        // shows without scrolling, and the section below exists only once
+        // it is scrolled to.
+        let singles = app.staticTexts["Singles & EPs"].firstMatch
+        reveal(singles, in: app)
+        XCTAssertTrue(singles.waitForExistence(timeout: 10), "The EP is listed apart from the albums.")
         XCTAssertTrue(app.buttons["release-card-r4"].exists)
         let order = app.buttons["artist-album-sort"]
+        for _ in 0..<4 where !(order.exists && order.isHittable) { app.swipeDown() }
         XCTAssertEqual(order.value as? String, "Neueste zuerst")
         attach(app, name: "Artist albums")
         order.tap()
@@ -1009,6 +1015,27 @@ final class PlayerUITests: XCTestCase {
         app.staticTexts["Abends unterwegs"].firstMatch.tap()
         XCTAssertTrue(app.buttons["collection-play"].waitForExistence(timeout: 10))
         attach(app, name: "Tablet playlist page")
+        // Titel: the order menu sits on the page and the list follows it.
+        app.staticTexts["Bibliothek"].firstMatch.tap()
+        let titles = app.buttons["library-shortcut-tracks"]
+        XCTAssertTrue(titles.waitForExistence(timeout: 10))
+        titles.tap()
+        let newest = app.buttons["Aktionen für Nachtfahrt"], oldest = app.buttons["Aktionen für Lichtblick"]
+        XCTAssertTrue(newest.waitForExistence(timeout: 10))
+        XCTAssertLessThan(newest.frame.minY, oldest.frame.minY, "The newest title first.")
+        let order = app.buttons["tracks-sort"]
+        XCTAssertTrue(order.isHittable, "The order menu fits the page.")
+        attach(app, name: "Tablet titles")
+        order.tap()
+        app.buttons["Album"].firstMatch.tap()
+        expectation(for: NSPredicate(format: "value == %@", "Album"), evaluatedWith: order)
+        waitForExpectations(timeout: 10)
+        order.tap()
+        app.buttons["Zuletzt hinzugefügt"].firstMatch.tap()
+        expectation(for: NSPredicate(format: "value == %@", "Zuletzt hinzugefügt"), evaluatedWith: order)
+        waitForExpectations(timeout: 10)
+        XCTAssertLessThan(newest.frame.minY, oldest.frame.minY, "Back to the newest first.")
+        app.navigationBars["Titel"].buttons.firstMatch.tap()
         // The genres with their covers, and a confirmation clear of the navigation bar.
         app.staticTexts["Bibliothek"].firstMatch.tap()
         let genres = app.buttons["library-shortcut-genres"]
@@ -1056,8 +1083,10 @@ final class PlayerUITests: XCTestCase {
         customize.tap()
         XCTAssertTrue(app.navigationBars["Start anpassen"].waitForExistence(timeout: 10))
         let resetButton = app.buttons["home-editor-reset"]
-        if reset, resetButton.waitForExistence(timeout: 5) {
+        if reset {
+            // The button ends a lazy list: it exists only once it is scrolled to.
             reveal(resetButton, in: app)
+            XCTAssertTrue(resetButton.waitForExistence(timeout: 5), "Start anpassen offers its reset.")
             if resetButton.isEnabled {
                 resetButton.tap()
                 let confirm = app.buttons["Zurücksetzen"].firstMatch
