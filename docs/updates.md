@@ -56,6 +56,29 @@ capability are in [Deployment → Container hardening](/deployment#container-har
 the single image and the TrueNAS app are covered in
 [Single-image deployment](/single-image#truenas-custom-app).
 
+## Upgrade to v1.15.0-rc.3
+
+A release candidate on the [development channel](#update-channels): changes to the
+web app on phones, tablets and with large text, and new names in its interface.
+The server's code and the database are unchanged, and the backend image gets
+Alpine's security updates; the database stays at schema 29, so coming from
+v1.15.0-rc.2 no migration runs. Use the checksum-verified CLI of the
+[v1.15.0-rc.3 release](https://github.com/Der-Felix/ytmdl/releases/tag/v1.15.0-rc.3);
+a prerelease is installed only with the CLI of the same release. Run
+`ytmdlctl update --channel development --target 1.15.0-rc.3 --dry-run` before
+`ytmdlctl update --channel development --target 1.15.0-rc.3`.
+
+- **New names in the web app:** the download area's start page is now *Übersicht*
+  and its search for new music *Suche*; the listening start page is *Start*.
+  Queued requests are *Aufträge*, single works *Alben*, lyrics *Songtexte*. Bookmarks
+  keep working, because no address changed.
+- **From v1.15.0-rc.1 or v1.14.1:** the notes of [v1.15.0-rc.2](#upgrade-to-v1-15-0-rc-2)
+  apply as well, including the verified backup before the step to schema 29.
+
+With the single image `ghcr.io/der-felix/ytmdl`, set the tag `1.15.0-rc.3` after a
+database backup and recreate the stack; `X.Y`, `X` and `latest` stay on the stable
+release. See [Single-image deployment](/single-image).
+
 ## Upgrade to v1.15.0-rc.2
 
 A release candidate on the [development channel](#update-channels): the library

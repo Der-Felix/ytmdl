@@ -88,7 +88,7 @@ startup while no account exists.
 
 ### The queue says "YouTube verlangt eine Bot-Prüfung" or "YouTube pausiert bis …"
 
-- **Symptom:** The *Deine Warteschlange* card shows a yellow notice such as
+- **Symptom:** The *Auftragsübersicht* card on **Downloads** shows a yellow notice such as
   *YouTube verlangt eine Bot-Prüfung. Downloads pausieren bis 14:32, dann wird
   erneut geprüft.* and the estimate reads *YouTube pausiert bis 14:32*. The log
   has one `provider paused for all workers` line.
@@ -108,7 +108,7 @@ startup while no account exists.
   While paused, no track of that provider is started and yt-dlp is not called
   for it; other providers keep downloading, and a manual job may still fall
   back to SoundCloud. When the pause ends, a single track is let through as a
-  probe (*Ein einzelner Download prüft gerade …*). If it downloads, the provider
+  probe (*YTMDL prüft gerade an einem einzelnen Titel …*). If it downloads, the provider
   reopens for all workers and the escalation starts over; if it meets the block
   again, the next, longer pause follows (`provider pause escalated`). The tracks
   that met the block wait in `retry_wait` and keep their attempts.
@@ -150,7 +150,7 @@ startup while no account exists.
 
 ### The queue says "YouTube liefert keine Tonspuren"
 
-- **Symptom:** The *Deine Warteschlange* card shows *YouTube liefert keine
+- **Symptom:** The *Auftragsübersicht* card on **Downloads** shows *YouTube liefert keine
   Tonspuren (yt-dlp kann die Player-Prüfung nicht lösen). Downloads pausieren bis
   14:32, dann wird erneut geprüft. Hilft meist ein Update des Servers.*; the
   estimate reads *Keine Tonspuren, pausiert bis 14:32*. The log has

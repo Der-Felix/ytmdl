@@ -129,10 +129,10 @@ frontend and database do not need provider proxy settings.
 ### Download workers
 
 A worker takes one track from matching through download, tagging and lyrics to
-the library. **Settings → Downloads → Parallele Download-Worker** offers two
+the library. **Settings → Downloads → Parallele Verarbeitung** offers two
 modes (`PUT /api/v1/settings`):
 
-- **Automatisch** (`auto_workers: true`): one worker for every download the
+- **Automatisch nach Kapazität** (`auto_workers: true`): one worker for every download the
   usable YouTube sessions can serve at once — a healthy session adds
   `MUSICDL_SESSION_MAX_LEASES` (default 1), a session that may only be probed
   adds one, a session in cooldown or without valid sign-in adds none. At least
@@ -142,7 +142,7 @@ modes (`PUT /api/v1/settings`):
   Workers beyond the usable sessions wait for a free one.
 
 `GET /api/v1/settings` reports the running count as `effective_workers`. A
-server that never saved a mode starts in **Automatisch**, unless an
+server that never saved a mode starts in **Automatisch nach Kapazität**, unless an
 administrator had saved fewer than four workers before v1.14.0; that choice
 stays a fixed count.
 
