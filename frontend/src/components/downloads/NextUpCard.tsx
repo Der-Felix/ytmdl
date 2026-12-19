@@ -67,7 +67,7 @@ export function NextUpCard({ jobs, className }: NextUpCardProps) {
                     {job.artist || 'Unbekannter Künstler'}
                   </div>
                   <div className="text-xs text-muted-foreground truncate">
-                    {job.release || 'Unbekanntes Album'}
+                    {job.release || 'Unbekannter Auftrag'}
                   </div>
                 </div>
               </div>

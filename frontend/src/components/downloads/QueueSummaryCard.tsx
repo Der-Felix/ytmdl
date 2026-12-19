@@ -138,7 +138,7 @@ export function QueueSummaryCard({
         <div className="flex items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning">
           <AlertTriangleIcon className="size-4 shrink-0" />
           <span>
-            Der Bibliotheksspeicher ist aktuell nicht schreibbar oder nicht erreichbar. YTMDL übernimmt die Titel, sobald der Speicher wieder bereit ist.
+            Der Bibliotheksspeicher ist aktuell nicht schreibbar oder nicht erreichbar. Titel warten, bis er wieder bereit ist. Bereits geladene Titel übernimmt YTMDL dann in die Bibliothek.
           </span>
         </div>
       )}

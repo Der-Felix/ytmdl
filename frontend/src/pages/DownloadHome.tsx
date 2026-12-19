@@ -207,7 +207,7 @@ function NextUp({ jobs }: { jobs: NextUpJob[] }) {
             >
               <Cover src={job.cover_url} alt="" className="size-8 shrink-0 rounded-lg" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm text-foreground">{job.release || 'Unbekanntes Album'}</span>
+                <span className="block truncate text-sm text-foreground">{job.release || 'Unbekannter Auftrag'}</span>
                 {job.artist && (
                   <span className="block truncate text-xs text-muted-foreground">{job.artist}</span>
                 )}

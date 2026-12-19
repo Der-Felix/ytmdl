@@ -163,6 +163,14 @@ describe('Laden start page', () => {
     expect(screen.getByText('Alle Aufträge').closest('a')?.getAttribute('href')).toBe('/downloads')
   })
 
+  it('names a queued job without a label an unknown job', async () => {
+    queue = summary({ next: [{ ...next('q-1'), release: '' }] })
+    renderPage()
+    const nextUp = (await screen.findByText('Als Nächstes')).closest('[data-slot="panel"]') as HTMLElement
+    expect(within(nextUp).getByText('Unbekannter Auftrag')).toBeDefined()
+    expect(within(nextUp).queryByText('Unbekanntes Album')).toBeNull()
+  })
+
   it('lists the last finished jobs under Zuletzt geladen', async () => {
     jobsByView.done = [job('done-1', 'completed')]
     renderPage()
