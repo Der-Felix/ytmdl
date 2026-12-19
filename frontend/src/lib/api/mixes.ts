@@ -7,6 +7,8 @@ export type MixKind = 'genre' | 'on_repeat' | 'rediscover' | 'unheard' | 'new'
 export interface PersonalMix {
   id: string
   kind: MixKind
+  /** Optional for older servers. Unknown groups keep their mixes visible. */
+  group?: string
   title: string
   description: string
   genre?: string

@@ -63,15 +63,15 @@ export function MiniPlayer() {
       {/* Wider screens have the seek bar in the middle instead. */}
       <MobileProgress className="h-2.5 sm:hidden" />
 
-      <div className="mx-auto flex h-full max-w-[94rem] items-center justify-between px-3 sm:px-6 gap-2 sm:gap-6 pt-1 sm:pt-0">
+      <div className="mx-auto flex h-full max-w-[94rem] items-center justify-between px-2 min-[360px]:px-3 sm:px-5 lg:px-6 gap-1 min-[360px]:gap-2 sm:gap-4 lg:gap-6 pt-1 sm:pt-0">
         
         {/* ======================================================== */}
         {/* LEFT ZONE (~25%): Cover + Track Metadata (Click -> /player) */}
         {/* ======================================================== */}
-        <div className="flex min-w-0 items-center gap-3 sm:gap-3.5 flex-1 sm:flex-initial sm:w-64 lg:w-72">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3 lg:gap-3.5 flex-1 lg:flex-initial lg:w-72">
           <Link
             href={paths.player ? paths.player() : '/player'}
-            className="group relative shrink-0 overflow-hidden rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="mini-artwork group relative shrink-0 overflow-hidden rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             title="Now Playing öffnen"
           >
             <Cover
@@ -135,11 +135,11 @@ export function MiniPlayer() {
         {/* ======================================================== */}
         {/* CENTER ZONE (~50%): Centered Playback Controls + Seekbar */}
         {/* ======================================================== */}
-        <div className="flex flex-col items-center justify-center shrink-0 sm:flex-1 sm:max-w-2xl px-1 sm:px-4 gap-1">
+        <div className="flex flex-col items-center justify-center shrink-0 sm:w-[38%] sm:min-w-fit lg:w-auto lg:flex-1 lg:max-w-2xl lg:px-4 gap-1">
           
           {/* Top Controls Row */}
           {/* Phones: previous, play and next at 44px, touching, so the title keeps its room. */}
-          <div className="flex items-center gap-0 sm:gap-4">
+          <div className="flex items-center gap-0 sm:gap-2 lg:gap-4">
             <ShuffleButton shuffle={shuffle} onToggle={toggleShuffle} className="hidden sm:inline-flex size-8 sm:pointer-coarse:size-10" />
 
             {/* Previous */}
@@ -147,7 +147,7 @@ export function MiniPlayer() {
               variant="ghost"
               size="icon-sm"
               onClick={previous}
-              className="size-11 sm:size-9 sm:pointer-coarse:size-10 rounded-full text-foreground/80 hover:text-foreground hover:bg-secondary transition-colors"
+              className="mini-transport size-11 sm:size-9 sm:pointer-coarse:size-10 rounded-full text-foreground/80 hover:text-foreground hover:bg-secondary transition-colors"
               title="Vorheriger Titel / Neustart"
               aria-label="Vorheriger Titel"
             >
@@ -160,7 +160,7 @@ export function MiniPlayer() {
               size="icon"
               onClick={togglePlayPause}
               aria-busy={isBuffering || undefined}
-              className="size-11 rounded-full bg-primary text-primary-foreground shadow-md shadow-primary/20 hover:bg-primary/90 transition-colors duration-150"
+              className="mini-transport size-11 rounded-full bg-primary text-primary-foreground shadow-md shadow-primary/20 hover:bg-primary/90 transition-colors duration-150"
               title={isBuffering ? 'Wird geladen – anhalten' : isPlaying ? 'Pause' : 'Wiedergabe'}
               aria-label={isPlaying || isBuffering ? 'Pause' : 'Wiedergabe'}
             >
@@ -178,7 +178,7 @@ export function MiniPlayer() {
               variant="ghost"
               size="icon-sm"
               onClick={() => next(true)}
-              className="size-11 sm:size-9 sm:pointer-coarse:size-10 rounded-full text-foreground/80 hover:text-foreground hover:bg-secondary transition-colors"
+              className="mini-transport size-11 sm:size-9 sm:pointer-coarse:size-10 rounded-full text-foreground/80 hover:text-foreground hover:bg-secondary transition-colors"
               title="Nächster Titel"
               aria-label="Nächster Titel"
             >
@@ -197,9 +197,9 @@ export function MiniPlayer() {
         {/* ======================================================== */}
         {/* RIGHT ZONE (~25%): Volume, Queue & Clean Expand Icon     */}
         {/* ======================================================== */}
-        {/* Below md the zone takes only what queue and expand need, so the
+        {/* Below lg the zone takes only what queue and expand need, so the
             title keeps its room beside the full control row. */}
-        <div className="flex items-center justify-end shrink-0 gap-1.5 sm:gap-3 md:w-64 lg:w-72">
+        <div className="flex items-center justify-end shrink-0 gap-1.5 sm:gap-3 lg:w-72">
           
           {/* Volume Control (Slider with quiet thumb). Precise pointers only:
               on touch screens the device buttons set the volume, and iOS
@@ -239,13 +239,13 @@ export function MiniPlayer() {
             variant="ghost"
             size="icon-sm"
             onClick={() => setQueueOpen((prev) => !prev)}
-            className={`relative flex items-center justify-center size-11 sm:size-8 sm:pointer-coarse:size-10 rounded-lg transition-colors ${
+            className={`mini-transport relative flex items-center justify-center size-11 sm:size-8 sm:pointer-coarse:size-10 rounded-lg transition-colors ${
               queueOpen
                 ? 'text-primary bg-primary/15'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted'
             }`}
-            title="Wiedergabeliste / Queue öffnen"
-            aria-label="Wiedergabeliste / Queue öffnen"
+            title="Warteschlange öffnen"
+            aria-label="Warteschlange öffnen"
           >
             <ListMusic className="size-4" strokeWidth={1.8} />
             {queue.length > 1 && (

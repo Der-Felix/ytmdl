@@ -257,7 +257,7 @@ function Settings() {
         <section id="storage" aria-labelledby="storage-heading" className="space-y-3 scroll-mt-24">
           <PanelHeader
             title={<span id="storage-heading">Speicher & Netzwerk-Storage</span>}
-            description="Storage Identity Guard, Mount-Status, Staging und Warteschlangensteuerung."
+            description="Storage Identity Guard, Mount-Status, Staging und Download-Steuerung."
           />
 
           {storageStatus.state.status === 'loading' && (
@@ -282,7 +282,7 @@ function Settings() {
       {activeTab === 'downloads' && (
         <section id="downloads" aria-labelledby="downloads-automation-heading" className="space-y-3 scroll-mt-24">
           <PanelHeader
-            title={<span id="downloads-automation-heading">Download-Verhalten & Automation</span>}
+            title={<span id="downloads-automation-heading">Downloads und Automatisierung</span>}
             description="Worker-Pool, Bandbreitenbegrenzung, Download-Zeitfenster und Abo-Vorgaben."
           />
 
@@ -532,7 +532,7 @@ function SettingsForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label htmlFor="max-workers" className="text-xs font-medium text-foreground">
-              Parallele Download-Worker
+              Parallele Verarbeitung
             </label>
             <select
               id="max-workers"
@@ -548,7 +548,7 @@ function SettingsForm({
               className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus-ring"
             >
               {initialSettings.auto_workers !== undefined && (
-                <option value="auto">Automatisch (1 je YouTube-Account)</option>
+                <option value="auto">Automatisch nach Kapazität</option>
               )}
               {Array.from({ length: 16 }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>
@@ -559,12 +559,12 @@ function SettingsForm({
             <p className="text-[0.6875rem] text-muted-foreground">
               {autoWorkers ? (
                 <>
-                  Ein Worker pro nutzbarem Account, mindestens 2, höchstens 16. Jeder weitere Account
-                  macht die Warteschlange schneller.
+                  Mit eingerichteten Konten richtet sich die Zahl der Worker nach den gleichzeitig möglichen Downloads.
+                  Im Automatikmodus sind es dann mindestens 2 und höchstens 16.
                   {initialAutoWorkers && initialSettings.effective_workers !== undefined && (
                     <>
                       {' '}
-                      Gerade aktiv:{' '}
+                      Aktuelles Limit:{' '}
                       <span className="font-medium text-foreground tabular-nums">
                         {initialSettings.effective_workers}
                       </span>
@@ -574,8 +574,7 @@ function SettingsForm({
                 </>
               ) : (
                 <>
-                  Mehr Worker als Accounts warten auf einen freien Account. Gilt sofort für neu
-                  gestartete Downloads ohne Server-Neustart.
+                  Die Einstellung gilt ohne Neustart für neu gestartete Downloads. Zusätzliche Worker warten bei Bedarf auf ein freies Konto.
                 </>
               )}
             </p>
@@ -607,7 +606,7 @@ function SettingsForm({
                 )}
               >
                 {waitingLimitValid
-                  ? 'Wie viele wartende Aufträge ein Benutzer haben darf: jeder nicht abgeschlossene Auftrag, an dem gerade kein Download läuft, und jeder pausierte. 0 = unbegrenzt. Administratoren sind ausgenommen.'
+                  ? 'Als wartend zählen offene Aufträge, die gerade nicht bearbeitet werden, und pausierte Aufträge. 0 = unbegrenzt. Administratoren sind ausgenommen.'
                   : `Eine ganze Zahl von 0 bis ${MAX_WAITING_JOBS_LIMIT} eingeben (0 = unbegrenzt).`}
               </p>
             </div>
@@ -615,7 +614,7 @@ function SettingsForm({
 
           <div className="space-y-1.5">
             <label htmlFor="rate-limit" className="text-xs font-medium text-foreground">
-              Download-Bandbreitenlimit
+              Bandbreite pro Titel
             </label>
             <div className="flex gap-2">
               <select
@@ -650,7 +649,7 @@ function SettingsForm({
               />
             </div>
             <p className="text-[0.6875rem] text-muted-foreground">
-              Wird via yt-dlp <code>--limit-rate</code> pro Download-Prozess angewendet.
+              Das Limit gilt für jeden yt-dlp-Aufruf pro Titel (<code>--limit-rate</code>). Parallele Downloads können zusammen mehr Bandbreite nutzen.
             </p>
           </div>
         </div>
@@ -665,8 +664,8 @@ function SettingsForm({
         <Switch
           checked={scheduleEnabled}
           onChange={setScheduleEnabled}
-          label="Downloads nur im Zeitfenster ausführen"
-          description="Startet neue Audio-Downloads nur im definierten Zeitraum (z.B. nachts). Staging-Finalisierungen in die Bibliothek werden auch außerhalb abgeschlossen."
+          label="Downloads nur im Zeitfenster starten"
+          description="Neue Downloads starten nur im gewählten Zeitraum. Bereits heruntergeladene Titel können auch außerhalb des Zeitfensters in die Bibliothek übernommen werden."
         />
 
         {scheduleEnabled && (
@@ -722,7 +721,7 @@ function SettingsForm({
             checked={subAppearances}
             onChange={setSubAppearances}
             label="Beteiligungen laden"
-            description="Lädt bei Abos auch Releases anderer Künstler, an denen der abonnierte Künstler beteiligt ist. Gilt für alle Abos ohne eigene Einstellung."
+            description="Lädt bei Abos auch Alben anderer Künstler, an denen der abonnierte Künstler beteiligt ist. Gilt für alle Abos ohne eigene Einstellung."
           />
 
           <p className="px-2 pt-1 text-xs font-medium text-foreground">
@@ -731,7 +730,7 @@ function SettingsForm({
           <Switch
             checked={subAutoDownload}
             onChange={setSubAutoDownload}
-            label="Automatischer Download standardmäßig aktivieren"
+            label="Automatische Downloads standardmäßig aktivieren"
             description="Neue Abonnements laden gefundene Neuerscheinungen direkt automatisch herunter."
           />
 
@@ -826,14 +825,14 @@ function SettingsForm({
           <Switch
             checked={skipExisting}
             onChange={setSkipExisting}
-            label="Bereits vorhandene Tracks überspringen"
-            description="Tracks, die schon in der Bibliothek liegen, werden nicht erneut geladen."
+            label="Bereits vorhandene Titel überspringen"
+            description="Titel, die schon in der Bibliothek liegen, werden nicht erneut geladen."
           />
           <Switch
             checked={completeReleases}
             onChange={setCompleteReleases}
             label="Alben vollständig halten"
-            description="Ein Song, der auf mehreren Releases erscheint, wird in jeden Release-Ordner kopiert, damit Medienserver wie Plex vollständige Alben zeigen. Geladen wird nichts doppelt, die Kopien brauchen aber Speicherplatz; Ausschalten gilt nur für neue Downloads und entfernt nichts."
+            description="Ein Song, der auf mehreren Alben erscheint, wird in jeden Albumordner kopiert, damit Medienserver wie Plex vollständige Alben zeigen. Geladen wird nichts doppelt, die Kopien brauchen aber Speicherplatz; Ausschalten gilt nur für neue Aufträge und entfernt nichts."
           />
           <Switch
             checked={embedCover}
@@ -850,14 +849,14 @@ function SettingsForm({
           <Switch
             checked={lyricsEnabled}
             onChange={setLyricsEnabled}
-            label="Lyrics automatisch suchen"
-            description="Sucht nach synchronisierten (LRC) und Plain-Text Lyrics bei LRCLIB und YouTube Music."
+            label="Songtexte automatisch suchen"
+            description="Sucht bei LRCLIB und YouTube Music nach Songtexten mit und ohne Zeitmarken."
           />
           <Switch
             checked={lyricsWriteSidecar}
             onChange={setLyricsWriteSidecar}
-            label="Lyrics als Sidecar-Datei speichern (.lrc / .txt)"
-            description="Legt synchronisierte Songtexte (.lrc) oder ungesyncte Texte (.txt) neben die Audiodatei."
+            label="Songtexte als separate Datei speichern (.lrc / .txt)"
+            description="Legt synchronisierte Songtexte (.lrc) oder Songtexte ohne Zeitmarken (.txt) neben die Audiodatei."
           />
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl px-2 py-3 transition-colors hover:bg-muted">
             <div className="flex-1">
@@ -865,7 +864,7 @@ function SettingsForm({
                 checked={lyricsGeniusEnabled}
                 onChange={setLyricsGeniusEnabled}
                 label="Genius-Fallback"
-                description="Optionaler Fallback für unsynchronisierte Liedtexte."
+                description="Nutzt Genius als zusätzliche Quelle für Songtexte ohne Zeitmarken."
               />
             </div>
             <div className="flex shrink-0 items-center pl-9 sm:pl-0 sm:pr-2">

@@ -16,8 +16,8 @@ afterEach(cleanup)
 
 describe('DownloadButton at the limit of waiting jobs', () => {
   it('shows the server message under a labelled button', async () => {
-    render(<DownloadButton label="Release herunterladen" start={limitReached} />)
-    fireEvent.click(screen.getByRole('button', { name: /Release herunterladen/ }))
+    render(<DownloadButton label="Album herunterladen" start={limitReached} />)
+    fireEvent.click(screen.getByRole('button', { name: /Album herunterladen/ }))
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toBe(LIMIT_MESSAGE)
   })
@@ -31,7 +31,7 @@ describe('DownloadButton at the limit of waiting jobs', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: '„Titel“ herunterladen' }))
     const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toContain('Download nicht gestartet')
+    expect(alert.textContent).toContain('Auftrag nicht gestartet')
     expect(alert.textContent).toContain('50 wartende Aufträge')
   })
 })

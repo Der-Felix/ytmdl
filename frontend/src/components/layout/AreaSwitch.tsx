@@ -46,7 +46,7 @@ function AreaSwitch({ area, activeDownloads, onNavigate, className }: AreaSwitch
                 aria-current={selected ? 'true' : undefined}
                 data-area={segment}
                 className={cn(
-                  'focus-ring flex h-10 items-center gap-2 rounded-lg border px-3.5 text-sm font-medium transition-colors duration-(--duration-fast) md:h-9',
+                  'focus-ring flex h-10 items-center gap-2 max-[360px]:gap-1 rounded-lg border px-3.5 max-[360px]:px-2 text-sm font-medium transition-colors duration-(--duration-fast) md:h-9',
                   selected
                     ? 'border-primary/25 bg-accent text-foreground'
                     : 'border-transparent text-muted-foreground hover:text-foreground',
@@ -68,7 +68,7 @@ function AreaSwitch({ area, activeDownloads, onNavigate, className }: AreaSwitch
                       {formatNumber(count)}
                     </span>
                     <span className="sr-only">
-                      {`, ${formatNumber(count)} ${count === 1 ? 'offener Download' : 'offene Downloads'}`}
+                      {`, ${formatNumber(count)} ${count === 1 ? 'offener Auftrag' : 'offene Aufträge'}`}
                     </span>
                   </>
                 )}

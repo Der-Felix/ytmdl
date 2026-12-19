@@ -346,7 +346,7 @@ Builds on build 38; see FEATURES.md "iPhone search, navigation and Start (build 
 - **Feed:** `ListenFeed.frequent` (`/history?sort=frequent`) feeds "Am meisten gehört";
   its failure only hides the shelf. `ContinueListeningCard` was removed (unused).
 - **Recent searches** live in UserDefaults under `recentSearches.<server>|<user id>`.
-- **CI:** `apple-ui` uploads the attached screenshots of every run as `apple-ui-screens-<device>`.
+- **CI:** `apple-ui` uploads the attached screenshots of every run as `apple-ui-screens-<device>`, for the iPhone as `apple-ui-screens-iPhone-1-of-2` and `-2-of-2`. Every UI test has ten minutes; the iPhone tests run in two parts, each with every second test by name.
 - UI tests: `testMobileSearchGroupsResultsRemembersSearchesAndBrowsesGenres`; Start tests
   look for `home-quick-favorites` instead of the old hero text.
 

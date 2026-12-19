@@ -31,7 +31,7 @@ export function QueueDrawer({ open, onOpenChange }: QueueDrawerProps) {
         <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-overlay/65 transition-opacity duration-(--duration-base) ease-(--ease-out) data-[starting-style]:opacity-0 data-[ending-style]:opacity-0" />
         <DialogPrimitive.Popup
           data-slot="queue-drawer"
-          aria-label="Wiedergabeliste / Warteschlange"
+          aria-label="Warteschlange"
           className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-border bg-surface outline-none transition-transform duration-(--duration-slow) ease-(--ease-drawer) data-[starting-style]:translate-x-full data-[ending-style]:translate-x-full"
         >
           <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3.5 sm:px-5">

@@ -93,7 +93,7 @@ export function OfflinePage() {
         <h1 className="text-2xl font-semibold">Deine Offline-Musik</h1>
         <p className="text-sm text-muted-foreground">
           Gespeicherte Musik aus diesem Browserprofil. Dafür ist keine
-          Serveranmeldung erforderlich. Musik bleibt lokal; Favoriten, Lyrics,
+          Serveranmeldung erforderlich. Musik bleibt lokal; Favoriten, Songtexte,
           Radio und Hörverlauf auf dem Server sind hier nicht verfügbar.
         </p>
         <div className="flex flex-wrap gap-2">

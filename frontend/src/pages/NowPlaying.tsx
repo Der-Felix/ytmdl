@@ -270,7 +270,7 @@ export function NowPlaying() {
       // previous track must not replace those of the one playing now.
       if (lyricsTrackIdRef.current === requestedTrackId) setLyricsData(refreshed)
     } catch (error) {
-      notifyError('Lyrics konnten nicht nachgeladen werden', error)
+      notifyError('Songtext konnte nicht nachgeladen werden', error)
     } finally {
       setLyricsRefreshing(false)
     }
@@ -763,16 +763,16 @@ export function NowPlaying() {
             <Tabs.List
               aria-label="Player-Bereiche"
               activateOnFocus
-              className="player-tabs grid grid-cols-4 shrink-0 items-stretch border-b border-border px-2 sm:px-4 pt-2 bg-muted"
+              className="player-tabs grid grid-cols-[repeat(4,auto)] shrink-0 items-stretch border-b border-border px-2 sm:px-4 pt-2 bg-muted"
             >
               <Tabs.Tab value="lyrics" className={playerTabClass}>
                 <Mic2 className="size-4" strokeWidth={1.8} />
-                <span>Lyrics</span>
+                <span>Songtext</span>
               </Tabs.Tab>
 
               <Tabs.Tab value="queue" className={playerTabClass}>
                 <ListMusic className="size-4" strokeWidth={1.8} />
-                <span>Queue</span>
+                <span>Warteschlange</span>
                 {queue.length > 0 && (
                   <Badge variant="outline" className="py-0 px-1.5 text-[10px] figures border-input text-muted-foreground">
                     {queue.length}
@@ -801,12 +801,13 @@ export function NowPlaying() {
             {activeTab === 'lyrics' && parsedLrcLines && (
               <button type="button" aria-pressed={followLyrics} onClick={() => setFollowLyrics(!followLyrics)}
                 className="shrink-0 self-end mx-4 mt-2 rounded-lg px-2 py-1 text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary">
-                {followLyrics ? 'Lyrics folgen · Ein' : 'Lyrics folgen · Aus'}
+                {followLyrics ? 'Text folgen · Ein' : 'Text folgen · Aus'}
               </button>
             )}
             {/* One panel whose value follows the selected tab: the content
                 below switches inside it, and it stays labelled by that tab. */}
-            <Tabs.Panel value={activeTab} ref={lyricsContainerRef} className="p-5 sm:p-6 min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            <Tabs.Panel value={activeTab} ref={lyricsContainerRef}
+              className={`${activeTab === 'queue' ? 'p-3' : 'p-5'} sm:p-6 min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
               onWheel={() => { if (activeTab === 'lyrics') setFollowLyrics(false) }}
               onTouchMove={() => { if (activeTab === 'lyrics') setFollowLyrics(false) }}>
               
@@ -825,9 +826,9 @@ export function NowPlaying() {
                   {!lyricsLoading && (!lyricsData || (!parsedLrcLines && !lyricsData.content)) && (
                     <div className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground">
                       <Mic2 className="size-10 mb-3 text-muted-foreground/60" />
-                      <p className="text-base font-medium text-foreground">Keine Lyrics verfügbar</p>
+                      <p className="text-base font-medium text-foreground">Kein Songtext verfügbar</p>
                       <p className="text-xs text-muted-foreground/80 mt-1 max-w-xs">
-                        Für diesen Titel wurden noch keine Liedtexte in der Bibliothek gefunden.
+                        Für diesen Titel gibt es in der Bibliothek noch keinen Songtext.
                       </p>
                       <Button
                         variant="outline"
@@ -844,7 +845,7 @@ export function NowPlaying() {
                         ) : (
                           <>
                             <RefreshCw className="size-3.5 mr-1.5" />
-                            Lyrics nachladen
+                            Songtext nachladen
                           </>
                         )}
                       </Button>
@@ -894,21 +895,23 @@ export function NowPlaying() {
               {/* ---------------------------------------------------- */}
               {activeTab === 'queue' && (
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between pb-2 border-b border-border">
+                  <div className="flex flex-wrap items-center justify-between gap-1 pb-2 border-b border-border">
                     <div className="flex items-center gap-1 bg-muted p-1 rounded-xl">
                       <button
                         type="button"
+                        aria-pressed={!showHistory}
                         onClick={() => setShowHistory(false)}
-                        className={`text-xs font-semibold px-2.5 py-1 rounded-lg transition-colors ${
+                        className={`text-xs font-semibold px-2.5 py-1 pointer-coarse:min-h-10 rounded-lg transition-colors ${
                           !showHistory ? 'bg-input text-foreground' : 'text-muted-foreground hover:text-foreground'
                         }`}
                       >
-                        Queue ({queue.length})
+                        Titel ({queue.length})
                       </button>
                       <button
                         type="button"
+                        aria-pressed={showHistory}
                         onClick={() => setShowHistory(true)}
-                        className={`text-xs font-semibold px-2.5 py-1 rounded-lg transition-colors ${
+                        className={`text-xs font-semibold px-2.5 py-1 pointer-coarse:min-h-10 rounded-lg transition-colors ${
                           showHistory ? 'bg-input text-foreground' : 'text-muted-foreground hover:text-foreground'
                         }`}
                       >
@@ -923,7 +926,7 @@ export function NowPlaying() {
                             variant="ghost"
                             size="sm"
                             onClick={clearUpcomingQueue}
-                            className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground rounded-lg hover:bg-input"
+                            className="h-7 pointer-coarse:h-10 px-2 text-xs text-muted-foreground hover:text-foreground rounded-lg hover:bg-input"
                             title="Kommende Titel entfernen (bereits gespielte und aktuellen Titel beibehalten)"
                           >
                             Nächste leeren
@@ -934,7 +937,7 @@ export function NowPlaying() {
                             variant="ghost"
                             size="sm"
                             onClick={clearQueue}
-                            className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10 rounded-lg"
+                            className="h-7 pointer-coarse:h-10 px-2 text-xs text-destructive hover:bg-destructive/10 rounded-lg"
                             title="Komplette Warteschlange leeren und Wiedergabe stoppen"
                           >
                             <Trash2 className="size-3.5 mr-1" />

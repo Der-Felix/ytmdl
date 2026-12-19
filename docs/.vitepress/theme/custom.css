@@ -634,11 +634,16 @@ html:not(.dark) .home-quickstart {
     padding-bottom: 32px !important;
   }
 
-  /* Logo scaled down from 300px+ to ~150px */
+  /* The absolutely positioned logo is centered inside .image-container. */
   .VPHero .image {
-    max-width: 160px !important;
-    max-height: 160px !important;
+    width: 160px;
+    height: 160px;
     margin: 0 auto 12px auto !important;
+  }
+
+  .VPHero .image-container {
+    width: 100%;
+    height: 100%;
   }
 
   .VPHero .image-src {

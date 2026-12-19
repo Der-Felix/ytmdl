@@ -212,6 +212,10 @@ describe('Library Page', () => {
       expect(screen.getByText('Discovery')).toBeTruthy()
     })
 
+    const manage = screen.getByRole('button', { name: 'Verwalten' })
+    expect(manage.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(manage)
+    expect(manage.getAttribute('aria-expanded')).toBe('true')
     const scanBtn = screen.getByRole('button', { name: /^Scan$/i })
     fireEvent.click(scanBtn)
 
@@ -270,7 +274,7 @@ describe('Library Page', () => {
 
     renderLibrary()
 
-    // Switch to Wartung tab
+    fireEvent.click(screen.getByRole('button', { name: 'Verwalten' }))
     const wartungBtn = screen.getByRole('button', { name: /Wartung/i })
     fireEvent.click(wartungBtn)
 

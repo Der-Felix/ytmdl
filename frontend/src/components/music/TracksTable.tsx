@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, Heart } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
@@ -59,6 +59,7 @@ export function TracksTable({
   className = '',
   onMetadataUpdated,
 }: TracksTableProps) {
+  const tableId = useId()
   const { currentTrack, status } = usePlayerState()
   const { playTrack, togglePlayPause, addToQueue } = usePlayerActions()
   const auth = useOptionalAuth()
@@ -88,9 +89,9 @@ export function TracksTable({
         <span>{label}</span>
         {isCurrent ? (
           order === 'asc' ? (
-            <ArrowUp className="size-3 text-accent" />
+            <ArrowUp className="size-3 text-accent-foreground" />
           ) : (
-            <ArrowDown className="size-3 text-accent" />
+            <ArrowDown className="size-3 text-accent-foreground" />
           )
         ) : (
           <ArrowUpDown className="size-3 opacity-30 group-hover:opacity-100" />
@@ -110,7 +111,7 @@ export function TracksTable({
           <span>{selected.length} ausgewählt</span>
           {selected.length > 100 && <span className="text-xs text-muted-foreground">Für Playlist und Metadaten maximal 100 Titel auswählen.</span>}
           <Button size="sm" onClick={() => addToQueue(selected)}>
-            Zur Queue
+            Zur Warteschlange
           </Button>
           <Button size="sm" variant="outline" disabled={selected.length > 100} onClick={() => setBulkPlaylist(true)}>
             Zur Playlist
@@ -128,47 +129,72 @@ export function TracksTable({
       {/* relative: absolutely positioned children (the sr-only column
           names) would otherwise escape the scroll box and widen the page. */}
       <div
-        className={`relative w-full overflow-x-auto rounded-xl border border-border bg-card/40 ${className}`}
+        className={`@container/tracks relative w-full overflow-x-auto rounded-xl border border-border bg-card/40 ${className}`}
       >
-      <table className="w-full text-left text-sm border-collapse min-w-[650px]">
-        <thead>
+      <table role="table" className="track-table w-full text-left text-sm border-collapse">
+        <thead role="rowgroup">
           {/* One header style for sortable and plain columns alike. */}
-          <tr className="border-b border-border/80 bg-card/40 text-xs font-semibold tracking-wider text-muted-foreground uppercase [&>th]:font-semibold">
+          <tr role="row" className="border-b border-border/80 bg-card/40 text-xs font-semibold tracking-wider text-muted-foreground uppercase [&>th]:font-semibold">
 
-            <th className="p-3 w-10">
+            <th role="columnheader" id={`${tableId}-select`} aria-label="Auswahl" scope="col" className="track-select p-3 w-10">
               <input type="checkbox" aria-label="Alle angezeigten Titel auswählen"
                 checked={tracks.length > 0 && selected.length === tracks.length}
                 onChange={(e) => setSelection(e.target.checked ? new Set(tracks.map((t) => t.id)) : new Set())} />
             </th>
-            <th className="py-3 px-3 w-12 text-center">
+            <th role="columnheader" id={`${tableId}-play`} aria-label="Titelnummer und Wiedergabe" scope="col" className="track-compact-heading track-play py-3 px-3 w-12 text-center">
               {renderSortHeader('#', 'track_number')}
             </th>
             {showDiscNumber && (
-              <th className="py-3 px-2 w-12 text-center">Disc</th>
+              <th role="columnheader" id={`${tableId}-disc`} scope="col" className="track-extra py-3 px-2 w-12 text-center">Disc</th>
             )}
-            <th className="py-3 px-3">
-              {renderSortHeader('Titel', 'title')}
+            <th role="columnheader" id={`${tableId}-name`} aria-label="Titel" scope="col" className="track-name py-3 px-3">
+              <span className="hidden @[44rem]/tracks:inline">{renderSortHeader('Titel', 'title')}</span>
+              <div className="flex min-w-0 items-center @[44rem]/tracks:hidden">
+                <select
+                  aria-label="Titel sortieren nach"
+                  className="focus-ring h-10 min-w-0 truncate rounded-md bg-transparent text-xs"
+                  value={sort || ''}
+                  onChange={(event) => onSortChange(event.target.value)}
+                >
+                  <option value="" disabled>Sortieren</option>
+                  <option value="title">Titel</option>
+                  {showArtist && <option value="artist">Künstler</option>}
+                  {showAlbum && <option value="album">Album</option>}
+                  <option value="duration">Dauer</option>
+                  <option value="track_number">Nummer</option>
+                </select>
+                {sort && (
+                  <button
+                    type="button"
+                    className="focus-ring grid size-10 shrink-0 place-items-center rounded-lg text-accent-foreground"
+                    aria-label={order === 'asc' ? 'Absteigend sortieren' : 'Aufsteigend sortieren'}
+                    onClick={() => onSortChange(sort)}
+                  >
+                    {order === 'asc' ? <ArrowUp className="size-4" /> : <ArrowDown className="size-4" />}
+                  </button>
+                )}
+              </div>
             </th>
             {showArtist && (
-              <th className="w-[18%] py-3 px-3">
+              <th role="columnheader" id={`${tableId}-artist`} aria-label="Künstler" scope="col" className="track-compact-heading w-[18%] py-3 px-3">
                 {renderSortHeader('Künstler', 'artist')}
               </th>
             )}
             {showAlbum && (
-              <th className="w-[20%] py-3 px-3 hidden md:table-cell">
+              <th role="columnheader" id={`${tableId}-album`} aria-label="Album" scope="col" className={`w-[20%] py-3 px-3 hidden @[51rem]/tracks:table-cell ${showArtist ? '' : 'track-compact-heading'}`}>
                 {renderSortHeader('Album', 'album')}
               </th>
             )}
-            {/* Format is reference only; below xl its room goes to the names. */}
-            <th className="py-3 px-3 w-28 text-center hidden xl:table-cell">Format</th>
-            <th className="py-3 px-3 w-24 text-center">Lyrics</th>
-            <th className="py-3 px-3 w-20 text-right">
+            {/* Give names priority over the format in narrower tables. */}
+            <th role="columnheader" id={`${tableId}-format`} scope="col" className="py-3 px-3 w-28 text-center hidden @[60rem]/tracks:table-cell">Format</th>
+            <th role="columnheader" id={`${tableId}-lyrics`} scope="col" className="track-extra py-3 px-3 w-24 text-center">Songtext</th>
+            <th role="columnheader" id={`${tableId}-duration`} aria-label="Dauer" scope="col" className="track-compact-heading py-3 px-3 w-20 text-right">
               {renderSortHeader('Dauer', 'duration')}
             </th>
-            <th className="py-3 px-2 w-24 text-right"><span className="sr-only">Aktionen</span></th>
+            <th role="columnheader" id={`${tableId}-actions`} scope="col" className="track-compact-heading track-actions py-3 px-2 w-24 text-right"><span className="sr-only">Aktionen</span></th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-neutral-800/40">
+        <tbody role="rowgroup" className="divide-y divide-neutral-800/40">
           {tracks.map((track, trackIdx) => {
             const isCurrent = currentTrack?.id === track.id
             const isPlaying = isCurrent && status === 'playing'
@@ -195,7 +221,7 @@ export function TracksTable({
             }
 
             return (
-              <tr
+              <tr role="row"
                 key={track.id}
                 data-track-row
                 aria-selected={selection.has(track.id)}
@@ -208,11 +234,11 @@ export function TracksTable({
                 }`}
               >
                 {/* Track Number / Play Button */}
-                <td className="p-3" onClick={(e) => e.stopPropagation()}>
+                <td role="cell" headers={`${tableId}-select`} className="track-select p-3" onClick={(e) => e.stopPropagation()}>
                   <input type="checkbox" aria-label={`${track.title} auswählen`}
                     checked={selection.has(track.id)} onChange={() => toggle(track.id)} />
                 </td>
-                <td className="py-2.5 px-3 text-center figures text-xs relative">
+                <td role="cell" headers={`${tableId}-play`} className="track-play py-2.5 px-3 text-center figures text-xs relative">
                   <TrackPlaybackButton
                     number={track.track_number || '–'}
                     title={track.title}
@@ -223,7 +249,7 @@ export function TracksTable({
                 </td>
 
                 {showDiscNumber && (
-                  <td className="py-2.5 px-2 text-center text-muted-foreground/80 figures text-xs">
+                  <td role="cell" headers={`${tableId}-disc`} className="track-extra py-2.5 px-2 text-center text-muted-foreground/80 figures text-xs">
                     {track.disc_number || '1'}
                   </td>
                 )}
@@ -232,21 +258,21 @@ export function TracksTable({
                     (max-w-0): artist and album take a share of the width (see
                     the header), the title the rest. A long name never pushes
                     duration and actions out of the table, and the columns do
-                    not jump with the content. Below the title's minimum the
-                    table scrolls sideways instead. */}
-                <td className="max-w-0 min-w-36 py-2.5 px-3 font-medium">
+                    not jump with the content. Compact rows stack the artist
+                    and duration below the title using the same cells. */}
+                <td role="cell" headers={`${tableId}-name`} className="track-name max-w-0 min-w-36 py-2.5 px-3 font-medium">
                   <button
                     type="button"
                     onClick={playFromRow}
                     title={track.title}
-                    className={`focus-ring block max-w-full cursor-pointer truncate rounded-sm text-left ${isCurrent ? 'text-primary font-semibold' : 'text-foreground'}`}
+                    className={`focus-ring block max-w-full cursor-pointer truncate rounded-sm text-left ${isCurrent ? 'text-accent-foreground font-semibold' : 'text-foreground'}`}
                   >
                     {track.title}
                   </button>
                 </td>
 
                 {showArtist && (
-                  <td className="max-w-0 py-2.5 px-3 text-muted-foreground">
+                  <td role="cell" headers={`${tableId}-artist`} className="track-artist max-w-0 py-2.5 px-3 text-muted-foreground">
                     <div className="truncate" title={artistName}>
                       <TrackArtistLink track={track}>{artistName}</TrackArtistLink>
                     </div>
@@ -254,14 +280,14 @@ export function TracksTable({
                 )}
 
                 {showAlbum && (
-                  <td className="max-w-0 py-2.5 px-3 text-muted-foreground hidden md:table-cell">
+                  <td role="cell" headers={`${tableId}-album`} className={`max-w-0 py-2.5 px-3 text-muted-foreground hidden @[51rem]/tracks:table-cell ${showArtist ? '' : 'track-artist'}`}>
                     <div className="truncate" title={track.album || undefined}>
                       {track.album ? <TrackAlbumLink track={track} /> : '–'}
                     </div>
                   </td>
                 )}
 
-                <td className="py-2.5 px-3 text-center hidden xl:table-cell">
+                <td role="cell" headers={`${tableId}-format`} className="py-2.5 px-3 text-center hidden @[60rem]/tracks:table-cell">
                   {track.codec ? (
                     <Badge variant="outline" className="font-mono text-[11px] uppercase py-0 px-1.5 h-5">
                       {track.codec} {track.bitrate_kbps ? `${Math.round(track.bitrate_kbps)}k` : ''}
@@ -271,8 +297,8 @@ export function TracksTable({
                   )}
                 </td>
 
-                <td
-                  className="py-2.5 px-3 text-center"
+                <td role="cell" headers={`${tableId}-lyrics`}
+                  className="track-extra py-2.5 px-3 text-center"
                   onClick={(e) => {
                     if (onLyricsSelect) {
                       e.stopPropagation()
@@ -283,17 +309,17 @@ export function TracksTable({
                   <LyricsBadge state={track.lyrics_state} />
                 </td>
 
-                <td className="py-2.5 px-3 text-right text-muted-foreground figures text-xs">
+                <td role="cell" headers={`${tableId}-duration`} className="track-duration py-2.5 px-3 text-right text-muted-foreground figures text-xs">
                   {formatDuration(track.duration_ms)}
                 </td>
 
-                <td className="py-2.5 px-2 text-right">
+                <td role="cell" headers={`${tableId}-actions`} className="track-actions py-2.5 px-2 text-right">
                   <div className="flex items-center justify-end gap-0.5">
                     {favorites && (
                       <Button
                         variant="ghost"
                         size="icon-sm"
-                        className={`transition-colors ${
+                        className={`pointer-coarse:size-10 transition-colors ${
                           favorites.isFavorite(track.id)
                             ? 'text-rose-500 hover:text-rose-400 opacity-100'
                             : 'text-muted-foreground hover:text-rose-400'
@@ -320,7 +346,7 @@ export function TracksTable({
                         />
                       </Button>
                     )}
-                    <TrackMenu track={track} size="compact" onShowDetails={() => onTrackSelect(track)} />
+                    <TrackMenu track={track} size="compact" className="pointer-coarse:size-11" onShowDetails={() => onTrackSelect(track)} />
                   </div>
                 </td>
               </tr>

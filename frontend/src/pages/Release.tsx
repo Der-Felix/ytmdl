@@ -48,7 +48,7 @@ function Release({ id, provider }: ReleasePageProps) {
     return (
       <div className="space-y-8">
         <ReleaseHeaderSkeleton />
-        <LoadingRegion label="Tracks werden geladen">
+        <LoadingRegion label="Titel werden geladen">
           <ListSkeleton rows={8} />
         </LoadingRegion>
       </div>
@@ -79,8 +79,8 @@ function Release({ id, provider }: ReleasePageProps) {
           <Panel>
             <EmptyState
               icon={<DiscIcon />}
-              title="Keine Tracks vorhanden"
-              description="Für dieses Release wurden keine einzelnen Titel gefunden."
+              title="Keine Titel vorhanden"
+              description="Für dieses Album wurden keine einzelnen Titel gefunden."
             />
           </Panel>
         ) : (
@@ -104,7 +104,7 @@ function ReleaseHeader({
   const year = formatYear(release.year)
   const trackCount = tracks.length > 0 ? tracks.length : release.track_count
   const totalDurationMs = tracks.reduce((sum, t) => sum + (t.duration_ms || 0), 0)
-  const typeLabel = RELEASE_TYPE_LABELS[release.release_type]?.one ?? 'Release'
+  const typeLabel = RELEASE_TYPE_LABELS[release.release_type]?.one ?? 'Album'
 
   return (
     <div className="space-y-6">
@@ -146,7 +146,7 @@ function ReleaseHeader({
             <p className="text-xs text-muted-foreground">
               {[
                 year,
-                trackCount > 0 ? pluralize(trackCount, 'Track') : '',
+                trackCount > 0 ? pluralize(trackCount, 'Titel', 'Titel') : '',
                 totalDurationMs > 0 ? formatDuration(totalDurationMs) : '',
               ]
                 .filter(Boolean)
@@ -158,7 +158,7 @@ function ReleaseHeader({
             <DownloadButton
               variant="default"
               size="lg"
-              label="Release herunterladen"
+              label="Album herunterladen"
               startedLabel="Download gestartet"
               start={(signal) =>
                 downloadRelease(

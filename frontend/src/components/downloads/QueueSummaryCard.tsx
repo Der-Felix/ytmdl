@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   AlertTriangleIcon,
   ClockIcon,
+  ChevronDownIcon,
   GaugeIcon,
   ListMusicIcon,
   Loader2Icon,
@@ -24,6 +25,8 @@ import type { QueueSummary } from '@/types/api'
 interface QueueSummaryCardProps {
   summary: QueueSummary
   className?: string
+  expanded?: boolean
+  onToggleDetails?: () => void
   /** Shows the queue-wide actions (probe now, requeue blocked failures); admins only. */
   canManage?: boolean
   /** Called after an action changed the queue, so the summary is reloaded. */
@@ -37,6 +40,8 @@ export function QueueSummaryCard({
   summary,
   className,
   canManage = false,
+  expanded = true,
+  onToggleDetails,
   onChanged,
   timeZone,
   now,
@@ -68,15 +73,15 @@ export function QueueSummaryCard({
     try {
       if (action === 'probe') {
         await probeProviderPause()
-        setFeedback({ tone: 'ok', text: 'Pause beendet. Ein einzelner Download prüft jetzt, ob die Sperre aufgehoben ist.' })
+        setFeedback({ tone: 'ok', text: 'Pause beendet. YTMDL prüft am nächsten Titel, ob der Download wieder möglich ist.' })
       } else {
         const res = await retryBlockedFailures()
         setFeedback({
           tone: 'ok',
           text:
             res.items > 0
-              ? `${pluralize(res.items, 'Track', 'Tracks')} aus ${pluralize(res.jobs, 'Job', 'Jobs')} wieder eingereiht.`
-              : 'Keine gesperrten Tracks mehr zum Einreihen.',
+              ? `${pluralize(res.items, 'Titel', 'Titel')} aus ${pluralize(res.jobs, 'Auftrag', 'Aufträge')} wieder eingereiht.`
+              : 'Keine gesperrten Titel mehr zum Einreihen.',
         })
       }
       onChanged?.()
@@ -97,12 +102,26 @@ export function QueueSummaryCard({
   }
 
   return (
-    <Panel className={cn('p-4 space-y-4 sm:p-5', className)}>
+    <Panel className={cn('flex flex-col gap-3 p-3 lg:gap-4 lg:p-5', className)}>
       <PanelHeader
-        className="flex-col gap-2 sm:flex-row"
+        className="flex-wrap items-center gap-2"
         title={
           <div className="flex items-center gap-2">
-            <span className="font-heading font-semibold">Deine Warteschlange</span>
+            <span className="font-heading font-semibold max-lg:sr-only">Auftragsübersicht</span>
+            {onToggleDetails && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="px-1 lg:hidden"
+                aria-label="Details zu den Aufträgen"
+                aria-expanded={expanded}
+                aria-controls="queue-metrics queue-preview"
+                onClick={onToggleDetails}
+              >
+                Details
+                <ChevronDownIcon className={cn('size-4', expanded && 'rotate-180')} />
+              </Button>
+            )}
           </div>
         }
         action={
@@ -119,7 +138,7 @@ export function QueueSummaryCard({
         <div className="flex items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning">
           <AlertTriangleIcon className="size-4 shrink-0" />
           <span>
-            Der Bibliotheksspeicher ist aktuell nicht schreibbar oder nicht erreichbar. Downloads warten automatisch, bis der Speicher bereit ist.
+            Der Bibliotheksspeicher ist aktuell nicht schreibbar oder nicht erreichbar. YTMDL übernimmt die Titel, sobald der Speicher wieder bereit ist.
           </span>
         </div>
       )}
@@ -156,7 +175,7 @@ export function QueueSummaryCard({
         <div className="flex flex-col gap-3 rounded-lg border border-border/50 bg-muted p-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <span className="leading-relaxed">
             <span className="figures font-semibold text-foreground">{formatNumber(blockedFailed)}</span>{' '}
-            {blockedFailed === 1 ? 'Track ist' : 'Tracks sind'} endgültig fehlgeschlagen, weil der Anbieter
+            {blockedFailed === 1 ? 'Titel ist' : 'Titel sind'} endgültig fehlgeschlagen, weil der Anbieter
             Anfragen gesperrt hat oder yt-dlp keine Tonspur abrufen konnte. Sie lassen sich mit neuen Versuchen
             wieder einreihen.
           </span>
@@ -185,18 +204,18 @@ export function QueueSummaryCard({
       {/* Primary KPI Grid */}
       {/* Five columns only from xl: beside the sidebar at lg the labels
           ("In Bearbeitung", "Wiederholung geplant") would wrap. */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <div id="queue-metrics" className={cn('grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5', expanded ? 'grid' : 'hidden lg:grid')}>
         {/* Open Tracks */}
         <div className="rounded-lg border border-border/50 bg-muted p-3">
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <ListMusicIcon className="size-3.5" />
-            <span>Offene Tracks</span>
+            <span>Offene Titel</span>
           </div>
           <div className="figures mt-1.5 text-xl font-bold text-foreground">
             {formatNumber(summary.remaining_items)}
           </div>
           <div className="mt-0.5 text-[0.6875rem] text-muted-foreground">
-            in anstehenden Jobs
+            in anstehenden Aufträgen
           </div>
         </div>
 
@@ -227,7 +246,7 @@ export function QueueSummaryCard({
           </div>
           <div className="mt-0.5 text-[0.6875rem] text-muted-foreground">
             {summary.throughput_items_per_hour > 0
-              ? 'Tracks / Stunde (gemessen)'
+              ? 'Titel pro Stunde (gemessen)'
               : pause
                 ? 'Anbieter pausiert'
                 : 'Berechnung läuft …'}
@@ -244,7 +263,7 @@ export function QueueSummaryCard({
             {formatNumber(summary.paused_jobs)}
           </div>
           <div className="mt-0.5 text-[0.6875rem] text-muted-foreground">
-            {summary.paused_jobs > 0 ? 'Jobs (separat, nicht in ETA)' : 'Keine Jobs pausiert'}
+            {summary.paused_jobs > 0 ? 'Aufträge außerhalb der Schätzung' : 'Keine Aufträge pausiert'}
           </div>
         </div>
 

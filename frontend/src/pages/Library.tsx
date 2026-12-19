@@ -3,7 +3,7 @@ import {
   CheckCircle2Icon,
   Disc3Icon,
   FolderSyncIcon,
-  HardDriveIcon,
+  ChevronDownIcon,
   LibraryIcon,
   Music2Icon,
   RefreshCwIcon,
@@ -98,6 +98,22 @@ export function Library() {
 
   // Active view state (synced with URL)
   const [view, setView] = useState<LibraryTab>(currentView)
+
+  const [manageOpen, setManageOpen] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const managing = view === 'maintenance' || view === 'tools'
+
+  // Count only filters the visible list uses. Ordering is independent.
+  const activeFilters = [
+    filters.q,
+    filters.genre || filters.genreMissing,
+    view !== 'artists' && filters.year !== undefined,
+    view !== 'artists' && filters.artistId,
+    view === 'releases' && filters.type,
+    view === 'tracks' && filters.lyrics,
+    view === 'tracks' && filters.favorite,
+    view === 'tracks' && filters.releaseId,
+  ].filter(Boolean).length
 
   // Decided once for every list the address leads to.
   const [opening, setOpening] = useState(() => ({ key: listKey, position: openingOf(params) }))
@@ -244,94 +260,74 @@ export function Library() {
     setIsBackfilling(true)
     try {
       await startLyricsBackfill()
-      setActionFeedback('Lyrics-Backfill im Hintergrund gestartet.')
+      setActionFeedback('Fehlende Songtexte werden im Hintergrund ergänzt.')
     } catch (err) {
-      setActionFeedback(err instanceof Error ? err.message : 'Fehler beim Backfill')
+      setActionFeedback(err instanceof Error ? err.message : 'Songtexte konnten nicht ergänzt werden.')
     } finally {
       setIsBackfilling(false)
     }
   }
 
   return (
-    <div className="space-y-8">
-      {/* Header Banner & Stats */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-card/40 border border-border/80 rounded-2xl p-6">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl sm:text-3xl font-bold font-heading text-foreground flex items-center gap-2.5">
-              <LibraryIcon className="size-7 text-accent" />
-              Bibliothek
-            </h1>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Verwalte und durchsuche deine lokal gespeicherte Musiksammlung.
-          </p>
-
-          <div className="flex flex-wrap items-center gap-4 text-xs text-foreground/80 pt-2">
-            <span className="flex items-center gap-1.5 font-medium">
-              <UserIcon className="size-4 text-muted-foreground" />
-              {stats?.total_artists !== undefined ? pluralize(stats.total_artists, 'Künstler', 'Künstler') : '–'}
-            </span>
-            <span>·</span>
-            <span className="flex items-center gap-1.5 font-medium">
-              <Disc3Icon className="size-4 text-muted-foreground" />
-              {stats?.total_releases !== undefined ? pluralize(stats.total_releases, 'Release', 'Releases') : '–'}
-            </span>
-            <span>·</span>
-            <span className="flex items-center gap-1.5 font-medium">
-              <Music2Icon className="size-4 text-muted-foreground" />
-              {stats?.total_tracks !== undefined ? pluralize(stats.total_tracks, 'Titel', 'Titel') : '–'}
-            </span>
-            <span>·</span>
-            <span className="flex items-center gap-1.5 font-medium">
-              <HardDriveIcon className="size-4 text-muted-foreground" />
-              {stats ? formatBytes(stats.total_bytes) : '–'}
-            </span>
-          </div>
-        </div>
-
-        {/* Quick Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+    <div className="group/library space-y-4 sm:space-y-5" data-filters-open={filtersOpen}>
+      <header className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="flex items-center gap-2 font-heading text-2xl font-semibold tracking-tight sm:text-3xl">
+            <LibraryIcon className="hidden size-7 text-accent-foreground sm:block" />
+            Bibliothek
+          </h1>
           <Button
-            variant="secondary"
+            variant={managing ? 'accent' : 'outline'}
             size="sm"
-            className="gap-1.5 text-xs h-8"
-            disabled={isScanning}
-            onClick={handleStartScan}
+            aria-expanded={manageOpen}
+            aria-controls="library-management"
+            onClick={() => setManageOpen(!manageOpen)}
           >
-            <RefreshCwIcon className={`size-3.5 ${isScanning ? 'animate-spin' : ''}`} />
-            Scan
-          </Button>
-
-          <Button
-            variant="secondary"
-            size="sm"
-            className="gap-1.5 text-xs h-8"
-            disabled={isCheckingCompat}
-            onClick={handleCheckCompat}
-          >
-            <ShieldCheckIcon className="size-3.5 text-success" />
-            Kompatibilität
-          </Button>
-
-          <Button
-            variant="secondary"
-            size="sm"
-            className="gap-1.5 text-xs h-8"
-            disabled={isBackfilling}
-            onClick={handleStartBackfill}
-          >
-            <SparklesIcon className="size-3.5 text-accent" />
-            Lyrics Backfill
+            Verwalten
+            <ChevronDownIcon className={manageOpen ? 'rotate-180' : ''} />
           </Button>
         </div>
-      </div>
+        {stats && (
+          <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            {stats.total_releases !== undefined && <li>{pluralize(stats.total_releases, 'Album', 'Alben')}</li>}
+            {stats.total_tracks !== undefined && <li>{pluralize(stats.total_tracks, 'Titel', 'Titel')}</li>}
+            {stats.total_artists !== undefined && <li>{pluralize(stats.total_artists, 'Künstler', 'Künstler')}</li>}
+            <li>{formatBytes(stats.total_bytes)}</li>
+          </ul>
+        )}
+        <div id="library-management" hidden={!manageOpen}>
+          <div className="panel flex flex-wrap items-center gap-2 p-3">
+            <Button variant="secondary" size="sm" disabled={isScanning} onClick={handleStartScan}>
+              <RefreshCwIcon className={isScanning ? 'animate-spin' : ''} />
+              Scan
+            </Button>
+            <Button variant="secondary" size="sm" disabled={isCheckingCompat} onClick={handleCheckCompat}>
+              <ShieldCheckIcon className="text-success" />
+              Kompatibilität
+            </Button>
+            <Button variant="secondary" size="sm" disabled={isBackfilling} onClick={handleStartBackfill}>
+              <SparklesIcon className="text-accent-foreground" />
+              Songtexte ergänzen
+            </Button>
+            <Button variant={view === 'tools' ? 'default' : 'ghost'} size="sm"
+              aria-pressed={view === 'tools'} onClick={() => handleTabChange('tools')}>
+              <SlidersHorizontalIcon />
+              Werkzeuge
+            </Button>
+            <Button variant={view === 'maintenance' ? 'default' : 'ghost'} size="sm"
+              aria-pressed={view === 'maintenance'} onClick={() => handleTabChange('maintenance')}>
+              <WrenchIcon />
+              Wartung
+            </Button>
+          </div>
+        </div>
+      </header>
 
       {/* Action feedback alert */}
       {actionFeedback && (
-        <div className="flex items-center justify-between p-3 rounded-xl bg-accent/10 border border-accent/20 text-xs text-accent">
+        <div className="flex items-center justify-between p-3 rounded-xl bg-accent/10 border border-accent/20 text-xs text-accent-foreground" role="status">
           <span>{actionFeedback}</span>
-          <button onClick={() => setActionFeedback(null)} className="p-1 hover:opacity-70">
+          <button aria-label="Meldung schließen" onClick={() => setActionFeedback(null)} className="p-1 hover:opacity-70">
             <X className="size-3.5" />
           </button>
         </div>
@@ -341,7 +337,8 @@ export function Library() {
       <div className="w-full max-w-2xl">
         <LibrarySearchField
           defaultValue={currentQ}
-          placeholder="Bibliothek durchsuchen (Künstler, Alben, Titel, ISRC)..."
+          placeholder="Bibliothek durchsuchen"
+          describedBy="library-search-hint"
           onSearchSubmit={(q) => {
             setView('tracks')
             updateUrl({ view: 'tracks', q: q || undefined })
@@ -350,66 +347,56 @@ export function Library() {
             updateUrl({ q: undefined })
           }}
         />
+        <p id="library-search-hint" className="mt-1 px-1 text-xs text-muted-foreground">
+          Nach Künstler, Album, Titel oder ISRC suchen
+        </p>
       </div>
 
-      {/* Main Tabs Navigation */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-2">
-        <div className="flex items-center gap-2 overflow-x-auto">
+      <div className="flex items-center gap-1 border-b border-border pb-2 sm:gap-2">
+        {([
+          ['releases', 'Alben', Disc3Icon, stats?.total_releases],
+          ['tracks', 'Titel', Music2Icon, stats?.total_tracks],
+          ['artists', 'Künstler', UserIcon, stats?.total_artists],
+        ] as const).map(([key, label, Icon, count]) => (
           <Button
-            variant={view === 'releases' ? 'default' : 'ghost'}
+            key={key}
+            variant={view === key ? 'default' : 'ghost'}
             size="sm"
-            className="text-sm font-medium gap-2"
-            onClick={() => handleTabChange('releases')}
+            className="h-auto min-h-10 min-w-0 flex-1 flex-col gap-0.5 px-1 py-1 sm:flex-row sm:gap-1.5 lg:flex-none lg:px-3"
+            aria-label={count === undefined ? label : `${label} (${formatNumber(count)})`}
+            aria-pressed={view === key}
+            onClick={() => handleTabChange(key)}
           >
-            <Disc3Icon className="size-4" />
-            Releases {stats?.total_releases !== undefined ? `(${formatNumber(stats.total_releases)})` : ''}
+            <Icon className="hidden lg:block" />
+            {label}
+            {count !== undefined && <span className="figures text-xs">{formatNumber(count)}</span>}
           </Button>
-
+        ))}
+        {!managing && (
           <Button
-            variant={view === 'tracks' ? 'default' : 'ghost'}
+            variant={filtersOpen || activeFilters ? 'accent' : 'outline'}
             size="sm"
-            className="text-sm font-medium gap-2"
-            onClick={() => handleTabChange('tracks')}
+            className="relative ml-auto w-10 px-0 sm:w-auto sm:px-3 lg:hidden"
+            aria-label={activeFilters ? `Filter und Sortierung, ${activeFilters} aktiv` : 'Filter und Sortierung'}
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen(!filtersOpen)}
           >
-            <Music2Icon className="size-4" />
-            Titel {stats?.total_tracks !== undefined ? `(${formatNumber(stats.total_tracks)})` : ''}
+            <SlidersHorizontalIcon />
+            <span className="hidden sm:inline">Filter</span>
+            {activeFilters > 0 && (
+              <span className="figures absolute -top-1.5 -right-1 grid size-5 place-items-center rounded-full bg-primary text-xs text-primary-foreground">
+                {activeFilters}
+              </span>
+            )}
           </Button>
-
-          <Button
-            variant={view === 'artists' ? 'default' : 'ghost'}
-            size="sm"
-            className="text-sm font-medium gap-2"
-            onClick={() => handleTabChange('artists')}
-          >
-            <UserIcon className="size-4" />
-            Künstler {stats?.total_artists !== undefined ? `(${formatNumber(stats.total_artists)})` : ''}
-          </Button>
-
-          <Button
-            variant={view === 'tools' ? 'default' : 'ghost'}
-            size="sm"
-            className="text-sm font-medium gap-2"
-            onClick={() => handleTabChange('tools')}
-          >
-            <SlidersHorizontalIcon className="size-4" />
-            Werkzeuge
-          </Button>
-          <Button
-            variant={view === 'maintenance' ? 'default' : 'ghost'}
-            size="sm"
-            className="text-sm font-medium gap-2"
-            onClick={() => handleTabChange('maintenance')}
-          >
-            <WrenchIcon className="size-4" />
-            Wartung
-          </Button>
-        </div>
+        )}
       </div>
-      {view !== 'maintenance' && view !== 'tools' && (
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+      {managing && <h2 className="font-heading text-lg font-semibold">{view === 'tools' ? 'Werkzeuge' : 'Wartung'}</h2>}
+      {!managing && (
+        <div className={`flex flex-wrap items-center gap-3 ${!filtersOpen && !activeFilters && !genreError ? 'max-lg:hidden' : ''}`}>
+          <label className="hidden min-w-0 items-center gap-2 text-sm text-muted-foreground group-data-[filters-open=true]/library:flex lg:flex">
             Genre
-            <select aria-label="Genre" className="max-w-64 rounded-lg border border-border bg-background px-3 py-2 text-foreground"
+            <select aria-label="Genre" className="min-w-0 max-w-64 rounded-lg border border-border bg-background px-3 py-2 text-foreground"
               value={currentGenreMissing ? 'missing' : currentGenre ? `genre:${currentGenre}` : ''}
               onChange={(event) => {
                 const value = event.target.value
@@ -420,7 +407,19 @@ export function Library() {
               {[...new Set([...genres, ...(currentGenre ? [currentGenre] : [])])].map((genre) => <option key={genre} value={`genre:${genre}`}>{genre}</option>)}
             </select>
           </label>
-          {(currentGenre || currentGenreMissing) && <Button variant="ghost" size="sm" onClick={() => updateUrl({ genre: undefined, genre_missing: undefined })}>Genre zurücksetzen</Button>}
+          {(currentGenre || currentGenreMissing) && <Button variant="ghost" size="sm" className="min-w-0 max-w-full" aria-label="Genre zurücksetzen" onClick={() => updateUrl({ genre: undefined, genre_missing: undefined })}><span className="truncate">{currentGenre || 'Ohne Genre'}</span> <X aria-hidden className="size-3" /></Button>}
+          {activeFilters > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => updateUrl({
+                q: undefined, genre: undefined, genre_missing: undefined, type: undefined,
+                year: undefined, lyrics: undefined, favorite: undefined, artist: undefined, release: undefined,
+              })}
+            >
+              Filter zurücksetzen
+            </Button>
+          )}
           {genreError && <p role="status" className="text-xs text-muted-foreground">{genreError}</p>}
         </div>
       )}
