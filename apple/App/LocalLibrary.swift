@@ -31,6 +31,12 @@ import YTMDLCore
     private(set) var rows: LibraryReader?
     /// For whole lists and searches, read in the background.
     private(set) var lists: LibraryReader?
+    /// For the search while somebody types, so that it waits for nothing else.
+    private(set) var search: LibraryReader?
+    /// How long the last searches of the copy took, from the letter to the hits,
+    /// since the app was started or somebody signed in. For the settings.
+    private(set) var searchTimes = SearchTimes()
+    func searched(in duration: Duration, complete: Bool = true) { searchTimes.add(duration, complete: complete) }
     /// Grows with every change of the copy: lists are read again.
     private(set) var revision = 0
 
@@ -145,8 +151,8 @@ import YTMDLCore
     /// lists ask the server until the next run has fetched a new one.
     func readingFailed(_ error: any Error, of reader: LibraryReader) {
         // A reader of before says nothing about the copy that replaced its own.
-        guard let failure = error as? SQLiteError, failure.isDamage, reader === rows || reader === lists else { return }
-        rows = nil; lists = nil; info = nil; damaged = true; revision += 1
+        guard let failure = error as? SQLiteError, failure.isDamage, reader === rows || reader === lists || reader === search else { return }
+        rows = nil; lists = nil; search = nil; info = nil; damaged = true; revision += 1
         sync()
     }
     /// Stops using the copy and keeps it: the session expired, another server
@@ -155,7 +161,7 @@ import YTMDLCore
         if let task { task.cancel(); ending = task }
         task = nil; timer?.cancel(); timer = nil
         profile = nil; source = nil; writer = nil; again = false; insisted = false; failures = 0; damaged = false
-        rows = nil; lists = nil; info = nil; copied = LibraryCopyInfo(); expected = nil
+        rows = nil; lists = nil; search = nil; info = nil; searchTimes = SearchTimes(); copied = LibraryCopyInfo(); expected = nil
         phase = .off; revision += 1
     }
     /// The listener signs out, which may take a while or be cut short by the
@@ -235,7 +241,7 @@ import YTMDLCore
             case PlayerError.server(status: 401, _, _): onSessionExpired(error)
             case let failure as SQLiteError where failure.isDamage:
                 // Only a new copy helps, and the next run fetches it.
-                rows = nil; lists = nil; info = nil; revision += 1
+                rows = nil; lists = nil; search = nil; info = nil; revision += 1
                 await writer.removeAll()
                 guard !Task.isCancelled, self.writer === writer else { return }
                 phase = .failed("Die lokale Kopie war beschädigt und wird neu geladen.")
@@ -263,8 +269,8 @@ import YTMDLCore
         self.info = info
         guard let file else { return }
         if rows?.url != file {
-            let rows = try LibraryReader(url: file), lists = try LibraryReader(url: file)
-            self.rows = rows; self.lists = lists; known = changes; revision += 1
+            let rows = try LibraryReader(url: file), lists = try LibraryReader(url: file), search = try LibraryReader(url: file, cache: 500)
+            self.rows = rows; self.lists = lists; self.search = search; known = changes; revision += 1
             onNewContent()
         } else if changes != known { known = changes; revision += 1; onNewContent() }
     }

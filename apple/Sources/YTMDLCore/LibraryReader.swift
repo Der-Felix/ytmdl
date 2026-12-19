@@ -24,6 +24,8 @@ public struct LibraryQuery: Hashable, Sendable {
     public var lyricsState: String?
     /// Only releases that have titles.
     public var inLibrary = false
+    /// Only rows with this text in their names, as the server's `q`.
+    public var text = ""
     public init(_ list: List, sort: LibrarySort, descending: Bool? = nil, genre: Genre? = nil) {
         self.list = list; self.sort = sort; self.genre = genre
         self.descending = descending ?? sort.descendsByDefault
@@ -51,14 +53,15 @@ public struct LibraryListing: Sendable {
 /// background task use a reader of their own.
 public final class LibraryReader: @unchecked Sendable {
     // `database` and its statements are only touched while `lock` is held.
-    private let lock = NSLock()
-    private let database: SQLiteDatabase
+    let lock = NSLock()
+    let database: SQLiteDatabase
     public let url: URL
 
-    public init(url: URL) throws {
+    /// `cache` is in KB. A search reads everything once, so it gains nothing from more.
+    public init(url: URL, cache: Int = 4_000) throws {
         self.url = url
         database = try SQLiteDatabase(url: url, readOnly: true)
-        try database.execute("PRAGMA cache_size = -4000; PRAGMA query_only = 1")
+        try database.execute("PRAGMA cache_size = -\(cache); PRAGMA query_only = 1")
     }
 
     private struct Order { let keys: [String]; var named = false }
@@ -91,7 +94,13 @@ public final class LibraryReader: @unchecked Sendable {
             defer { statement.reset() }
             try statement.bind(values)
             var rows: [Int64] = []
-            while try statement.step() { rows.append(statement.int(0)) }
+            if query.text.isEmpty {
+                while try statement.step() { rows.append(statement.int(0)) }
+            } else {
+                let folded = LibraryText.fold(query.text)
+                let matches = folded.isEmpty ? [] : try matches(query.list, folded)
+                while try statement.step() { if matches.contains(statement.int(0)) { rows.append(statement.int(0)) } }
+            }
             let letters = order.named ? try letters(rows, query, key: order.keys[0]) : []
             return LibraryListing(rows: rows, letters: letters)
         }

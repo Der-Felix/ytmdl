@@ -1,6 +1,6 @@
 # Web/App-Abgleich: Musik hören und Sammlungen verwalten
 
-Stand: 16. Dezember 2026, native Vorschau 0.7.0 (48). Die Abschnitte zu den Builds 34 bis 37
+Stand: 16. Dezember 2026, native Vorschau 0.7.0 (49). Die Abschnitte zu den Builds 34 bis 37
 beschreiben, was seit Build 32 dazukam; installiert ist auf dem iPhone weiterhin Build 32.
 Dies ist eine Funktionsprüfung, keine Freigabe als vollständiges oder fehlerfreies
 Stable-Release. Downloads vom Provider, Serververwaltung und Bibliothekswartung
@@ -16,7 +16,7 @@ verglichen, nicht nach identischen Menünamen.
 
 | Funktion | Native App | Offline-Verhalten |
 | --- | --- | --- |
-| Bibliothek, Künstler, Alben, Titel suchen | Vorhanden, serverseitige Suche und paginierte Sammlungen | Gespeicherte Titel und Sammlungen lokal suchen und sortieren |
+| Bibliothek, Künstler, Alben, Titel suchen | Vorhanden; Listen und Suche aus der Kopie auf dem Gerät, sonst vom Server | Gespeicherte Titel und Sammlungen lokal suchen und sortieren |
 | Playlist erstellen, umbenennen, Beschreibung ändern, löschen | Vorhanden, bestätigte Serveränderungen; Löschen mit Rückfrage | Serveränderungen benötigen Anmeldung/Verbindung, wie im Web |
 | Playlist-Titel hinzufügen, entfernen, Reihenfolge ändern | Vorhanden; Bulk-Anfragen in bestätigten 100er-Blöcken | Gespeicherte Playlist-Mitgliedschaft bleibt ein lokaler Snapshot |
 | Intelligente Playlists | Genre, Künstler, Favoriten, Zeitraum, Sortierung und Begrenzung | Gespeicherter Inhalt abspielbar; Neuberechnung benötigt den Server |
@@ -41,6 +41,16 @@ verglichen, nicht nach identischen Menünamen.
 | Künstlerseite | „Am meisten gehört“ (bis zu zehn Titel), Abspielen/Zufall, ganze Künstler einreihen | Braucht Verbindung; Offline-Künstlersammlungen bleiben abspielbar |
 | Geräteübergabe | Ausdrückliches Senden/Annehmen mit Schutz vor verspäteten Antworten | Braucht Verbindung; startet nicht eigenständig Musik |
 | Sperrbildschirm/Medientasten | Now Playing mit Cover, Seek und Transport | Verwendet lokale Cover; Hardwareprüfung bleibt erforderlich |
+
+## Ab Build 49 (0.7.0): Suche während des Tippens
+
+- Auf iPhone, iPad und Mac kommen Künstler, Alben und Titel mit jedem Buchstaben aus der Kopie auf
+  dem Gerät, ab drei Buchstaben mit denselben Treffern in derselben Reihenfolge wie im Web.
+  Ein oder zwei Buchstaben suchen nur am Anfang des Namens (ohne Artikel, wie sortiert wird);
+  das Web sucht überall im Namen.
+- Liedtexte und ISRC sucht weiter der Server. Apple TV und ältere Server: wie bisher.
+- „Alben filtern“ und „Künstler filtern“ gelten für die ganze Liste samt Sortierung und Genre.
+- „Einstellungen → Bibliothek auf diesem Gerät“ zeigt die gemessene Suchzeit; im Web gibt es das nicht.
 
 ## Ab Build 48 (0.7.0): Listen der ganzen Bibliothek
 

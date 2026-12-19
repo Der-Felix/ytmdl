@@ -60,6 +60,9 @@ extension AppModel {
 
     /// What the page asked for last, also when it did not come.
     @ObservationIgnored private(set) var wanted: LibraryQuery?
+    /// A page shows the list, perhaps with the text of its filter.
+    @ObservationIgnored var isOpen = false
+    var openText: String { isOpen ? wanted?.text ?? "" : "" }
     /// Counts the calls of `show`: only the last one may change the list.
     @ObservationIgnored private var turn = 0
     /// The windows that did not arrive; nil stands for the list itself.
