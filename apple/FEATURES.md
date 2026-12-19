@@ -289,7 +289,8 @@ Apple TV and Mac keep their pages.
   menu, **Singles & EPs** apart, then all titles.
 - **Künstler:** all artists A–Z in sections with the system's index, round pictures, a filter
   that asks the server. Pages of 120 load in the background while the list is shown.
-- **Titel** (all titles, sortable) and **Genres** (each opens its albums) are new.
+- **Titel** (all titles; the order sits beside **Abspielen** and **Zufall**, as on the album
+  page) and **Genres** (each opens its albums) are new.
 - **Playlists:** no slogan; filter and order on top, **Neue Playlist** as the first row, then
   each playlist with its cover mosaic, count and length; a smart playlist gets a small sparkle.
   The playlist page uses the album header; queue and offline moved from "…" into its action row.

@@ -1,6 +1,12 @@
 import Foundation
 import Observation
+import os
 import YTMDLCore
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 /// "Zur Warteschlange hinzugefügt" and similar: what just happened, in one line.
 struct AppNotice: Identifiable, Equatable, Sendable {
@@ -1040,6 +1046,7 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         let args = ProcessInfo.processInfo.arguments
         guard let index = args.firstIndex(of: "--fixture-server"), args.indices.contains(index+1),
               let url = URL(string: args[index+1]), ["127.0.0.1", "localhost"].contains(url.host ?? "") else { return }
+        MainThreadWatch.start()
         do {
             offline = OfflineLibrary(root: FileManager.default.temporaryDirectory.appendingPathComponent("YTMDL-Fixture-" + UUID().uuidString))
             player.offlineLibrary = offline
@@ -1062,3 +1069,51 @@ struct AppNotice: Identifiable, Equatable, Sendable {
     }
     #endif
 }
+
+#if DEBUG
+/// Fixture runs only: notes when the main thread does not answer for more than
+/// a second while the app is active, so a stuck UI test shows whether the app
+/// or the simulator stood still. A stall that spans leaving or entering the
+/// foreground is not counted: a suspended or ending app does not answer
+/// either. The entry holds the duration and nothing else (`log show` with
+/// subsystem `org.ytmdl.player`, category `main-thread`).
+enum MainThreadWatch {
+    /// Whether the app is active, and a count of every change of that.
+    private struct State { var started = false; var active = true; var changes = 0 }
+    private static let state = OSAllocatedUnfairLock(initialState: State())
+    static func start() {
+        guard state.withLock({ current in defer { current.started = true }; return !current.started }) else { return }
+        #if canImport(UIKit)
+        let became = UIApplication.didBecomeActiveNotification, resigns = UIApplication.willResignActiveNotification
+        #elseif canImport(AppKit)
+        let became = NSApplication.didBecomeActiveNotification, resigns = NSApplication.willResignActiveNotification
+        #endif
+        for (name, active) in [(became, true), (resigns, false)] {
+            _ = NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { _ in
+                state.withLock { $0.active = active; $0.changes += 1 }
+            }
+        }
+        let log = Logger(subsystem: "org.ytmdl.player", category: "main-thread")
+        let watch = Thread {
+            while true {
+                let answered = DispatchSemaphore(value: 0)
+                let asked = DispatchTime.now()
+                let before = state.withLock { $0 }
+                DispatchQueue.main.async { answered.signal() }
+                if answered.wait(timeout: asked + .seconds(1)) == .timedOut {
+                    answered.wait()
+                    let after = state.withLock { $0 }
+                    if before.active, after.active, before.changes == after.changes {
+                        let milliseconds = (DispatchTime.now().uptimeNanoseconds - asked.uptimeNanoseconds) / 1_000_000
+                        log.notice("Main thread blocked for \(milliseconds, privacy: .public) ms")
+                    }
+                }
+                Thread.sleep(forTimeInterval: 0.25)
+            }
+        }
+        watch.name = "main-thread-watch"
+        watch.qualityOfService = .utility
+        watch.start()
+    }
+}
+#endif

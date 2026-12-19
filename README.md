@@ -9,7 +9,7 @@ YTMDL lets you build, automate, and stream a personal music library from a moder
 [![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-green)](https://der-felix.github.io/ytmdl/)
 [![Container](https://img.shields.io/badge/container-GHCR-blue)](https://github.com/Der-Felix/ytmdl/pkgs/container/ytmdl-backend)
 
-![YTMDL dashboard with active download queue (v0.27.0)](docs/public/screenshots/dashboard.webp)
+![YTMDL listening page with personal mixes and the mini player](docs/public/screenshots/listen.png)
 
 ---
 
