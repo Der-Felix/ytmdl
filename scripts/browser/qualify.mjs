@@ -93,7 +93,8 @@ for (const [name, type] of [['chromium', chromium], ['firefox', firefox]]) {
       await page.getByText('Qualification Artist', { exact: true }).first().click()
       await page.getByText('Qualification Album', { exact: true }).first().click()
       const started = page.waitForResponse(r => r.url().endsWith('/api/v1/downloads/release') && r.request().method() === 'POST')
-      await page.getByRole('button', { name: 'Release herunterladen', exact: true }).click()
+      // The album page names its download after the album since rc.3 (#178).
+      await page.getByRole('button', { name: 'Album herunterladen', exact: true }).click()
       const response = await started
       assert.equal(response.status(), 202)
       const job = (await response.json()).data

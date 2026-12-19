@@ -44,6 +44,14 @@ describe('NextUpCard', () => {
     expect(screen.getByText('2 in Vorschau')).toBeDefined()
   })
 
+  it('names a job without a label an unknown job, not an album', () => {
+    // The label names any kind of job (artist, playlist, single track).
+    render(<NextUpCard jobs={[{ job_id: 'job-unlabelled', artist: '', release: '', open_tracks: 3, total_tracks: 3 }]} />)
+
+    expect(screen.getByText('Unbekannter Auftrag')).toBeDefined()
+    expect(screen.queryByText('Unbekanntes Album')).toBeNull()
+  })
+
   it('renders "Anzahl unbekannt" when open_tracks is missing or invalid', () => {
     const jobsWithMissingTracks = [
       {

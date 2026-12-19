@@ -72,7 +72,13 @@ describe('QueueSummaryCard', () => {
     render(<QueueSummaryCard summary={unhealthySummary} />)
 
     expect(screen.getByText('Auf Speicher warten')).toBeDefined()
-    expect(screen.getByText(/Bibliotheksspeicher ist aktuell nicht schreibbar/)).toBeDefined()
+    // Without offline staging a track waits before its download; with it, the
+    // downloaded file waits and is moved into the library later.
+    expect(
+      screen.getByText(
+        'Der Bibliotheksspeicher ist aktuell nicht schreibbar oder nicht erreichbar. Titel warten, bis er wieder bereit ist. Bereits geladene Titel übernimmt YTMDL dann in die Bibliothek.',
+      ),
+    ).toBeDefined()
   })
 
   const pausedSummary: QueueSummary = {
