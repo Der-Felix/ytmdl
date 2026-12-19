@@ -60,8 +60,9 @@ the single image and the TrueNAS app are covered in
 
 A release candidate on the [development channel](#update-channels): changes to the
 web app on phones, tablets and with large text, and new names in its interface.
-The server and the database are unchanged; the database stays at schema 29, so
-coming from v1.15.0-rc.2 no migration runs. Use the checksum-verified CLI of the
+The server's code and the database are unchanged, and the backend image gets
+Alpine's security updates; the database stays at schema 29, so coming from
+v1.15.0-rc.2 no migration runs. Use the checksum-verified CLI of the
 [v1.15.0-rc.3 release](https://github.com/Der-Felix/ytmdl/releases/tag/v1.15.0-rc.3);
 a prerelease is installed only with the CLI of the same release. Run
 `ytmdlctl update --channel development --target 1.15.0-rc.3 --dry-run` before
