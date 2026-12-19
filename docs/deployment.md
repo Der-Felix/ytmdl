@@ -55,7 +55,7 @@ vollständig in PostgreSQL.
 ## Installation der offiziellen Images
 
 Der geprüfte Einstieg ist das versionierte Paket aus dem
-[v1.14.1 Release](https://github.com/Der-Felix/ytmdl/releases/tag/v1.14.1).
+[v1.15.0 Release](https://github.com/Der-Felix/ytmdl/releases/tag/v1.15.0).
 Die [Schnellstartanleitung](/getting-started) beschreibt Download, Prüfsumme und
 `python3 scripts/install.py --engine docker` beziehungsweise `--engine podman`.
 Der Installer bereitet ausschließlich neue Verzeichnisse vor. Vorhandene

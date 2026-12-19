@@ -1,6 +1,6 @@
 {
   "name": "ytmdl-docs",
-  "version": "1.15.0-rc.3",
+  "version": "1.15.0",
   "private": true,
   "type": "module",
   "scripts": {

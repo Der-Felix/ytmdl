@@ -56,6 +56,35 @@ capability are in [Deployment → Container hardening](/deployment#container-har
 the single image and the TrueNAS app are covered in
 [Single-image deployment](/single-image#truenas-custom-app).
 
+## Upgrade to v1.15.0
+
+The stable release of v1.15.0-rc.3, with the same code. Use the checksum-verified
+**v1.15.0** CLI from the
+[v1.15.0 release](https://github.com/Der-Felix/ytmdl/releases/tag/v1.15.0).
+Run `ytmdlctl update --channel stable --target 1.15.0 --dry-run` before
+`ytmdlctl update --channel stable --target 1.15.0`. An installation on the
+development channel names the stable channel for this step.
+
+- **From v1.14.1:** the database moves from schema 25 to schema 29 at the first
+  start, and the first start takes longer while the index tables are filled.
+  Keep a verified backup; going back to v1.14.1 needs it. Read the notes of
+  [v1.15.0-rc.1](#upgrade-to-v1-15-0-rc-1) and [v1.15.0-rc.2](#upgrade-to-v1-15-0-rc-2)
+  before you update: the setup token, job owners, the trusted proxy, health
+  without a session and the hardened Compose files.
+- **From v1.15.0-rc.2 or v1.15.0-rc.3:** no migration runs; the database stays at
+  schema 29.
+
+The release qualifies v0.28.1, v1.0.0, v1.1.1, v1.2.0, v1.3.0, v1.4.0, v1.4.1, v1.5.0, v1.6.0,
+v1.6.1, v1.7.0, v1.7.1, v1.7.2, v1.8.0, v1.9.0, v1.10.0, v1.10.1, v1.11.0, v1.11.1,
+v1.11.2, v1.11.3, v1.11.4, v1.12.0, v1.12.1, v1.12.2, v1.13.0, v1.13.1, v1.14.0 and v1.14.1
+sources with Docker and rootless Podman. Preserve private configuration, proxy
+settings, mounts, cookies and the database volume.
+
+With the single image `ghcr.io/der-felix/ytmdl`, take a database backup, set the
+tag `1.15.0` (or keep `latest`, `1.15` or `1`) and recreate the stack;
+`ytmdlctl update` manages only the two-image layout. See
+[Single-image deployment](/single-image).
+
 ## Upgrade to v1.15.0-rc.3
 
 A release candidate on the [development channel](#update-channels): changes to the
