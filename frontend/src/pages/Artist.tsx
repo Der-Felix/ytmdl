@@ -172,7 +172,7 @@ function Tally({
   }
   if (releases.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">Keine Veröffentlichungen gefunden</p>
+      <p className="text-sm text-muted-foreground">Keine Alben gefunden</p>
     )
   }
 
@@ -180,13 +180,13 @@ function Tally({
   const trackTotal = releases.reduce((total, release) => total + release.track_count, 0)
 
   const parts = [
-    pluralize(releases.length, 'Veröffentlichung', 'Veröffentlichungen'),
+    pluralize(releases.length, 'Album', 'Alben'),
     ...Object.entries(counts).map(([type, count]) => {
       const labels = RELEASE_TYPE_LABELS[type as ReleaseType]
       return `${formatNumber(count)} ${count === 1 ? labels.one : labels.many}`
     }),
   ]
-  if (everyReleaseKnowsItsTracks) parts.push(pluralize(trackTotal, 'Track'))
+  if (everyReleaseKnowsItsTracks) parts.push(pluralize(trackTotal, 'Titel', 'Titel'))
 
   return (
     <p className="text-sm text-muted-foreground">{parts.join(' · ')}</p>
@@ -205,8 +205,8 @@ function ReleaseGroups({
       <Panel>
         <EmptyState
           icon={<DiscIcon />}
-          title="Keine Veröffentlichungen"
-          description="Der Metadatenprovider liefert für diesen Künstler keine Releases."
+          title="Keine Alben"
+          description="Der Metadatenprovider liefert für diesen Künstler keine Alben."
         />
       </Panel>
     )

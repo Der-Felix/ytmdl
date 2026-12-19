@@ -1,4 +1,4 @@
-# Apple app handoff — preview 0.6.3, build 46
+# Apple app handoff — preview 0.7.0, build 48
 
 The Apple client arrived in `dev` with
 [PR #42](https://github.com/Der-Felix/ytmdl/pull/42) (merged 7 October 2026).
@@ -34,6 +34,62 @@ never run on GitHub (a manually dispatched workflow is only listed once the file
 default branch; a tag triggers it from any commit), no sideloading tool was used to install
 the `.ipa`, and the `.dmg` app was deliberately not launched here because it shares its
 bundle identifier with the installed Mac preview.
+
+## Build 48: lists of the whole library (CI only, not installed)
+
+See FEATURES.md "Lists of the whole library (build 48)".
+
+- **Source:** `AppModel.librarySource` is the copy, else windows of the server, else nil. With nil
+  (older server) every page takes its old path; keep both paths working.
+- **`LibraryList`** (`LibraryLists.swift`) knows a list's length and letters and reads rows on
+  demand: from the copy one by one on the main thread (well below a millisecond), from the server
+  in windows of 100, at most 60 of them in memory. `LibraryListIndex.place(of:)` turns a row into
+  `after` and `offset`. A copy that turns out damaged while a list or a row is read is not used any
+  more (`LocalLibrary.readingFailed`): the lists ask the server until the copy was fetched anew.
+- **When a list is checked again.** From the copy: with every change of it (`revision`). From the
+  server: with every answer of `/health` (start, return to the app, refresh), or when its page is
+  opened after more than a minute. If index and first rows are the same, nothing on screen moves, and
+  only a refresh by hand reads every row again;
+  else the old rows stay until the new ones are there. Only the last call of `show` may change a
+  list, and an order that fails never leaves the rows of the one before under its name.
+- **`LibrarySlot`** is one row. It must stay exactly one view: with a bare `if`/`else` a `List`
+  evaluates every row to count them and aborts at 250,000.
+- **Which container** was measured, not chosen by taste. iPhone and iPad: `List` in sections (by
+  letter, or blocks of 5,000), as jumps in a flat one take seconds. Mac: lazy stacks, as jumps in
+  a `List` take seconds. Apple TV: `TVLines`, which holds at most 960 lines around the position
+  (`LineWindow`, up and down), because SwiftUI fills the rest of a tall page with places for the focus and tvOS compares them
+  all at every press (2.5 s with 5,000 lines of albums).
+- **UI tests** must not open a `List` with 250,000 rows: the accessibility snapshot walks all.
+- **Tests:** `LibraryListTests` (windows, failures, queues, copy), `LibrarySyncTests`
+  (`positionsOfRows`), UI tests for the orders and letters. The loopback server of the UI tests
+  answers windows and the index.
+
+## Build 47: local copy of the library (CI only, not installed)
+
+See FEATURES.md "Local copy of the library (build 47)".
+
+- **Core, no UI:** `SQLiteDatabase.swift` wraps the system's SQLite (no dependency).
+  `LibraryChanges.swift` reads a page, `LibraryCopy.swift` has the tables and the actor that
+  writes, `LibrarySync.swift` the protocol, `LibraryReader.swift` lists in the server's order.
+- **Files:** `Application Support/YTMDL/Library/<profile>/copy-<n>.sqlite`, `<profile>` as for the
+  offline library. A complete copy is never rewritten by its successor: that one is a file with a
+  higher number, and the old file goes at the following sync or app start. Do not delete a file
+  somebody reads: the system's SQLite ends such connections with an I/O error.
+- **One transaction** stores a page, its cursor and the time it took. The sorted indexes are built
+  when the copy is complete. A new `LibrarySchema` needs a higher
+  `LibraryCopyWriter.schemaVersion`; the app then fetches a new copy.
+- **Order:** keys are compared as bytes, unknown numbers are 0, the id comes last. Ids of 32 hex
+  digits are stored as 16 bytes (`LibraryID`), which keeps their order.
+- **App:** `LocalLibrary` decides when to sync. `AppModel.applyServerHealth` starts it, so it only
+  ever runs with `library.changes`. A 401 goes through `AppModel.report`. tvOS never calls it.
+- **Tests:** `LibrarySyncTests`, `LocalLibraryTests`; `LibraryServerTests` compares every order,
+  the letters, totals and the genre, year, type and artist filters with the real server (100 rows
+  behind every 1,000th position) and runs only when asked for:
+
+  ```sh
+  python3 apple/Scripts/library-server.py   # in its own terminal
+  YTMDL_LIBRARY_SERVER=http://127.0.0.1:59590 swift test --package-path apple --filter LibraryServerTests
+  ```
 
 ## Build 46: Apple TV now playing and visible playback (CI only, not installed)
 
@@ -273,7 +329,7 @@ Builds on build 38; see FEATURES.md "iPhone search, navigation and Start (build 
 - **Feed:** `ListenFeed.frequent` (`/history?sort=frequent`) feeds "Am meisten gehört";
   its failure only hides the shelf. `ContinueListeningCard` was removed (unused).
 - **Recent searches** live in UserDefaults under `recentSearches.<server>|<user id>`.
-- **CI:** `apple-ui` uploads the attached screenshots of every run as `apple-ui-screens-<device>`.
+- **CI:** `apple-ui` uploads the attached screenshots of every run as `apple-ui-screens-<device>`, for the iPhone as `apple-ui-screens-iPhone-1-of-2` and `-2-of-2`. Every UI test has ten minutes; the iPhone tests run in two parts, each with every second test by name.
 - UI tests: `testMobileSearchGroupsResultsRemembersSearchesAndBrowsesGenres`; Start tests
   look for `home-quick-favorites` instead of the old hero text.
 
@@ -578,6 +634,9 @@ Design reference: [Apple buttons](https://developer.apple.com/design/human-inter
 | API models, origin policy, bounded queue | `Sources/YTMDLCore/` |
 | Isolated audio/network/queue regression tests | `Tests/` |
 | Synthetic UI server and simulator checks | `Scripts/fixture-server.py`, `UITests/PlayerUITests.swift` |
+| Lists of the whole library | `LibraryWindows.swift` in the core; `App/LibraryLists.swift` (reading), `App/LibraryListViews.swift` (rows, letters, "Titel" on Mac and Apple TV), `App/LibraryViews.swift` (iPhone, iPad), `App/Views.swift` (Mac, Apple TV) |
+| Local copy of the library | `SQLiteDatabase.swift`, `LibraryChanges.swift`, `LibraryCopy.swift`, `LibrarySync.swift`, `LibraryReader.swift` in the core; `App/LocalLibrary.swift`, `App/LocalLibraryViews.swift` |
+| Library of 250,000 tracks and measuring runs | `Scripts/library-server.py`, `Scripts/measure.py`, `App/Measurements.swift` |
 
 All app source files are shared with the Swift support test target. If adding
 files, ensure both the Xcode project and package include them.

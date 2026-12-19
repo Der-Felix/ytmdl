@@ -1,6 +1,6 @@
 import { Heart } from 'lucide-react'
 import { Cover } from '@/components/music/Cover'
-import { libraryArtwork } from '@/lib/artwork'
+import { trackCover } from '@/lib/artwork'
 import type { LibraryTrack } from '@/types/api'
 
 export function FavoriteArtwork({ tracks }: { tracks: Pick<LibraryTrack, 'id' | 'release_id' | 'cover_url' | 'title'>[] }) {
@@ -19,7 +19,7 @@ export function FavoriteArtwork({ tracks }: { tracks: Pick<LibraryTrack, 'id' | 
           {preview.map((track, index) => (
             <Cover
               key={track.id}
-              src={libraryArtwork('tracks', track.id)}
+              src={trackCover(track, 384)}
               fallbackSrc={track.cover_url}
               alt={track.title}
               className={`size-full rounded-none border-0 ${preview.length === 3 && index === 2 ? 'col-span-2 aspect-auto' : ''}`}

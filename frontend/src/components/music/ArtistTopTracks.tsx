@@ -7,7 +7,7 @@ import { useAsync } from '@/hooks/useAsync'
 import { usePlayerActions, usePlayerState } from '@/hooks/usePlayer'
 import { libraryArtistTopTracks } from '@/lib/api/library'
 import type { QueueContext } from '@/lib/audio/types'
-import { libraryArtwork } from '@/lib/artwork'
+import { trackCover } from '@/lib/artwork'
 import { cn } from '@/lib/utils'
 import { formatDuration } from '@/lib/utils/format'
 
@@ -58,7 +58,7 @@ export function ArtistTopTracks({ artistId, artistName }: { artistId: string; ar
                   <span className={cn('group-hover/row:hidden', current && 'text-primary')}>{index + 1}</span>
                   <Play className="hidden size-3.5 fill-current text-foreground group-hover/row:inline" />
                 </span>
-                <Cover src={libraryArtwork('tracks', track.id)} fallbackSrc={track.cover_url} alt="" className="size-10 shrink-0 rounded-lg" />
+                <Cover src={trackCover(track, 128)} fallbackSrc={track.cover_url} alt="" className="size-10 shrink-0 rounded-lg" />
                 <span className="min-w-0 flex-1">
                   <span className={cn('block truncate text-sm font-medium', current ? 'text-primary' : 'text-foreground')}>{track.title}</span>
                   <span className="block truncate text-xs text-muted-foreground">{track.album}</span>

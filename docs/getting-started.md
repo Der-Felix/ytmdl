@@ -24,17 +24,17 @@ YTMDL operates as a three-tier service stack orchestrated via Docker or Podman:
 ## Install the Official Package
 
 Download the versioned installation archive and checksums from the
-[v1.14.1 release](https://github.com/Der-Felix/ytmdl/releases/tag/v1.14.1).
+[v1.15.0 release](https://github.com/Der-Felix/ytmdl/releases/tag/v1.15.0).
 Use a fresh directory with Python 3 and Docker Compose v2 or newer, or rootless
 Podman with Docker Compose v2 or newer as its provider:
 
 ```sh
-curl -fLO https://github.com/Der-Felix/ytmdl/releases/download/v1.14.1/ytmdl-1.14.1.tar.gz
-curl -fLO https://github.com/Der-Felix/ytmdl/releases/download/v1.14.1/SHA256SUMS
+curl -fLO https://github.com/Der-Felix/ytmdl/releases/download/v1.15.0/ytmdl-1.15.0.tar.gz
+curl -fLO https://github.com/Der-Felix/ytmdl/releases/download/v1.15.0/SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS
 # macOS: shasum -a 256 --ignore-missing -c SHA256SUMS
-tar -xzf ytmdl-1.14.1.tar.gz
-cd ytmdl-1.14.1
+tar -xzf ytmdl-1.15.0.tar.gz
+cd ytmdl-1.15.0
 python3 scripts/install.py --engine docker
 # Or: python3 scripts/install.py --engine podman
 ```
@@ -49,7 +49,18 @@ not the fresh installer.
 ## Create the Administrator
 
 Wait for all three containers to become healthy, then open `http://localhost:8080`
-and create the first administrator. Configure HTTPS at your reverse proxy before
+and create the first administrator. The setup page asks for a **setup token**: while
+no account exists, the backend writes a new one to its log at every start, so only
+someone with access to the server can create the first account. Show it with
+
+```sh
+ytmdlctl --project-dir /path/to/ytmdl setup-token
+```
+
+or read the line with `setup_token` in the backend log
+(`docker compose -f compose.ghcr.yaml logs backend`; with Podman add
+`-f compose.ghcr.podman.yaml`). A restart before setup creates a new token; once
+the administrator exists, no token is issued any more. Configure HTTPS at your reverse proxy before
 exposing the installation publicly. Provider access requires outbound connectivity;
 see [proxy configuration](/configuration) if your network uses a proxy.
 

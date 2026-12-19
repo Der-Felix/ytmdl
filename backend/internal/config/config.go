@@ -52,6 +52,12 @@ type ServerConfig struct {
 	MaxRequestBytes int64         `yaml:"max_request_bytes"`
 	CookieSecure    bool          `yaml:"cookie_secure"`
 	TrustedProxies  []string      `yaml:"trusted_proxies"`
+	// HSTSMaxAge is the max-age, in seconds, of the Strict-Transport-Security
+	// header the backend's own listener sends with responses to requests that
+	// arrived over HTTPS. 0, the default, sends no header. It matters only
+	// where the backend serves the browser itself (the single image); in the
+	// two-image deployment the frontend's NGINX_HSTS_MAX_AGE decides.
+	HSTSMaxAge int64 `yaml:"hsts_max_age"`
 	// WebDir, when set, is a directory holding the built web application
 	// (index.html and assets/). The backend then serves it on its own
 	// listener next to the API, which is what the single-image deployment
@@ -106,9 +112,12 @@ func (d DatabaseConfig) Redacted() string {
 
 // LibraryConfig describes where finished audio files are stored.
 type LibraryConfig struct {
-	Path               string `yaml:"path"`
-	StorageGuardID     string `yaml:"storage_guard_id"`
-	MinFreeBytes       int64  `yaml:"min_free_bytes"`
+	Path           string `yaml:"path"`
+	StorageGuardID string `yaml:"storage_guard_id"`
+	MinFreeBytes   int64  `yaml:"min_free_bytes"`
+	// CoverCacheDir holds small versions of the covers, made when they are
+	// first shown. It can be emptied at any time.
+	CoverCacheDir      string `yaml:"cover_cache_dir"`
 	WriteCoverFile     bool   `yaml:"write_cover_file"`
 	EmbedCover         bool   `yaml:"embed_cover"`
 	LyricsEnabled      bool   `yaml:"lyrics_enabled"`
@@ -148,6 +157,11 @@ type DownloadsConfig struct {
 	StagingMaxBytes     int64         `yaml:"staging_max_bytes"`
 	AllowOfflineStaging bool          `yaml:"allow_offline_staging"`
 	SkipExisting        bool          `yaml:"skip_existing"`
+	// MaxWaitingJobsPerUser is how many waiting jobs one plain user may have
+	// (every unfinished job no worker is processing a track of right now, and
+	// every paused unfinished job), 0 to 1000, 0 = no limit. It applies until a value
+	// is saved in the settings, like Concurrent for the worker count.
+	MaxWaitingJobsPerUser int `yaml:"max_waiting_jobs_per_user"`
 
 	// CombinedAudioFallback permits acquiring a track from a combined
 	// audio/video stream when the platform offers no audio only stream. The
@@ -338,6 +352,8 @@ func Default() Config {
 			StagingMaxBytes:     0,
 			AllowOfflineStaging: false,
 			SkipExisting:        true,
+
+			MaxWaitingJobsPerUser: 50,
 
 			// Off, and bounded by the downloader's own defaults, until an
 			// operator switches it on deliberately.
@@ -654,12 +670,14 @@ func (c *Config) applyEnv() error {
 	str("MUSICDL_LIBRARY", &c.Library.Path)
 	str("MUSICDL_STORAGE_GUARD_ID", &c.Library.StorageGuardID)
 	num64("MUSICDL_LIBRARY_MIN_FREE_BYTES", &c.Library.MinFreeBytes)
+	str("MUSICDL_COVER_CACHE_DIR", &c.Library.CoverCacheDir)
 	str("MUSICDL_STAGING_DIR", &c.Downloads.StagingDir)
 	num64("MUSICDL_STAGING_MIN_FREE_BYTES", &c.Downloads.StagingMinFreeBytes)
 	num64("MUSICDL_STAGING_MAX_BYTES", &c.Downloads.StagingMaxBytes)
 	boolean("MUSICDL_ALLOW_OFFLINE_STAGING", &c.Downloads.AllowOfflineStaging)
 	num("MUSICDL_MAX_ATTEMPTS", &c.Downloads.MaxAttempts)
 	num("MUSICDL_CONCURRENT_DOWNLOADS", &c.Downloads.Concurrent)
+	num("MUSICDL_MAX_WAITING_JOBS_PER_USER", &c.Downloads.MaxWaitingJobsPerUser)
 	str("MUSICDL_YTDLP", &c.Tools.YTDLPPath)
 	str("MUSICDL_FFMPEG", &c.Tools.FFmpegPath)
 	str("MUSICDL_FFPROBE", &c.Tools.FFprobePath)
@@ -667,6 +685,10 @@ func (c *Config) applyEnv() error {
 	boolean("YTDM_COOKIE_SECURE", &c.Server.CookieSecure)
 	strSlice("YTDM_TRUSTED_PROXIES", &c.Server.TrustedProxies)
 	strSlice("MUSICDL_TRUSTED_PROXIES", &c.Server.TrustedProxies)
+	if _, canonical := lookup("MUSICDL_HSTS_MAX_AGE"); !canonical {
+		num64("YTDM_HSTS_MAX_AGE", &c.Server.HSTSMaxAge)
+	}
+	num64("MUSICDL_HSTS_MAX_AGE", &c.Server.HSTSMaxAge)
 	str("MUSICDL_WEB_DIR", &c.Server.WebDir)
 
 	boolean("MUSICDL_SUBSCRIPTIONS_ENABLED", &c.Subscriptions.Enabled)
@@ -881,6 +903,12 @@ func (c *Config) normalise() error {
 	return nil
 }
 
+// MaxHSTSMaxAge is the largest accepted server.hsts_max_age: two years. A
+// year is what browsers' preload lists ask for; anything far beyond that is a
+// typo (milliseconds instead of seconds), and an HSTS mistake cannot be taken
+// back before max-age runs out in every browser that saw it.
+const MaxHSTSMaxAge = 2 * 365 * 24 * 60 * 60
+
 // Validate rejects configurations the backend cannot run with.
 func (c *Config) Validate() error {
 	var errs []error
@@ -896,6 +924,10 @@ func (c *Config) Validate() error {
 	}
 	if c.Downloads.Concurrent < 1 || c.Downloads.Concurrent > 16 {
 		errs = append(errs, fmt.Errorf("downloads.concurrent must be between 1 and 16, got %d", c.Downloads.Concurrent))
+	}
+	// 1000 is jobs.MaxWaitingJobsLimit; config does not import the job package.
+	if c.Downloads.MaxWaitingJobsPerUser < 0 || c.Downloads.MaxWaitingJobsPerUser > 1000 {
+		errs = append(errs, fmt.Errorf("downloads.max_waiting_jobs_per_user must be between 0 (no limit) and 1000, got %d", c.Downloads.MaxWaitingJobsPerUser))
 	}
 	if c.Downloads.MaxRetries < 0 || c.Downloads.MaxRetries > 10 {
 		errs = append(errs, fmt.Errorf("downloads.max_retries must be between 0 and 10, got %d", c.Downloads.MaxRetries))
@@ -927,6 +959,11 @@ func (c *Config) Validate() error {
 	errs = append(errs, c.Subscriptions.validate()...)
 	errs = append(errs, c.Providers.Deezer.validate()...)
 	errs = append(errs, c.MediaSessions.validate()...)
+	if c.Server.HSTSMaxAge < 0 || c.Server.HSTSMaxAge > MaxHSTSMaxAge {
+		errs = append(errs, fmt.Errorf(
+			"server.hsts_max_age (MUSICDL_HSTS_MAX_AGE) must be between 0 (no header) and %d seconds (two years), got %d",
+			MaxHSTSMaxAge, c.Server.HSTSMaxAge))
+	}
 	if c.Server.MaxRequestBytes < 1024 {
 		errs = append(errs, fmt.Errorf("server.max_request_bytes must be at least 1024, got %d", c.Server.MaxRequestBytes))
 	}

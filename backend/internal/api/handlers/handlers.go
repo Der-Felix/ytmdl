@@ -9,15 +9,19 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"ytdm/backend/internal/api/middleware"
 	"ytdm/backend/internal/api/response"
 	"ytdm/backend/internal/apperr"
 	"ytdm/backend/internal/auth"
+	"ytdm/backend/internal/covers"
 	"ytdm/backend/internal/database/repository"
 	"ytdm/backend/internal/discography"
 	"ytdm/backend/internal/identitymigration"
@@ -54,6 +58,7 @@ type Deps struct {
 	Files          *repository.Files
 	Settings       *settings.Service
 	Library        *storage.Library
+	Covers         *covers.Service
 	LibraryService *library.Service
 	Identity       *identitymigration.Migrator
 	Resolver       *resolve.Service
@@ -70,6 +75,9 @@ type Deps struct {
 	Version      string
 	StartedAt    time.Time
 	CookieSecure bool
+	// ServesWebApp is set when this process serves the web application
+	// itself (the single image), a layout ytmdlctl does not manage.
+	ServesWebApp bool
 	Logger       *slog.Logger
 }
 
@@ -231,7 +239,51 @@ func releaseFilterFromQuery(r *http.Request) (music.ReleaseFilter, error) {
 	return filter, nil
 }
 
+// legacyControlAgent matches the User-Agent of ytmdlctl 1.14 and older:
+// "ytmdlctl/" and one word (its version or the operation). Those releases
+// verify an update by reading the version from the health answer without
+// signing in, and nothing else tells them which release runs; without it an
+// update to this release would fail its check and be rolled back. Newer
+// ytmdlctl sends a different User-Agent and reads the version from the
+// backend container instead. Remove this once ytmdlctl 1.14 can no longer be
+// used to update.
+//
+// The User-Agent is the client's word, so the version goes only to clients in
+// the local network (see legacyControlClient), and never from the single
+// image, which ytmdlctl does not manage. Anyone in the local network can
+// still read it by sending that User-Agent, and so can everyone behind a
+// reverse proxy that NGINX_TRUSTED_PROXIES does not name, because nginx then
+// passes on the proxy's address. Nothing else is added for them.
+var legacyControlAgent = regexp.MustCompile(`^ytmdlctl/[^\s]+$`)
+
+// legacyControlClient reports whether a signed-out request may get the
+// version for ytmdlctl 1.14 and older: the User-Agent matches and the client
+// address, as ClientIP establishes it through the trusted proxies, is
+// loopback, private (RFC 1918, fc00::/7) or link-local. Those releases ask
+// http://127.0.0.1:<frontend port> on the Docker or Podman host by default;
+// the frontend then reaches the backend with the address it saw, which is the
+// host's loopback or the gateway of a container network.
+func legacyControlClient(r *http.Request) bool {
+	if !legacyControlAgent.MatchString(r.UserAgent()) {
+		return false
+	}
+	ip := net.ParseIP(middleware.ClientIP(r))
+	return ip != nil && (ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast())
+}
+
 // Health reports whether the server and its dependencies work.
+//
+// A stranger learns what a container check or a load balancer needs and no
+// more: the overall status and whether the database answers, with the same
+// status codes as before (200 for ok and degraded, 503 without a database).
+// Signed in, with any role, the answer is the full one: version, uptime, every
+// check with its detail and the optional features. When the session cannot
+// be checked because the database is down, Authenticate leaves the request
+// signed out, so that case is answered like a stranger, with 503.
+//
+// A request that presents a session cookie which is no longer valid gets the
+// 401 of every protected route, so a client learns that its session ended
+// instead of taking the stranger's answer for what the server offers.
 func (h *Handlers) Health(w http.ResponseWriter, r *http.Request) {
 	// Container liveness only needs the in-process application and the database
 	// connection. Tool diagnostics stay available in the default detailed
@@ -254,6 +306,26 @@ func (h *Handlers) Health(w http.ResponseWriter, r *http.Request) {
 		status = "degraded"
 	}
 
+	// The answer depends on the session, so no cache may keep one for the
+	// next client, and a signed-out answer must not outlive the sign-in.
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Add("Vary", "Cookie")
+
+	if middleware.UserFromContext(r.Context()) == nil {
+		// With the database down the session could not be checked; that
+		// stays the stranger's answer with 503.
+		if cookie, err := r.Cookie(middleware.SessionCookieName); err == nil && cookie.Value != "" && checks["database"].OK {
+			response.Fail(w, r, apperr.CodeUnauthenticated, "Authentifizierung erforderlich.")
+			return
+		}
+		public := map[string]any{"status": status, "checks": publicChecks(checks)}
+		if !h.deps.ServesWebApp && legacyControlClient(r) {
+			public["version"] = h.deps.Version
+		}
+		response.JSON(w, httpStatus, map[string]any{"data": public})
+		return
+	}
+
 	response.JSON(w, httpStatus, map[string]any{"data": map[string]any{
 		"status":         status,
 		"version":        h.deps.Version,
@@ -263,6 +335,17 @@ func (h *Handlers) Health(w http.ResponseWriter, r *http.Request) {
 		// calling the matching endpoints (absent on older servers).
 		"features": ListeningFeatures,
 	}})
+}
+
+// publicChecks keeps only whether the database answers, without the reason.
+// The shape is that of the full answer, so a client that reads
+// checks.database.ok works signed in and signed out.
+func publicChecks(checks map[string]checkResult) map[string]checkResult {
+	public := map[string]checkResult{}
+	if database, ok := checks["database"]; ok {
+		public["database"] = checkResult{OK: database.OK}
+	}
+	return public
 }
 
 // checkResult is one health check outcome.

@@ -7,7 +7,10 @@ type LibraryTrack struct {
 	Track
 	// ArtistID is the library artist the track belongs to, so clients can
 	// link the name; empty when the track has none.
-	ArtistID      string    `json:"artist_id,omitempty"`
+	ArtistID string `json:"artist_id,omitempty"`
+	// CoverHash names the local cover of the release in the address of its
+	// small versions; empty while it is not known yet.
+	CoverHash     string    `json:"cover_hash,omitempty"`
 	FilePath      string    `json:"file_path,omitempty"`
 	FileSizeBytes int64     `json:"file_size_bytes,omitempty"`
 	Codec         string    `json:"codec,omitempty"`
@@ -70,6 +73,15 @@ type LibrarySearchResults struct {
 	// (which match title, album, album artist or ISRC). A track can be in
 	// both.
 	Lyrics []LyricsSearchHit `json:"lyrics"`
+	// HasMore tells for which groups there are further hits.
+	HasMore LibrarySearchMore `json:"has_more"`
+}
+
+// LibrarySearchMore tells for which groups a search has further hits.
+type LibrarySearchMore struct {
+	Artists  bool `json:"artists"`
+	Releases bool `json:"releases"`
+	Tracks   bool `json:"tracks"`
 }
 
 // LyricsSearchHit is a track found by its lyrics, with a short snippet

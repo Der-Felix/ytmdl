@@ -153,13 +153,23 @@ def qualify(args, guard_enabled):
         with response:
             return response.status, json.loads(response.read())
 
+    def running_version(body):
+        # Up to 1.14 health names the version to everyone. From 1.15 on it
+        # does so only with a session; before the setup there is none, and
+        # the backend binary in the running container is asked instead.
+        data = body.get("data", {})
+        if "version" in data or data.get("status") != "ok":
+            return data.get("version")
+        probe = run(compose + ["exec", "-T", "backend", "/app/musicdl", "-version"], required=False)
+        return probe.stdout.decode().strip() if probe.returncode == 0 else None
+
     def wait_version(version):
         deadline = time.monotonic() + 180
         last = "no answer"
         while time.monotonic() < deadline:
             try:
                 status, body = request("/health?scope=essential")
-                reported = body.get("data", {}).get("version")
+                reported = running_version(body)
                 if reported == version:
                     return
                 last = "HTTP " + str(status) + ", version " + str(reported)
@@ -215,7 +225,13 @@ def qualify(args, guard_enabled):
         wait_version(args.source)
         print("PASS: " + args.engine + " upgrade source is healthy", flush=True)
         request("/auth/status")
-        status, _ = request("/auth/setup", "POST", json.dumps({"username": "upgrade-admin", "password": secrets.token_urlsafe(32)}).encode())
+        # Releases from 1.15 on require the setup token from the backend log;
+        # older sources have none and ignore the field.
+        setup = {"username": "upgrade-admin", "password": secrets.token_urlsafe(32)}
+        token = install.setup_token(run(compose + ["logs", "--no-color", "backend"]).stdout.decode(errors="replace"))
+        if token:
+            setup["setup_token"] = token
+        status, _ = request("/auth/setup", "POST", json.dumps(setup).encode())
         assert status == 201, "Upgrade fixture setup failed."
         status, session = request("/media-sessions", "POST", b'{"name":"Upgrade fixture","enabled":false}')
         assert status == 201

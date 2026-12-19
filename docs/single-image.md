@@ -51,7 +51,18 @@ docker compose -f compose.all-in-one.yaml ps
 ```
 
 Wait until both containers are healthy, open `http://<host>:8080` and create the
-administrator account. `YTMDL_HOST_PORT` changes the host port.
+administrator account. The setup page asks for a setup token: while no account
+exists, the server writes a new one to its log at every start. Read it with
+
+```sh
+docker compose -f compose.all-in-one.yaml logs ytmdl | grep setup_token
+# Podman: podman compose -f compose.all-in-one.yaml logs ytmdl | grep setup_token
+```
+
+and copy the 40 characters after `setup_token`. If the log holds several starts,
+take the last one; a restart before setup makes the earlier ones invalid. Once
+the administrator exists, no token is issued any more. `YTMDL_HOST_PORT` changes
+the host port.
 
 With rootless Podman, map the service user onto your own user the way
 `compose.ghcr.podman.yaml` does for the backend, in an override file:
@@ -246,6 +257,13 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_READ_SEARCH, FOWNER, SETGID, SETUID]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /var/run/postgresql:size=1m,mode=1777
+      - /tmp:size=64m,mode=1777
     restart: unless-stopped
     stop_grace_period: 30s
 
@@ -271,14 +289,36 @@ services:
       - /mnt/<pool>/<music-dataset>:/music
     ports:
       - "8080:8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:size=256m,mode=1777
     restart: unless-stopped
     stop_grace_period: 40s
 ```
 
 The `data` and music datasets must be writable by UID/GID 10001 (dataset
 permissions or ACL); the PostgreSQL directory is managed by the database
-container. The image's own healthcheck reports the app as healthy once the API,
+container. Create it empty and owned by root, as TrueNAS does; an existing cluster
+from an earlier version of this YAML keeps working.
+
+Both services are hardened as in `compose.all-in-one.yaml`: a read-only root
+file system, all capabilities dropped and `no-new-privileges`. The app writes
+only `/data`, `/music` and a `/tmp` tmpfs (caches of a few MB; downloads work in
+`/data/staging`). PostgreSQL keeps the five capabilities its entrypoint needs to
+hand the data directory to the `postgres` user, and the server itself runs
+without any. The tmpfs limits are upper bounds and use RAM only for what they
+hold. An app installed with an earlier version of this YAML stays as it is until
+you redeploy it with the complete YAML above; the database directory is kept.
+Details: [Deployment → Container hardening](/deployment#container-hartung). The image's own healthcheck reports the app as healthy once the API,
 the database connection and the web application answer.
+
+The setup page asks for the setup token the server writes to its log on its
+first start. In TrueNAS, open **Apps → Installed → ytmdl → Workloads**, choose the
+logs icon of the `ytmdl` container and copy the 40 characters after
+`setup_token`; take the last such line if there are several. In a TrueNAS shell,
+`docker logs <ytmdl-container> 2>&1 | grep setup_token` shows the same.
 
 To update, redeploy the app; `pull_policy: always` pulls the image behind
 `latest`. Take the database backup first, for example with
@@ -291,9 +331,11 @@ The backend serves the web application with the rules of the frontend image's
 nginx configuration: `/assets/*` cached for a year as `immutable` and answered
 with 404 when missing; every other path the file it names or the application
 shell, with `Cache-Control: no-cache, must-revalidate`; the same security headers
-(`X-Frame-Options`, `Content-Security-Policy: frame-ancestors 'self'`,
-`X-Content-Type-Options`) on every response, the API's included; gzip for the
-same text types. What differs:
+(`X-Frame-Options`, the same `Content-Security-Policy`, `X-Content-Type-Options`)
+once on every response, the API's included (see
+[Users & Security](/security#security-headers)); gzip for the same text types.
+`MUSICDL_HSTS_MAX_AGE` takes the place of the frontend's `NGINX_HSTS_MAX_AGE`.
+What differs:
 
 - A request body over the API's limits (1 MiB in general, 26 MiB for cookie
   uploads, 9 MiB for artwork) is answered by the API with `400`, where nginx

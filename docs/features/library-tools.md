@@ -17,7 +17,8 @@ that list. Favorites and listening statistics are scoped to the list owner.
 
 ## Selection and metadata
 
-Checkboxes select the displayed tracks (up to 100 per library page). Selected
+Checkboxes select tracks in the library's track list; a track stays selected
+while its row scrolls out of view, until a filter changes. Selected
 tracks can be queued together or added atomically to a manual playlist. Existing
 members are skipped while new members retain selection order. Administrators can
 edit album, album artist, artist names and year together. Only checked fields
@@ -119,7 +120,10 @@ releases a recording is placed on; migration 0022 adds per-user skip signals
 for personal mixes and the radio, and the record of provider genre lookups;
 migration 0023 adds the table of listening exclusions; migration 0024 adds the
 search index of stored lyrics; migration 0025 adds the account label of a media
-session.
+session; migration 0026 records which account created a download job;
+migration 0027 adds the table of known cover hashes; migration 0028 adds the
+tables that library searches and lists read, filled and kept by triggers;
+migration 0029 adds the list of library changes for clients that keep a copy.
 The schema is additive: upgrading preserves existing
 identities, audio and playlists and never removes candidates automatically.
 Upgrades from supported older schemas require a verified database backup;

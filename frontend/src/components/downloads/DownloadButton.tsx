@@ -4,6 +4,8 @@ import { AlertCircleIcon, CheckIcon, DownloadIcon, Loader2Icon } from 'lucide-re
 
 import { Button } from '@/components/ui/button'
 import { ApiError, errorMessage, isAbortError } from '@/lib/api/client'
+import { JOB_LIMIT_REACHED } from '@/lib/api/jobs'
+import { notifyError } from '@/lib/notify'
 import { cn } from '@/lib/utils'
 import type { Job } from '@/types/api'
 import type { buttonVariants } from '@/components/ui/button'
@@ -36,11 +38,15 @@ interface DownloadButtonProps {
  * so "started" is the honest end state here, not "downloaded". A conflict
  * (ALREADY_EXISTS) is shown as information rather than as a failure, because
  * nothing went wrong: the music is already in the library.
+ *
+ * At the limit of waiting jobs per user (JOB_LIMIT_REACHED) the server's
+ * message names the limit and what frees a place. An icon-only button has no
+ * room for it, so it also goes out as a toast.
  */
 function DownloadButton({
   start,
   onStarted,
-  label = 'Download',
+  label = 'Herunterladen',
   startedLabel = 'Gestartet',
   variant = 'outline',
   size = 'default',
@@ -76,11 +82,11 @@ function DownloadButton({
       onStarted?.(job)
     } catch (error) {
       if (isAbortError(error)) return
-      setState({
-        name: 'error',
-        message: errorMessage(error),
-        code: error instanceof ApiError ? error.code : undefined,
-      })
+      const code = error instanceof ApiError ? error.code : undefined
+      setState({ name: 'error', message: errorMessage(error), code })
+      if (iconOnly && code === JOB_LIMIT_REACHED) {
+        notifyError('Auftrag nicht gestartet', error)
+      }
     }
   }
 
@@ -132,7 +138,7 @@ function present(
 
 /** A plain string for the accessible name of an icon-only button. */
 function textOf(label: ReactNode): string {
-  return typeof label === 'string' ? label : 'Download'
+  return typeof label === 'string' ? label : 'Herunterladen'
 }
 
 export { DownloadButton }

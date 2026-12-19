@@ -82,6 +82,9 @@ struct SettingsView: View {
                         }
                     }
                 }
+                if model.serverFeatures.changes {
+                    Section("Bibliothek auf diesem Gerät") { LocalLibrarySettings(library: model.localLibrary) }
+                }
                 DownloadPreferences(model: model)
                 Section("Theme") { Picker("Akzentfarbe", selection: $mobileAccent) { ForEach(DesktopTheme.allCases) { Text($0.name).tag($0.rawValue) } } }
                 #endif
@@ -271,6 +274,9 @@ struct SettingsView: View {
                 if model.client?.server.isSecure == false { Label("Lokaler HTTP-Test: Verbindung ohne Verschlüsselung", systemImage: "exclamationmark.shield").desktopScaledFont(16).foregroundStyle(.orange) }
                 Button("Bibliothek aktualisieren", systemImage: "arrow.clockwise") { Task { await model.loadLibrary() } }
                     .buttonStyle(.bordered).controlSize(.large).disabled(model.connecting)
+            }
+            if model.serverFeatures.changes {
+                settingsCard("Bibliothek auf diesem Mac", icon: "internaldrive") { LocalLibrarySettings(library: model.localLibrary).controlSize(.large) }
             }
             settingsCard("Anderes Gerät anmelden", icon: "appletv") {
                 ConfirmDeviceView(model: model).textFieldStyle(.roundedBorder).controlSize(.large).frame(maxWidth: 650, alignment: .leading)

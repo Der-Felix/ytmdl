@@ -74,18 +74,23 @@ export interface RequestOptions {
   signal?: AbortSignal
   /** Query parameters; undefined and null entries are dropped. */
   query?: Record<string, string | number | boolean | undefined | null>
+  /** Parameters sent even when empty (an empty position means the beginning). */
+  keepEmpty?: readonly string[]
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
+  /** The fetch cache mode; the browser's default when absent. */
+  cache?: RequestCache
 }
 
 /** Builds a URL below /api/v1, appending the query parameters that have a value. */
-export function apiUrl(path: string, query?: RequestOptions['query']): string {
+export function apiUrl(path: string, query?: RequestOptions['query'], keepEmpty?: readonly string[]): string {
   const url = `${API_BASE}${path}`
   if (!query) return url
 
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(query)) {
-    if (value === undefined || value === null || value === '') continue
+    if (value === undefined || value === null) continue
+    if (value === '' && !keepEmpty?.includes(key)) continue
     params.set(key, String(value))
   }
   const search = params.toString()
@@ -190,9 +195,10 @@ type SendOutcome<T> =
 
 /** Performs one HTTP round trip, reading the CSRF cookie anew each time. */
 async function send<T>(path: string, options: RequestOptions): Promise<SendOutcome<T>> {
-  const { signal, query, method = 'GET', body } = options
+  const { signal, query, keepEmpty, method = 'GET', body, cache } = options
 
   const init: RequestInit = { method, signal, headers: { Accept: 'application/json' } }
+  if (cache) init.cache = cache
   if (method !== 'GET') {
     const csrfToken = getCookie('ytmdl_csrf')
     if (csrfToken) {
@@ -210,7 +216,7 @@ async function send<T>(path: string, options: RequestOptions): Promise<SendOutco
 
   let response: Response
   try {
-    response = await fetch(apiUrl(path, query), init)
+    response = await fetch(apiUrl(path, query, keepEmpty), init)
   } catch (error) {
     // An aborted request is a normal part of navigation and must stay
     // distinguishable from a genuine transport failure.

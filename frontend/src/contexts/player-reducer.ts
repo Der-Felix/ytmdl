@@ -48,6 +48,12 @@ export type PlayerAction =
    * played earlier in this session).
    */
   | { type: 'APPEND_AUTOPLAY'; payload: { tracks: LibraryTrack[]; exclude?: readonly string[] } }
+  /**
+   * More tracks of the list the queue was started from, loaded after it
+   * started: they join the end of its context entries. Only while `context`
+   * (the very object the queue was started with) is still the queue's context.
+   */
+  | { type: 'APPEND_CONTEXT'; payload: { tracks: LibraryTrack[]; context: QueueContext } }
   | { type: 'RESTORE_QUEUE'; payload: QueueSnapshot }
   | { type: 'SET_AUTOPLAY'; payload: boolean }
   | { type: 'PLAY_NEXT'; payload: { track: LibraryTrack } }
@@ -525,6 +531,41 @@ export function playerReducer(state: PlayerState, action: PlayerAction): PlayerS
         ...state,
         queue: newQueue,
         originalQueue: state.shuffle ? state.originalQueue : newQueue,
+      }
+    }
+
+    case 'APPEND_CONTEXT': {
+      const { context } = action.payload
+      if (!state.currentTrack || state.queueContext !== context) return state
+      const known = new Set(state.queue.map((t) => t.id))
+      const added: QueueTrack[] = []
+      for (const track of action.payload.tracks) {
+        if (known.has(track.id)) continue
+        known.add(track.id)
+        added.push(asContext(track))
+      }
+      if (added.length === 0) return state
+      // Context entries end where autoplay begins; what the user queued and
+      // what autoplay added keep their places.
+      let at = state.queue.length
+      while (at > state.queueIndex + 1 && queueOrigin(state.queue[at - 1]) === 'autoplay') at--
+      const queue = [...state.queue]
+      if (state.shuffle) {
+        // Mixed in among what is still to come, not behind it as a block of
+        // its own; the next title and what the user queued stay in front.
+        const from = Math.min(at, Math.max(state.queueIndex + 2, userInsertIndex(state.queue, state.queueIndex)))
+        for (const track of added) {
+          queue.splice(from + Math.floor(Math.random() * (at - from + 1)), 0, track)
+          at++
+        }
+      } else {
+        queue.splice(at, 0, ...added)
+      }
+      return {
+        ...state,
+        queue,
+        // Shuffled, the unshuffled order is remembered apart and grows in order.
+        originalQueue: state.shuffle ? [...state.originalQueue, ...added] : queue,
       }
     }
 

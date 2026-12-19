@@ -27,7 +27,7 @@ describe('QueueSummaryCard', () => {
 
     // Open tracks: 7.261 with de-DE formatting
     expect(screen.getByText('7.261')).toBeDefined()
-    expect(screen.getByText('Offene Tracks')).toBeDefined()
+    expect(screen.getByText('Offene Titel')).toBeDefined()
 
     // In Bearbeitung: 2
     expect(screen.getByText('2')).toBeDefined()
@@ -35,7 +35,7 @@ describe('QueueSummaryCard', () => {
 
     // Durchsatz: ~154
     expect(screen.getByText('~154')).toBeDefined()
-    expect(screen.getByText('Tracks / Stunde (gemessen)')).toBeDefined()
+    expect(screen.getByText('Titel pro Stunde (gemessen)')).toBeDefined()
 
     // ETA text: ca. 2 Tage
     expect(screen.getByText('ca. 2 Tage')).toBeDefined()
@@ -46,7 +46,7 @@ describe('QueueSummaryCard', () => {
 
     expect(screen.getByText('32')).toBeDefined()
     expect(screen.getByText('Pausiert')).toBeDefined()
-    expect(screen.getByText('Jobs (separat, nicht in ETA)')).toBeDefined()
+    expect(screen.getByText('Aufträge außerhalb der Schätzung')).toBeDefined()
   })
 
   it('displays calculation fallback when throughput is not established', () => {
@@ -72,7 +72,13 @@ describe('QueueSummaryCard', () => {
     render(<QueueSummaryCard summary={unhealthySummary} />)
 
     expect(screen.getByText('Auf Speicher warten')).toBeDefined()
-    expect(screen.getByText(/Bibliotheksspeicher ist aktuell nicht schreibbar/)).toBeDefined()
+    // Without offline staging a track waits before its download; with it, the
+    // downloaded file waits and is moved into the library later.
+    expect(
+      screen.getByText(
+        'Der Bibliotheksspeicher ist aktuell nicht schreibbar oder nicht erreichbar. Titel warten, bis er wieder bereit ist. Bereits geladene Titel übernimmt YTMDL dann in die Bibliothek.',
+      ),
+    ).toBeDefined()
   })
 
   const pausedSummary: QueueSummary = {
@@ -182,7 +188,7 @@ describe('QueueSummaryCard', () => {
     }
     render(<QueueSummaryCard summary={probing} />)
 
-    expect(screen.getByText(/Ein einzelner Download prüft gerade, ob wieder Tonspuren kommen/)).toBeDefined()
+    expect(screen.getByText(/YTMDL prüft gerade an einem einzelnen Titel, ob wieder Tonspuren verfügbar sind/)).toBeDefined()
     expect(screen.getByText('Tonspuren werden erneut geprüft')).toBeDefined()
   })
 

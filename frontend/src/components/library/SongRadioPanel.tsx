@@ -6,7 +6,7 @@ import { useAsync } from '@/hooks/useAsync'
 import { usePlayerActions, usePlayerState } from '@/hooks/usePlayer'
 import { libraryGenres } from '@/lib/api/library'
 import { localRadio } from '@/lib/api/libraryTools'
-import { libraryArtwork } from '@/lib/artwork'
+import { trackCover } from '@/lib/artwork'
 import { radioContext } from '@/contexts/player-reducer'
 import type { RadioSource } from '@/contexts/player-reducer'
 import type { LibraryTrack } from '@/types/api'
@@ -131,7 +131,7 @@ export function SongRadioPanel() {
             {tracks.map((track, i) => (
               <div className="flex items-center gap-3 py-3" key={track.id}>
                 <Cover
-                  src={libraryArtwork('tracks', track.id)}
+                  src={trackCover(track, 128)}
                   fallbackSrc={track.cover_url}
                   alt=""
                   className="size-10 shrink-0"

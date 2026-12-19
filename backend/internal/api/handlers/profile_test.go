@@ -12,13 +12,14 @@ import (
 
 	"ytdm/backend/internal/api/middleware"
 	"ytdm/backend/internal/auth"
+	"ytdm/backend/internal/auth/authtest"
 )
 
 func TestProfileHandlers(t *testing.T) {
 	h, authService := newTestAuthHandlers(t)
 
 	// Setup initial user
-	setupRes, err := authService.Setup(context.Background(), auth.SetupRequest{
+	setupRes, err := authtest.Setup(context.Background(), authService, auth.SetupRequest{
 		Username:    "charlie",
 		DisplayName: "Charlie Brown",
 		Password:    "password_123",

@@ -12,29 +12,16 @@ name: Upgrade Qualification (verify only)
 # It never publishes: no image push, no tag, no release. The only token
 # permissions are reading the repository and pulling packages.
 #
-# workflow_dispatch only works once this file is on the default branch, so a
-# push trigger on the harness branch lets the check run before a merge.
+# workflow_dispatch only works once this file is on the default branch.
 
 on:
-  push:
-    branches:
-      - fix/podman-upgrade-qualification
-    paths:
-      - .github/workflows/upgrade-qualification.yml
-      - .github/workflows/qualify-upgrades.yml
-      - scripts/qualify-upgrade.py
-      - scripts/upgrade-sources.json
-      - scripts/install.py
-      - compose.ghcr.yaml
-      - compose.ghcr.podman.yaml
-      - backend/cmd/ytmdlctl/**
   workflow_dispatch:
     inputs:
       target:
         description: 'Published target version (its GHCR images must exist)'
         type: string
         required: true
-        default: '1.14.1'
+        default: '1.15.0'
       sources:
         description: 'Space-separated source versions; empty means every version in scripts/upgrade-sources.json'
         type: string
@@ -73,7 +60,7 @@ jobs:
       stage_target: ${{ steps.inputs.outputs.stage_target }}
       inputs_artifact: ${{ steps.inputs.outputs.inputs_artifact }}
     env:
-      TARGET: ${{ inputs.target || '1.14.1' }}
+      TARGET: ${{ inputs.target || '1.15.0' }}
       SOURCES: ${{ inputs.sources || '' }}
       ENGINES: ${{ inputs.engines || 'docker podman' }}
       CANDIDATE: ${{ inputs.candidate || '' }}
@@ -122,8 +109,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@f111f3307d8850f501ac008e886eec1fd1932a34 # v5.3.0
         with:
-          go-version: '1.26'
-          check-latest: true
+          go-version-file: backend/go.mod
 
       - name: Resolve Published Target Digests
         id: digests

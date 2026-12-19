@@ -11,13 +11,14 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"ytdm/backend/internal/auth"
+	"ytdm/backend/internal/auth/authtest"
 )
 
 func TestAdminUsersHandlers(t *testing.T) {
 	h, authService := newTestAuthHandlers(t)
 
 	// Setup initial admin
-	setupRes, err := authService.Setup(context.Background(), auth.SetupRequest{
+	setupRes, err := authtest.Setup(context.Background(), authService, auth.SetupRequest{
 		Username:    "main_admin",
 		DisplayName: "Main Admin",
 		Password:    "password_123",

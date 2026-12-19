@@ -233,7 +233,7 @@ describe('JobCard – Step 4 Honest "Waiting for Provider" UX', () => {
     })
 
     // Immediate retry button for the item is absent
-    const retryBtn = screen.queryByTitle('Track jetzt wiederholen')
+    const retryBtn = screen.queryByTitle('Titel jetzt wiederholen')
     expect(retryBtn).toBeNull()
   })
 
@@ -273,7 +273,7 @@ describe('JobCard – Step 4 Honest "Waiting for Provider" UX', () => {
       // Item level badge shows generic "Wiederholung geplant"
       expect(screen.getByText('Wiederholung geplant')).toBeTruthy()
       // Generic retry button is present
-      expect(screen.getByTitle('Track jetzt wiederholen')).toBeTruthy()
+      expect(screen.getByTitle('Titel jetzt wiederholen')).toBeTruthy()
     })
   })
 
@@ -316,7 +316,7 @@ describe('JobCard – Step 4 Honest "Waiting for Provider" UX', () => {
       const itemBadges = screen.getAllByText('Fehlgeschlagen')
       expect(itemBadges.length).toBeGreaterThanOrEqual(2)
       // Track retry button is present
-      expect(screen.getByTitle('Track jetzt wiederholen')).toBeTruthy()
+      expect(screen.getByTitle('Titel jetzt wiederholen')).toBeTruthy()
     })
   })
 
@@ -396,13 +396,13 @@ describe('JobCard – Failed Job Error Presentation', () => {
     }) as typeof fetch
     render(<JobCard job={job} />)
     expect(screen.getByText('Abgeschlossen mit Problemen')).toBeDefined()
-    fireEvent.click(screen.getByRole('button', { name: /1 Track braucht Prüfung/ }))
+    fireEvent.click(screen.getByRole('button', { name: /1 Titel braucht Prüfung/ }))
     expect(await screen.findByText('Missing recording')).toBeDefined()
     expect(screen.queryByText('Successful recording')).toBeNull()
     expect(screen.getByText('Aufnahme passt nicht sicher zum Titel')).toBeDefined()
     expect(document.body.textContent).not.toContain('raw tool output')
     expect(calls).toEqual([{ url: '/api/v1/jobs/job-1', method: 'GET' }])
-    fireEvent.click(screen.getByRole('button', { name: 'Alle Tracks' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Alle Titel' }))
     expect(screen.getByText('Successful recording')).toBeDefined()
   })
 
@@ -423,6 +423,13 @@ describe('JobCard – Failed Job Error Presentation', () => {
     expect(calls).toBe(2)
   })
 
+  it('identifies the individual title when its processing time expires', () => {
+    const job = mockJob({ status: 'failed', failed: 1, error_code: 'TRACK_TIMEOUT' })
+    render(<JobCard job={job} />)
+    expect(screen.getByText('Zeitlimit für diesen Titel überschritten')).toBeDefined()
+    expect(screen.getByText('Die Verarbeitung dieses Titels hat zu lange gedauert.')).toBeDefined()
+  })
+
   it('explains a failed download without exposing raw provider output', () => {
     const job = mockJob({
       status: 'failed',
@@ -433,10 +440,10 @@ describe('JobCard – Failed Job Error Presentation', () => {
 
     render(<JobCard job={job} />)
 
-    expect(screen.getByText('Download konnte nicht abgeschlossen werden')).toBeTruthy()
+    expect(screen.getByText('Titel konnte nicht heruntergeladen werden')).toBeTruthy()
     expect(screen.queryByText('Video unavailable')).toBeNull()
     expect(
-      screen.queryByText('Mindestens ein Track ist fehlgeschlagen. Details aufklappen.'),
+      screen.queryByText('Mindestens ein Titel ist fehlgeschlagen. Details aufklappen.'),
     ).toBeNull()
   })
 
@@ -465,7 +472,7 @@ describe('JobCard – Failed Job Error Presentation', () => {
     render(<JobCard job={job} />)
 
     expect(
-      screen.queryByText('Mindestens ein Track ist fehlgeschlagen. Details aufklappen.'),
+      screen.queryByText('Mindestens ein Titel ist fehlgeschlagen. Details aufklappen.'),
     ).toBeNull()
   })
 })
@@ -538,4 +545,85 @@ describe('checked download causes', () => {
   rerender(<JobCard job={mockJob({ status: 'completed', completed: 1, options })} />)
   expect(screen.queryByText(/Veröffentlichung angekündigt/)).toBeNull()
  })
+})
+
+describe('JobCard – jobs of other people', () => {
+  function serveDetail(job: Job, items: JobItem[]) {
+    globalThis.fetch = (async () => {
+      const detail: JobDetail = {
+        job,
+        items,
+        summary: { total: items.length, completed: 0, failed: 1, skipped: 0 },
+      }
+      return new Response(JSON.stringify({ data: detail }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }) as typeof fetch
+  }
+
+  it('shows no change buttons and a quiet note for a job the user may not manage', async () => {
+    const job = mockJob({ status: 'downloading', failed: 1, total: 2, can_manage: false, own: false })
+    serveDetail(job, [mockItem({ status: 'failed', error_code: 'DOWNLOAD_FAILED' })])
+    render(<JobCard job={job} />)
+
+    expect(screen.getByText('Nicht dein Auftrag – nur zur Ansicht.')).toBeDefined()
+    expect(screen.queryByRole('button', { name: /Pausieren|Fortsetzen/ })).toBeNull()
+    expect(screen.queryByLabelText('Priorität ändern')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Abbrechen/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Fehlgeschlagene wiederholen/ })).toBeNull()
+
+    // The details stay readable, the item rows offer no retry.
+    fireEvent.click(screen.getByRole('button', { name: /^Details/ }))
+    await waitFor(() => expect(screen.getByText('In The End')).toBeDefined())
+    expect(screen.queryByRole('button', { name: /erneut versuchen/ })).toBeNull()
+  })
+
+  it('keeps every change button on an own job', async () => {
+    const job = mockJob({ status: 'downloading', failed: 1, total: 2, can_manage: true, own: true })
+    serveDetail(job, [mockItem({ status: 'failed', error_code: 'DOWNLOAD_FAILED' })])
+    render(<JobCard job={job} />)
+
+    expect(screen.queryByText('Nicht dein Auftrag – nur zur Ansicht.')).toBeNull()
+    expect(screen.getByRole('button', { name: /Pausieren/ })).toBeDefined()
+    expect(screen.getByLabelText('Priorität ändern')).toBeDefined()
+    expect(screen.getByRole('button', { name: /Abbrechen/ })).toBeDefined()
+    expect(screen.getByRole('button', { name: /Fehlgeschlagene wiederholen/ })).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: /^Details/ }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /In The End erneut versuchen/ })).toBeDefined())
+  })
+
+  it('treats a job from an older server without the flag as manageable', () => {
+    render(<JobCard job={mockJob()} />)
+    expect(screen.getByRole('button', { name: /Pausieren/ })).toBeDefined()
+  })
+
+  it('names the creator for administrators', () => {
+    render(<JobCard job={mockJob({ can_manage: true, own: false, created_by_name: 'Anna' })} />)
+    expect(screen.getByText(/von Anna/)).toBeDefined()
+  })
+
+  it('an event never drops or fakes the manage flags', () => {
+    const job = mockJob({ can_manage: false, own: false, created_by_name: 'Anna' })
+    const patched = patchJob(job, {
+      type: 'job.paused',
+      job_id: job.id,
+      status: 'queued',
+      paused: true,
+      time: new Date().toISOString(),
+    })
+    expect(patched.paused).toBe(true)
+    expect(patched.can_manage).toBe(false)
+    expect(patched.own).toBe(false)
+    expect(patched.created_by_name).toBe('Anna')
+
+    // Even an event that carried such fields would not be merged.
+    const forged = patchJob(job, {
+      type: 'job.status',
+      job_id: job.id,
+      status: 'downloading',
+      can_manage: true,
+    } as unknown as Parameters<typeof patchJob>[1])
+    expect(forged.can_manage).toBe(false)
+  })
 })

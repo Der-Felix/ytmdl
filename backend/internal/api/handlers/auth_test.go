@@ -12,6 +12,7 @@ import (
 	"ytdm/backend/internal/api/middleware"
 	"ytdm/backend/internal/apperr"
 	"ytdm/backend/internal/auth"
+	"ytdm/backend/internal/auth/authtest"
 	"ytdm/backend/internal/database/dbtest"
 	"ytdm/backend/internal/database/repository"
 )
@@ -59,7 +60,7 @@ func TestAuthStatusEndpoint(t *testing.T) {
 	}
 
 	// Create an admin
-	setupRes, err := authService.Setup(context.Background(), auth.SetupRequest{
+	setupRes, err := authtest.Setup(context.Background(), authService, auth.SetupRequest{
 		Username:    "admin",
 		DisplayName: "Admin",
 		Password:    "password_123",
@@ -89,10 +90,11 @@ func TestAuthStatusEndpoint(t *testing.T) {
 }
 
 func TestAuthSetupAndLoginHandlers(t *testing.T) {
-	h, _ := newTestAuthHandlers(t)
+	h, authService := newTestAuthHandlers(t)
+	setupToken := authtest.Token(t, authService)
 
 	// Setup First Admin
-	setupBody := `{"username":"Admin_Master","display_name":"Master Admin","password":"strong_password_123"}`
+	setupBody := `{"username":"Admin_Master","display_name":"Master Admin","password":"strong_password_123","setup_token":"` + setupToken + `"}`
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/setup", bytes.NewBufferString(setupBody))
 	req.Header.Set("Content-Type", "application/json")
@@ -100,6 +102,9 @@ func TestAuthSetupAndLoginHandlers(t *testing.T) {
 
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("setup code = %d, want 201; body = %s", rec.Code, rec.Body.String())
+	}
+	if bytes.Contains(rec.Body.Bytes(), []byte(setupToken)) {
+		t.Fatal("the setup response contains the setup token")
 	}
 
 	// Verify session and csrf cookies were set
@@ -156,7 +161,7 @@ func TestAuthSetupAndLoginHandlers(t *testing.T) {
 func TestAuthLogoutAndMeHandlers(t *testing.T) {
 	h, authService := newTestAuthHandlers(t)
 
-	setupRes, err := authService.Setup(context.Background(), auth.SetupRequest{
+	setupRes, err := authtest.Setup(context.Background(), authService, auth.SetupRequest{
 		Username:    "user_one",
 		DisplayName: "User One",
 		Password:    "password_123",
@@ -206,5 +211,74 @@ func TestAuthLogoutAndMeHandlers(t *testing.T) {
 	_, _, err = authService.VerifySession(context.Background(), setupRes.SessionToken)
 	if err == nil || apperr.CodeOf(err) != apperr.CodeUnauthenticated {
 		t.Fatalf("expected session to be invalid after logout, got %v", err)
+	}
+}
+
+// postSetup sends a setup request from the recorder's fixed source address.
+func postSetup(h *Handlers, body string) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/setup", bytes.NewBufferString(body))
+	req.Header.Set("Content-Type", "application/json")
+	h.Setup(rec, req)
+	return rec
+}
+
+func errorCode(t *testing.T, rec *httptest.ResponseRecorder) string {
+	t.Helper()
+	var envelope struct {
+		Error struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &envelope); err != nil {
+		t.Fatalf("decode error envelope: %v; body = %s", err, rec.Body.String())
+	}
+	return envelope.Error.Code
+}
+
+// Setup over HTTP needs the token from the server log: without it the answer
+// is 403 with its own code, wrong tokens use up the per-address limit, and the
+// token is never part of an answer.
+func TestAuthSetupHandlerRequiresTheSetupToken(t *testing.T) {
+	h, authService := newTestAuthHandlers(t)
+	setupToken := authtest.Token(t, authService)
+
+	statusRec := httptest.NewRecorder()
+	h.Status(statusRec, httptest.NewRequest(http.MethodGet, "/api/v1/auth/status", nil))
+	if bytes.Contains(statusRec.Body.Bytes(), []byte(setupToken)) {
+		t.Fatal("the status response contains the setup token")
+	}
+
+	rec := postSetup(h, `{"username":"first_admin","password":"strong_password_123"}`)
+	if rec.Code != http.StatusForbidden || errorCode(t, rec) != string(apperr.CodeSetupTokenInvalid) {
+		t.Fatalf("missing token: code = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	for range 4 {
+		rec = postSetup(h, `{"username":"first_admin","password":"strong_password_123","setup_token":"wrong"}`)
+		if rec.Code != http.StatusForbidden || errorCode(t, rec) != string(apperr.CodeSetupTokenInvalid) {
+			t.Fatalf("wrong token: code = %d, body = %s", rec.Code, rec.Body.String())
+		}
+		if bytes.Contains(rec.Body.Bytes(), []byte(setupToken)) {
+			t.Fatal("an error response contains the setup token")
+		}
+	}
+	rec = postSetup(h, `{"username":"first_admin","password":"strong_password_123","setup_token":"`+setupToken+`"}`)
+	if rec.Code != http.StatusTooManyRequests || errorCode(t, rec) != string(apperr.CodeRateLimited) {
+		t.Fatalf("after the limit: code = %d, want 429; body = %s", rec.Code, rec.Body.String())
+	}
+
+	status, err := authService.Status(context.Background(), "")
+	if err != nil || !status.SetupRequired {
+		t.Fatalf("an account was created: %+v, %v", status, err)
+	}
+}
+
+// A process without a token refuses setup and says that a restart creates one.
+func TestAuthSetupHandlerFailsClosedWithoutAToken(t *testing.T) {
+	h, _ := newTestAuthHandlers(t)
+	rec := postSetup(h, `{"username":"first_admin","password":"strong_password_123","setup_token":"anything"}`)
+	if rec.Code != http.StatusServiceUnavailable || errorCode(t, rec) != string(apperr.CodeSetupTokenUnavailable) {
+		t.Fatalf("code = %d, body = %s", rec.Code, rec.Body.String())
 	}
 }

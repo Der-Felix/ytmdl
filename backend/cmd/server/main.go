@@ -20,7 +20,9 @@ import (
 	"ytdm/backend/internal/api/middleware"
 	"ytdm/backend/internal/artistgenres"
 	"ytdm/backend/internal/auth"
+	"ytdm/backend/internal/changes"
 	"ytdm/backend/internal/config"
+	"ytdm/backend/internal/covers"
 	"ytdm/backend/internal/database"
 	"ytdm/backend/internal/database/repository"
 	"ytdm/backend/internal/discography"
@@ -70,7 +72,12 @@ func run() error {
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 
-	if *showVersion {
+	// "musicdl version" and "musicdl -version" print the version and stop
+	// before the configuration is read or the database is dialled, so that a
+	// tool can ask a running container which release it is without starting
+	// a second server next to it. ytmdlctl uses the flag, which every release
+	// understands.
+	if *showVersion || (flag.NArg() == 1 && flag.Arg(0) == "version") {
 		fmt.Println(version)
 		return nil
 	}
@@ -105,7 +112,7 @@ func run() error {
 	}
 	defer app.close()
 	if site != nil {
-		app.router = webapp.Handler(app.router, site, logger)
+		app.router = webapp.Handler(app.router, site, logger, webapp.Options{HSTSMaxAge: cfg.Server.HSTSMaxAge})
 		logger.Info("serving the web application", "directory", cfg.Server.WebDir)
 	}
 
@@ -127,6 +134,8 @@ type application struct {
 	subscriptions  *subscriptions.Service
 	scheduler      *subscriptions.Scheduler
 	libraryService *libsvc.Service
+	covers         *covers.Service
+	changes        *changes.Service
 	identity       *identitymigration.Migrator
 	genres         *artistgenres.Backfill
 	sessionPool    *mediasession.SessionPool
@@ -228,6 +237,8 @@ func (a *application) stopWorkers() <-chan struct{} {
 			if a.genres != nil {
 				a.genres.Stop()
 			}
+			a.covers.Stop()
+			a.changes.Stop()
 		}()
 	})
 	return a.workersStopped
@@ -278,6 +289,11 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 		"max_conns", cfg.Database.MaxConns)
 
 	catalogRepo := repository.NewCatalog(db)
+	// Before anything can change the library.
+	if err := catalogRepo.StartChanges(ctx); err != nil {
+		db.Close()
+		return nil, err
+	}
 	jobsRepo := repository.NewJobs(db)
 	filesRepo := repository.NewFiles(db)
 	placementsRepo := repository.NewPlacements(db)
@@ -295,6 +311,19 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 	authLimiter := auth.NewLimiter(5, 5*time.Minute)
 	authService := auth.NewService(usersRepo, sessionsRepo, authLimiter, logger)
 	authService.StartCleanupLoop(ctx, time.Hour)
+	// Without an account, the first-admin setup needs a token that only
+	// someone who can read this log knows. Instances with an account get no
+	// token and no line.
+	setupToken, err := authService.PrepareSetupToken(ctx)
+	if err != nil {
+		db.Close()
+		return nil, fmt.Errorf("prepare setup token: %w", err)
+	}
+	if setupToken != "" {
+		logging.Always(ctx, logger, slog.LevelWarn,
+			"no account exists yet: enter this setup token on the setup page to create the first administrator",
+			auth.SetupTokenLogKey, setupToken)
+	}
 
 	library, err := storage.NewLibrary(cfg.Library.Path)
 	if err != nil {
@@ -454,37 +483,39 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 	})
 
 	manager, err := jobs.NewManager(jobs.ManagerOptions{
-		Store:               jobsRepo,
-		Catalog:             catalogRepo,
-		Files:               filesRepo,
-		Placements:          placementsRepo,
-		Library:             library,
-		Staging:             stagingManager,
-		Registry:            registry,
-		Discography:         discographyService,
-		Matcher:             engine,
-		Downloader:          audioDownloader,
-		Tagger:              tagger,
-		Artwork:             metadata.NewArtworkFetcher(httpx.New(cfg.Providers.HTTPTimeout)),
-		Lyrics:              lyricsResolver,
-		Cooldown:            cooldownMgr,
-		Orchestrator:        providerOrchestrator,
-		Broker:              broker,
-		Logger:              logger,
-		Throughput:          throughputRecorder,
-		Concurrency:         cfg.Downloads.Concurrent,
-		WorkerCapacity:      sessionPool.WorkerCapacity,
-		MaxRetries:          cfg.Downloads.MaxRetries,
-		RetryBackoff:        cfg.Downloads.RetryBackoff,
-		TrackTimeout:        cfg.Downloads.TrackTimeout,
-		DurationToleranceMS: cfg.Matching.DurationToleranceMS,
-		TempDir:             cfg.Downloads.TempDir,
-		EmbedCover:          cfg.Library.EmbedCover,
-		WriteCoverFile:      cfg.Library.WriteCoverFile,
-		SkipExisting:        cfg.Downloads.SkipExisting,
-		LyricsEnabled:       cfg.Library.LyricsEnabled,
-		LyricsWriteSidecar:  cfg.Library.LyricsWriteSidecar,
-		AllowOfflineStaging: cfg.Downloads.AllowOfflineStaging,
+		Store:          jobsRepo,
+		Catalog:        catalogRepo,
+		Files:          filesRepo,
+		Placements:     placementsRepo,
+		Library:        library,
+		Staging:        stagingManager,
+		Registry:       registry,
+		Discography:    discographyService,
+		Matcher:        engine,
+		Downloader:     audioDownloader,
+		Tagger:         tagger,
+		Artwork:        metadata.NewArtworkFetcher(httpx.New(cfg.Providers.HTTPTimeout)),
+		Lyrics:         lyricsResolver,
+		Cooldown:       cooldownMgr,
+		Orchestrator:   providerOrchestrator,
+		Broker:         broker,
+		Logger:         logger,
+		Throughput:     throughputRecorder,
+		Concurrency:    cfg.Downloads.Concurrent,
+		WorkerCapacity: sessionPool.WorkerCapacity,
+
+		MaxWaitingJobsPerUser: cfg.Downloads.MaxWaitingJobsPerUser,
+		MaxRetries:            cfg.Downloads.MaxRetries,
+		RetryBackoff:          cfg.Downloads.RetryBackoff,
+		TrackTimeout:          cfg.Downloads.TrackTimeout,
+		DurationToleranceMS:   cfg.Matching.DurationToleranceMS,
+		TempDir:               cfg.Downloads.TempDir,
+		EmbedCover:            cfg.Library.EmbedCover,
+		WriteCoverFile:        cfg.Library.WriteCoverFile,
+		SkipExisting:          cfg.Downloads.SkipExisting,
+		LyricsEnabled:         cfg.Library.LyricsEnabled,
+		LyricsWriteSidecar:    cfg.Library.LyricsWriteSidecar,
+		AllowOfflineStaging:   cfg.Downloads.AllowOfflineStaging,
 	})
 	if err != nil {
 		db.Close()
@@ -587,6 +618,17 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 		logger.Info("the subscription scheduler is disabled; subscriptions are only synced on request")
 	}
 
+	coverCacheDir := cfg.Library.CoverCacheDir
+	if coverCacheDir == "" {
+		coverCacheDir = "/data/cache/covers"
+	}
+	coverService := covers.New(covers.Options{
+		Store:       catalogRepo,
+		LibraryRoot: library.Root(),
+		CacheDir:    coverCacheDir,
+		Logger:      logger,
+	})
+
 	libraryService, err := libsvc.NewService(libsvc.ServiceOptions{
 		Lifecycle:   ctx,
 		Library:     library,
@@ -602,6 +644,7 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 		Broker:      broker,
 		Audit:       auditRepo,
 		Providers:   registry,
+		Covers:      coverService,
 		Logger:      logger,
 		Concurrency: 4,
 	})
@@ -678,6 +721,7 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 		Settings:       settingsService,
 		Library:        library,
 		LibraryService: libraryService,
+		Covers:         coverService,
 		Identity:       identityMigration,
 		Resolver:       resolve.NewService(ytdlpClient),
 		Auth:           authService,
@@ -693,6 +737,7 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 		Version:      version,
 		StartedAt:    time.Now(),
 		CookieSecure: cfg.Server.CookieSecure,
+		ServesWebApp: cfg.Server.WebDir != "",
 		Logger:       logger,
 	})
 
@@ -723,6 +768,9 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 	}
 
 	identityMigration.Start(ctx)
+	coverService.Start()
+	changeService := changes.New(catalogRepo, logger)
+	changeService.Start()
 	if genreBackfill != nil {
 		genreBackfill.Start(ctx)
 	}
@@ -738,6 +786,8 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 		subscriptions:  subscriptionService,
 		scheduler:      scheduler,
 		libraryService: libraryService,
+		covers:         coverService,
+		changes:        changeService,
 		identity:       identityMigration,
 		genres:         genreBackfill,
 		sessionPool:    sessionPool,

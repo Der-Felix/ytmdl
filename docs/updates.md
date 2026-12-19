@@ -34,6 +34,153 @@ On macOS, `ytmdlctl` runs natively on Darwin (`darwin/arm64` or `darwin/amd64`) 
 
 The check is read-only. It never installs, restarts or downgrades anything; installing is always done with `ytmdlctl` on the host.
 
+## Container hardening (v1.15.0-rc.1 and newer)
+
+The Compose files of v1.15.0-rc.1 and newer run every container with a read-only root
+file system, all capabilities dropped (PostgreSQL and nginx keep the few their
+entrypoints need) and `no-new-privileges`. `ytmdlctl update` never rewrites your
+Compose files and never recreates the database container, so an installation
+that keeps its own files does not change. If you copy the new `compose.ghcr.yaml`
+into the project as part of the update, `ytmdlctl update` recreates `backend`
+and `frontend` with the hardening; `db` keeps running as before until you
+recreate it once by hand. The database volume is kept either way.
+
+To adopt it completely: take a backup, use the new `compose.ghcr.yaml` or put the
+settings into `compose.ghcr.override.yaml`, then run
+`podman compose -f compose.ghcr.yaml -f compose.ghcr.podman.yaml up -d` (Docker:
+`docker compose -f compose.ghcr.yaml up -d`, plus the override file if you use
+one) and check that every service is healthy. If you set `MUSICDL_STAGING_DIR`
+or `YTDM_TEMP_DIR` to a path under `/tmp`, move it below `/data` first: `/tmp`
+becomes a 256 MiB tmpfs. The complete settings and the reasons for each
+capability are in [Deployment → Container hardening](/deployment#container-hartung);
+the single image and the TrueNAS app are covered in
+[Single-image deployment](/single-image#truenas-custom-app).
+
+## Upgrade to v1.15.0
+
+The stable release of v1.15.0-rc.3, with the same code. Use the checksum-verified
+**v1.15.0** CLI from the
+[v1.15.0 release](https://github.com/Der-Felix/ytmdl/releases/tag/v1.15.0).
+Run `ytmdlctl update --channel stable --target 1.15.0 --dry-run` before
+`ytmdlctl update --channel stable --target 1.15.0`. An installation on the
+development channel names the stable channel for this step.
+
+- **From v1.14.1:** the database moves from schema 25 to schema 29 at the first
+  start, and the first start takes longer while the index tables are filled.
+  Keep a verified backup; going back to v1.14.1 needs it. Read the notes of
+  [v1.15.0-rc.1](#upgrade-to-v1-15-0-rc-1) and [v1.15.0-rc.2](#upgrade-to-v1-15-0-rc-2)
+  before you update: the setup token, job owners, the trusted proxy, health
+  without a session and the hardened Compose files.
+- **From v1.15.0-rc.2 or v1.15.0-rc.3:** no migration runs; the database stays at
+  schema 29.
+
+The release qualifies v0.28.1, v1.0.0, v1.1.1, v1.2.0, v1.3.0, v1.4.0, v1.4.1, v1.5.0, v1.6.0,
+v1.6.1, v1.7.0, v1.7.1, v1.7.2, v1.8.0, v1.9.0, v1.10.0, v1.10.1, v1.11.0, v1.11.1,
+v1.11.2, v1.11.3, v1.11.4, v1.12.0, v1.12.1, v1.12.2, v1.13.0, v1.13.1, v1.14.0 and v1.14.1
+sources with Docker and rootless Podman. Preserve private configuration, proxy
+settings, mounts, cookies and the database volume.
+
+With the single image `ghcr.io/der-felix/ytmdl`, take a database backup, set the
+tag `1.15.0` (or keep `latest`, `1.15` or `1`) and recreate the stack;
+`ytmdlctl update` manages only the two-image layout. See
+[Single-image deployment](/single-image).
+
+## Upgrade to v1.15.0-rc.3
+
+A release candidate on the [development channel](#update-channels): changes to the
+web app on phones, tablets and with large text, and new names in its interface.
+The server's code and the database are unchanged, and the backend image gets
+Alpine's security updates; the database stays at schema 29, so coming from
+v1.15.0-rc.2 no migration runs. Use the checksum-verified CLI of the
+[v1.15.0-rc.3 release](https://github.com/Der-Felix/ytmdl/releases/tag/v1.15.0-rc.3);
+a prerelease is installed only with the CLI of the same release. Run
+`ytmdlctl update --channel development --target 1.15.0-rc.3 --dry-run` before
+`ytmdlctl update --channel development --target 1.15.0-rc.3`.
+
+- **New names in the web app:** the download area's start page is now *Übersicht*
+  and its search for new music *Suche*; the listening start page is *Start*.
+  Queued requests are *Aufträge*, single works *Alben*, lyrics *Songtexte*. Bookmarks
+  keep working, because no address changed.
+- **From v1.15.0-rc.1 or v1.14.1:** the notes of [v1.15.0-rc.2](#upgrade-to-v1-15-0-rc-2)
+  apply as well, including the verified backup before the step to schema 29.
+
+With the single image `ghcr.io/der-felix/ytmdl`, set the tag `1.15.0-rc.3` after a
+database backup and recreate the stack; `X.Y`, `X` and `latest` stay on the stable
+release. See [Single-image deployment](/single-image).
+
+## Upgrade to v1.15.0-rc.2
+
+A release candidate on the [development channel](#update-channels): the library
+stays fluid with 250,000 tracks. Use the checksum-verified CLI of the
+[v1.15.0-rc.2 release](https://github.com/Der-Felix/ytmdl/releases/tag/v1.15.0-rc.2);
+only the CLI of this release installs it, those of v1.15.0-rc.1, v1.14.1 and older
+refuse. Run `ytmdlctl update --channel development --target 1.15.0-rc.2 --dry-run` before
+`ytmdlctl update --channel development --target 1.15.0-rc.2`.
+
+The database moves to schema 29. Migrations 27 to 29 add tables, triggers, indexes
+and the extension `pg_trgm`, which belongs to PostgreSQL; no existing row is
+rewritten. Keep a verified backup, because going back to v1.15.0-rc.1 (schema 26)
+or v1.14.1 (schema 25) needs it. Check before the update:
+
+- **First start:** migration 28 fills the index tables once and migration 29 rebuilds
+  some indexes, about 15 seconds with 250,000 tracks on the test machine and longer
+  on slow disks. The server answers only when they are done. Do not stop the
+  container meanwhile; an interrupted migration is rolled back and runs again at
+  the next start.
+- **Time limit of `ytmdlctl`:** it waits 60 seconds for the new backend and then stops
+  it. If the migrations need longer than that, `ytmdlctl recover status` shows the
+  state and `ytmdlctl recover restore` brings back the previous version with its
+  database. The single image has no such limit.
+- **Disk space:** small covers are kept under `/data/cache/covers`, about 60 KiB per
+  album (`MUSICDL_COVER_CACHE_DIR`). The directory needs no backup and can be
+  emptied at any time.
+- **Order of lists:** names are sorted without regard to case, accents and “The” at
+  the beginning, artists also without articles such as “Die”, in existing clients too.
+- **From v1.14.1:** the notes of [v1.15.0-rc.1](#upgrade-to-v1-15-0-rc-1) apply as well.
+
+The release qualifies the same stable sources as v1.15.0-rc.1, up to v1.14.1, with
+Docker and rootless Podman. The step from v1.15.0-rc.1 was rehearsed separately with
+rootless Podman. Preserve private configuration, proxy settings, mounts, cookies
+and the database volume.
+
+With the single image `ghcr.io/der-felix/ytmdl`, set the tag `1.15.0-rc.2` after a
+database backup and recreate the stack; `X.Y`, `X` and `latest` stay on the stable
+release. See [Single-image deployment](/single-image).
+
+## Upgrade to v1.15.0-rc.1
+
+A release candidate on the [development channel](#update-channels), for
+installations that want to try v1.15.0 early. Use the checksum-verified CLI of the
+[v1.15.0-rc.1 release](https://github.com/Der-Felix/ytmdl/releases/tag/v1.15.0-rc.1);
+older CLIs cannot install a release candidate.
+Run `ytmdlctl update --channel development --target 1.15.0-rc.1 --dry-run` before
+`ytmdlctl update --channel development --target 1.15.0-rc.1`.
+
+The database moves to schema 26: one additional column and one index, no existing
+row is rewritten. Keep a verified backup, because going back to v1.14.1 needs it.
+Check before the update:
+
+- **Reverse proxy:** `MUSICDL_TRUSTED_PROXIES` (two-image layout:
+  `NGINX_TRUSTED_PROXIES`) names your proxy. Otherwise all users share one source
+  address and with it one limit for device sign-ins. See
+  [Single-image deployment](/single-image#behind-a-reverse-proxy).
+- **Health:** monitors that read the version from `/api/v1/health` without signing
+  in no longer find it. The status code is unchanged.
+- **HSTS:** `MUSICDL_HSTS_MAX_AGE` and `NGINX_HSTS_MAX_AGE` are 0, so nothing is
+  sent. Leave them at 0 if your proxy already sends the header.
+- **Downloads:** jobs queued before the update have no owner; only administrators
+  can change them. Other users may have 50 waiting jobs; the limit is a setting.
+
+The release qualifies v0.28.1, v1.0.0, v1.1.1, v1.2.0, v1.3.0, v1.4.0, v1.4.1,
+v1.5.0, v1.6.0, v1.6.1, v1.7.0, v1.7.1, v1.7.2, v1.8.0, v1.9.0, v1.10.0, v1.10.1,
+v1.11.0, v1.11.1, v1.11.2, v1.11.3, v1.11.4, v1.12.0, v1.12.1, v1.12.2, v1.13.0,
+v1.13.1, v1.14.0 and v1.14.1 sources with Docker and rootless Podman. Preserve
+private configuration, proxy settings, mounts, cookies and the database volume.
+
+With the single image `ghcr.io/der-felix/ytmdl`, set the tag `1.15.0-rc.1` after a
+database backup and recreate the stack; `X.Y`, `X` and `latest` stay on the stable
+release. See [Single-image deployment](/single-image).
+
 ## Upgrade to v1.14.1
 
 Use the checksum-verified **v1.14.1** CLI from the
@@ -763,6 +910,25 @@ A published release candidate has passed CI, the release qualification and the a
    ```sh
    ytmdlctl version
    ```
+
+---
+
+## Setup Token with `ytmdlctl setup-token`
+
+While no account exists, the backend writes a setup token to its log at every
+start, and the setup page asks for it. `ytmdlctl setup-token` reads the backend
+container's log of the current start (Docker or Podman, like the other commands)
+and prints the newest token alone on standard output:
+
+```sh
+ytmdlctl --project-dir /path/to/ytmdl setup-token
+```
+
+It exits with status 1 and says why when there is no token: the instance is
+already set up (an account exists), the backend is not running, or the log of
+the current start holds no token (restart the backend to get a new one). Other
+`ytmdlctl` output that quotes backend logs, such as error messages, masks the
+token as `***REDACTED***`.
 
 ---
 

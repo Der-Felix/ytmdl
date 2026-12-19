@@ -32,6 +32,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Classify changed paths
         id: filter
         env:
@@ -65,12 +66,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@4bc047ad259df6fc24a6c9b0f9a0cb08cf17fbe5 # v2.0.1
       - name: Restore the package cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('frontend/bun.lock', 'docs/bun.lock') }}
+          key: bun-${{ runner.os }}-${{ hashFiles('frontend/bun.lock') }}
           restore-keys: bun-${{ runner.os }}-
       - name: Install dependencies
         working-directory: frontend
@@ -80,12 +83,6 @@ jobs:
         run: |
           bun test
           bun run lint
-          bun run build
-
-      - name: Build documentation
-        working-directory: docs
-        run: |
-          bun install --frozen-lockfile
           bun run build
 
   backend:
@@ -113,6 +110,8 @@ jobs:
       MUSICDL_TEST_DATABASE_URL: postgres://ytmdl:ci-only-not-a-secret@127.0.0.1:5432/ytmdl_test?sslmode=disable
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@f111f3307d8850f501ac008e886eec1fd1932a34 # v5.3.0
         with:
           go-version-file: backend/go.mod
@@ -152,6 +151,32 @@ jobs:
         working-directory: backend
         run: go test -race -count=1 ./...
 
+  # Known vulnerabilities in the Go modules and the standard library that the
+  # backend actually calls. govulncheck exits non-zero for those only; findings
+  # in code that is never reached are listed but do not fail. The same check
+  # runs weekly from govulncheck.yml, so a new advisory shows up without a PR.
+  govulncheck:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@f111f3307d8850f501ac008e886eec1fd1932a34 # v5.3.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Scan the backend for called vulnerabilities
+        working-directory: backend
+        env:
+          # Keep in step with govulncheck.yml.
+          GOVULNCHECK_VERSION: v1.11.0
+        run: |
+          go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
+          "$(go env GOPATH)/bin/govulncheck" ./...
+
   offline-browser:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
@@ -159,12 +184,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@4bc047ad259df6fc24a6c9b0f9a0cb08cf17fbe5 # v2.0.1
       - name: Restore the package cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.bun/install/cache
-          key: bun-browser-${{ runner.os }}-${{ hashFiles('frontend/bun.lock', 'scripts/browser/bun.lock') }}
+          key: bun-browser-${{ runner.os }}-${{ hashFiles('frontend/bun.lock', 'docs/bun.lock', 'scripts/browser/bun.lock') }}
           restore-keys: bun-browser-${{ runner.os }}-
       - name: Restore the Playwright browsers
         id: playwright-cache
@@ -191,6 +218,13 @@ jobs:
           else
             bunx playwright install --with-deps chromium firefox
           fi
+      - name: Build documentation
+        working-directory: docs
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+      - name: Qualify documentation homepage in Chromium
+        run: node scripts/browser/qualify-docs.mjs
       - name: Qualify browser-local copies and offline restart
         run: bun scripts/browser/qualify-offline.mjs frontend/dist
 
@@ -206,6 +240,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@4bc047ad259df6fc24a6c9b0f9a0cb08cf17fbe5 # v2.0.1
       - name: Restore the Playwright browsers
         id: playwright-cache
@@ -254,15 +290,20 @@ jobs:
   apple:
     needs: changes
     if: needs.changes.outputs.apple == 'true'
-    # Official Xcode 27 image (macOS 27, Apple Silicon).
+    # Official Xcode 27 image (macOS 27, Apple Silicon). Its default Xcode is
+    # 27.1; the jobs use 27.3, see apple-ui.
     runs-on: xcode-27
     timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
       - name: Check Xcode and test the native client core
         run: |
           xcodebuild -version
-          xcodebuild -version | head -n 1 | grep -Eq '^Xcode 27([.]|$)'
+          xcodebuild -version | head -n 1 | grep -Eq '^Xcode 27[.]3([.]|$)'
           python3 apple/Scripts/fixture-server.py --port 59583 > "$RUNNER_TEMP/apple-core-fixture.log" 2>&1 &
           ytmdl_fixture_pid=$!
           trap 'kill "$ytmdl_fixture_pid"' EXIT
@@ -288,39 +329,73 @@ jobs:
     # exhausted the build job's time budget before UI checks could finish.
     runs-on: xcode-27
     needs: apple
-    # The iPhone suite alone takes 30-38 minutes since the light-mode test.
+    # The iPhone suite needs 36-40 minutes of tests plus about 13 minutes of
+    # boot and build, more than the job's budget, so it runs in two parts.
+    # Each part enumerates the built tests and takes every second one by
+    # name, so a new test always lands in one of them.
     timeout-minutes: 50
+    # Since the runner image of 2026-12-17 a booted iOS 27.0 simulator stalls
+    # the runner with Xcode 27.1 and 27.3 alike, even for a single short test,
+    # with or without per-test limits. Xcode 27.3 on iOS 27.2 runs the whole
+    # iPad suite in 13 to 15 minutes, limits included.
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
     strategy:
       fail-fast: false
+      # Only three macOS runners are available at a time; a fourth job that
+      # waits for one is cancelled after 15 minutes, so it waits here instead.
+      max-parallel: 3
       matrix:
         include:
           - device: iPhone
-            runtime: iOS-27-
+            simulator: iPhone 18 Pro
+            runtime: iOS-27-2
             scheme: YTMDL-iOS
             platform: iOS Simulator
+            part: 1-of-2
+          - device: iPhone
+            simulator: iPhone 18 Pro
+            runtime: iOS-27-2
+            scheme: YTMDL-iOS
+            platform: iOS Simulator
+            part: 2-of-2
           - device: iPad
-            runtime: iOS-27-
+            simulator: iPad Pro 13-inch (M5)
+            runtime: iOS-27-2
             scheme: YTMDL-iOS
             platform: iOS Simulator
           - device: Apple TV
-            runtime: tvOS-27-
+            simulator: Apple TV
+            # tvOS 27.0 still runs on this image; 27.2 is untested here.
+            runtime: tvOS-27-0
             scheme: YTMDL-tvOS
             platform: tvOS Simulator
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
       - name: Boot the selected OS 27 simulator
         timeout-minutes: 10
         env:
           YTMDL_SIM_RUNTIME: ${{ matrix.runtime }}
-          YTMDL_SIM_DEVICE: ${{ matrix.device }}
+          YTMDL_SIM_DEVICE: ${{ matrix.simulator }}
         run: |
           xcrun simctl list devices available --json > "$RUNNER_TEMP/apple-simulators.json"
           python3 - "$RUNNER_TEMP/apple-simulators.json" > "$RUNNER_TEMP/apple-selected.env" <<'PYTHON'
           import json, os, sys
           devices = json.load(open(sys.argv[1]))['devices']
-          match = next((d['udid'] for r, ds in devices.items()
-                        if os.environ['YTMDL_SIM_RUNTIME'] in r
-                        for d in ds if d['name'].startswith(os.environ['YTMDL_SIM_DEVICE'])), None)
+          # The runtime by its exact name: iOS-27-2 must not pick a
+          # device-specific runtime such as iOS-27-2-iPhone19-4. The device
+          # by its exact name, since "iPhone 18 Pro" is also the start of
+          # "iPhone 18 Pro Max"; only without an exact match by its start.
+          want = os.environ['YTMDL_SIM_DEVICE']
+          candidates = [d for r, ds in devices.items()
+                        if r.endswith('.' + os.environ['YTMDL_SIM_RUNTIME']) for d in ds]
+          chosen = next((d for d in candidates if d['name'] == want), None) \
+              or next((d for d in candidates if d['name'].startswith(want)), None)
+          match = chosen and chosen['udid']
+          if chosen:
+              sys.stderr.write(f"Simulator: {chosen['name']}\n")
           if not match:
               raise SystemExit('Required OS 27 simulator is missing')
           print('YTMDL_TEST_SIM=' + match)
@@ -329,9 +404,13 @@ jobs:
           source "$RUNNER_TEMP/apple-selected.env"
           xcrun simctl bootstatus "$YTMDL_TEST_SIM" -b
       - name: Test native playback and navigation against loopback fixtures
+        # Ends before the job does: a job cancelled at its limit keeps no log,
+        # a failed step does, and the screenshots below are still exported.
+        timeout-minutes: 42
         env:
           YTMDL_TEST_SCHEME: ${{ matrix.scheme }}
           YTMDL_TEST_PLATFORM: ${{ matrix.platform }}
+          YTMDL_TEST_PART: ${{ matrix.part }}
         run: |
           python3 apple/Scripts/fixture-server.py --port 59583 --audit-failures > "$RUNNER_TEMP/apple-fixture.log" 2>&1 &
           ytmdl_fixture_pid=$!
@@ -345,10 +424,38 @@ jobs:
             sleep 1
           done
           if [ "$ytmdl_fixture_ready" != true ]; then exit 1; fi
+          set -o pipefail
+          ytmdl_xcodebuild=(-project apple/YTMDL.xcodeproj -scheme "$YTMDL_TEST_SCHEME" -destination "platform=$YTMDL_TEST_PLATFORM,id=$YTMDL_TEST_SIM" -derivedDataPath "$RUNNER_TEMP/apple-ui" CODE_SIGNING_ALLOWED=NO)
+          # A test that hangs fails after ten minutes with its name instead of
+          # using up the whole job. The longest passing test took 440 seconds.
+          ytmdl_limits=(-test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 600)
+          ytmdl_action=(test)
+          if [ -n "$YTMDL_TEST_PART" ]; then
+            xcodebuild "${ytmdl_xcodebuild[@]}" build-for-testing 2>&1 | tee "$RUNNER_TEMP/apple-ui-build.log"
+            xcodebuild "${ytmdl_xcodebuild[@]}" test-without-building -enumerate-tests -test-enumeration-style flat -test-enumeration-format json -test-enumeration-output-path "$RUNNER_TEMP/apple-ui-tests.json"
+            python3 - "$RUNNER_TEMP/apple-ui-tests.json" "$YTMDL_TEST_PART" > "$RUNNER_TEMP/apple-ui-part.txt" <<'PYTHON'
+          import json, sys
+          listing = json.load(open(sys.argv[1]))
+          if listing.get('errors'):
+              raise SystemExit('Test enumeration reported errors')
+          tests = sorted(t['identifier'] for v in listing['values'] for t in v['enabledTests'])
+          part, of, parts = sys.argv[2].partition('-of-')
+          part, parts = int(part), int(parts)
+          if of != '-of-' or not 1 <= part <= parts:
+              raise SystemExit('Part must read N-of-M')
+          chosen = tests[part - 1::parts]
+          if not chosen:
+              raise SystemExit('This part has no tests')
+          sys.stderr.write(f'Part {part} of {parts}: {len(chosen)} of {len(tests)} tests\n')
+          for test in chosen:
+              sys.stderr.write('  ' + test + '\n')
+              print(test.removesuffix('()'))
+          PYTHON
+            ytmdl_action=(test-without-building -only-testing "@$RUNNER_TEMP/apple-ui-part.txt")
+          fi
           run_ui_tests() {
             rm -rf "$RUNNER_TEMP/apple-ui-results.xcresult"
-            set -o pipefail
-            xcodebuild -project apple/YTMDL.xcodeproj -scheme "$YTMDL_TEST_SCHEME" -destination "platform=$YTMDL_TEST_PLATFORM,id=$YTMDL_TEST_SIM" -derivedDataPath "$RUNNER_TEMP/apple-ui" -resultBundlePath "$RUNNER_TEMP/apple-ui-results.xcresult" CODE_SIGNING_ALLOWED=NO -collect-test-diagnostics never -parallel-testing-enabled NO test 2>&1 | tee "$RUNNER_TEMP/apple-ui-xcodebuild.log"
+            xcodebuild "${ytmdl_xcodebuild[@]}" -resultBundlePath "$RUNNER_TEMP/apple-ui-results.xcresult" -collect-test-diagnostics never -parallel-testing-enabled NO "${ytmdl_limits[@]}" "${ytmdl_action[@]}" 2>&1 | tee "$RUNNER_TEMP/apple-ui-xcodebuild.log"
           }
           if run_ui_tests; then exit 0; fi
           # A simulator that could not start the test runner, or whose runtime
@@ -365,8 +472,11 @@ jobs:
           fi
       - name: Export fixture screenshots
         # Always: the attached screenshots are the review of every UI change,
-        # not only a diagnosis of failures.
+        # not only a diagnosis of failures. A result bundle left behind by a
+        # stopped test step can make the export hang; it must not take the
+        # job to its limit, where its log is lost.
         if: always()
+        timeout-minutes: 3
         run: |
           if [ -d "$RUNNER_TEMP/apple-ui-results.xcresult" ]; then
             # Screenshots attached to test activities are omitted by
@@ -378,7 +488,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: apple-ui-screens-${{ matrix.device }}
+          name: apple-ui-screens-${{ matrix.device }}${{ matrix.part && format('-{0}', matrix.part) || '' }}
           # Only PNGs from loopback fixture tests and the manifest that names
           # them: no raw result bundles, simulator diagnostics or logs.
           path: |

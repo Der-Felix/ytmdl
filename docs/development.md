@@ -18,7 +18,7 @@ A development PR does not invoke the release or documentation deployment jobs.
 
 ## Prerequisites
 
-- **Go:** the version required by `backend/go.mod` (currently 1.26.6)
+- **Go:** the version required by `backend/go.mod` (currently 1.26.12)
 - **Node.js / Bun:** Bun 1.1+ (or Node 20+ with npm)
 - **Container Runtime:** Podman or Docker with Compose
 - **PostgreSQL:** 18 server and client tools (for running integration tests)
@@ -59,6 +59,40 @@ go test -count=1 ./...
 go test -race ./...
 ```
 
+### Dependencies: Dependabot and govulncheck
+
+**govulncheck** reports known vulnerabilities in the Go modules and the
+standard library that the backend actually calls. CI runs it as the job
+`govulncheck` whenever the backend job runs, and `govulncheck.yml` runs the same
+scan every Monday from the default branch, so a new advisory is noticed without
+a pull request. It fails only on vulnerabilities in code that is reached;
+findings in imported but uncalled code are listed and do not fail. Run it
+locally with the version pinned in both workflows:
+
+```sh
+cd backend
+go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+```
+
+A standard library finding is fixed by raising the patch version in the `go`
+line of `backend/go.mod` (CI, release and upgrade qualification install exactly
+that version) and the `golang:1.26-alpine` digest in `Containerfile` and
+`Containerfile.all-in-one` to a build of the same or a newer patch release. A
+module finding is fixed with `go get <module>@<smallest fixed version>` and
+`go mod tidy`.
+
+**Dependabot** (`.github/dependabot.yml`) checks once a week, on Mondays, and
+opens grouped pull requests against `dev`: Go modules, the Bun projects
+(`frontend`, `docs`, `scripts/browser`), the GitHub Actions, the base images of
+the three Containerfiles (digest updates; new Go, Alpine and nginx minor
+versions are raised by hand) and the PostgreSQL image in the Compose files
+(major 18 only). It does not see yt-dlp, which the Containerfiles install from
+PyPI with a pinned version and wheel hash; raise `YTDLP_VERSION` and
+`YTDLP_SHA256` by hand in both files together. Security updates ignore
+`target-branch`: GitHub opens them against the default branch (`main`), so
+bring such a change into `dev` as well. The Apple package has no external
+dependencies and is not configured.
+
 ### 2. Frontend
 
 The frontend is a single-page application built with React, TypeScript, Vite, Tailwind CSS, and Base UI located in `frontend/`.
@@ -85,6 +119,92 @@ bun run lint
 bun run build
 ```
 
+### 3. The full test run
+
+`scripts/full-test.py` runs everything CI checks for the web app and the backend
+in one go. Run it once before you open a pull request; while you work, the
+single commands above are faster.
+
+```sh
+python3 scripts/full-test.py                  # picks the container engine that is running
+python3 scripts/full-test.py --engine podman  # or name it: docker, podman
+```
+
+On Windows the command is usually `python` or `py` instead of `python3`.
+
+It needs Python 3.9 or newer, Git, Bun and a running Docker or Podman (with
+`catatonit`, which Podman packages usually bring along for `--init`). Go,
+PostgreSQL and FFmpeg are not needed on your machine.
+
+| Part | Where | What has to be true |
+| --- | --- | --- |
+| `bun-install`, `lint` | your machine | the command succeeds |
+| `bun-test` | your machine | every test file ran, no test skipped |
+| `frontend-build` | your machine | a new `dist/index.html` was written |
+| `gofmt`, `go-vet`, `go-build`, `govulncheck` | container | the command succeeds, no file is unformatted |
+| `go-test` | container | with the race detector: every package with tests passed, no unexpected skip |
+| `test-installation`, `release-metadata` | container | the checks succeed, no test skipped |
+
+**Only a complete run is green.** Every part has to report success itself. If
+one never started, for example because the container does not come up or Go is
+too old, the run ends with `NOT RUN: <part>`, `FULL TEST RUN FAILED` and exit
+code 1. The same goes for a Go package without a result and for a test that
+skips itself: without a database, the integration tests would otherwise skip
+and their packages would still say `ok`. Tests that skip by design are listed
+with their reason in `ALLOWED_SKIPS`; a new one has to be added there.
+
+The backend runs on a snapshot of your working copy, uncommitted and new files
+included, ignored files not. The container uses exactly the Go version from
+`backend/go.mod` and the govulncheck version from `ci.yml`, so it follows when
+those are raised. PostgreSQL 18 is started next to it with a random password and
+no published port, and is removed afterwards, also after Ctrl+C. The frontend
+parts work in your checkout: they update `frontend/node_modules` and write
+`frontend/dist` anew. Your own databases, music
+directories and settings are never touched.
+
+The first run builds the test image and downloads the Go modules. Later runs
+reuse the image `localhost/ytmdl-full-test` and the volumes
+`ytmdl-full-test-mod` and `ytmdl-full-test-build`; remove them to free the space.
+
+Start only one run at a time and leave the machine alone meanwhile. Several tests
+check short time limits and can fail when the processor is busy.
+
+The run does not replace CI: the offline browser check, the release browser flow
+and the Apple jobs only run there.
+
+### 4. Measuring response times
+
+YTMDL is built for libraries of up to 250,000 tracks, 30,000 releases and 2,500
+artists. At that size a list or a search should take less than 100 ms of server
+time. `TestLibraryResponseTimes` builds a synthetic library, sends the requests of
+the library pages to the real handlers and prints median, slowest time and answer
+size of each as a table:
+
+```sh
+cd backend
+MUSICDL_LIBRARY_SCALE=1 go test -count=1 -v -run TestLibraryResponseTimes ./internal/api/handlers
+```
+
+It needs `MUSICDL_TEST_DATABASE_URL` like the other database tests.
+`MUSICDL_LIBRARY_SCALE` is the fraction of the target size. At 1 or above, and
+without the race detector, the test fails when a request takes longer than 100 ms,
+unless the request is marked as known to be too slow. Without the variable it
+builds 10,000 tracks, checks only that every request is answered, and takes a few
+seconds.
+
+The library always has the same rows (`dbtest.SeedLibrary`): artists of very
+different sizes, guest artists, corrected metadata, placements on further
+releases, names with accents, digits, articles and other scripts, and releases
+without tracks. Times depend on the machine, so compare only runs on the same one,
+and put the table from before and after into the pull request of a change that
+touches lists, search or covers. Covers are read from the local disk, uploaded
+ones from the database; a network share is slower.
+
+Triggers keep the library index and the list of changes up to date, so they run
+with every import. `TestLibraryTriggerCost` in `./internal/database/repository`
+imports albums into the same library with and without them and prints the time per
+track. Run it the same way when you change a trigger.
+
 ## Running Full Stack Locally via Compose
 
 To test the entire stack as a cohesive deployment:
@@ -106,11 +226,11 @@ Python 3 and Docker (or add `--engine podman`):
 python3 scripts/smoke-release-containers.py \
   --backend ytmdl-backend:release-smoke \
   --frontend ytmdl-frontend:release-smoke \
-  --version 1.14.1
+  --version 1.15.0
 
 # The single image (Containerfile.all-in-one, built from the repository root)
 docker build -f Containerfile.all-in-one -t ytmdl:release-smoke .
-python3 scripts/smoke-release-containers.py --all-in-one ytmdl:release-smoke --version 1.14.1
+python3 scripts/smoke-release-containers.py --all-in-one ytmdl:release-smoke --version 1.15.0
 ```
 
 The test creates uniquely named networks, disposable PostgreSQL 18,

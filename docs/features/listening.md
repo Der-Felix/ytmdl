@@ -16,12 +16,16 @@ A `track` object (written `LibraryTrack` below) is the same object
 
 ## Detecting a server that has these endpoints
 
-`GET /health` (public) lists optional capabilities in `data.features`:
+`GET /health` lists optional capabilities in `data.features` when it is asked
+with a session (any role). Without one the answer has no `features`, no
+`version` and no `uptime_seconds`, so ask after signing in, and ask again after
+signing in anew rather than keeping an answer from before:
 
 ```json
 {"data": {"status": "ok", "version": "…", "uptime_seconds": 42, "checks": {…},
   "features": ["mixes.groups", "mixes.artist", "mixes.decade", "mixes.favorites", "mixes.daypart",
-               "radio.seeds", "radio.station", "history.stats", "search.lyrics", "listening.preferences"]}}
+               "radio.seeds", "radio.station", "history.stats", "search.lyrics", "listening.preferences",
+               "library.covers", "search.more", "library.windows", "library.changes"]}}
 ```
 
 | Feature | Meaning |
@@ -33,6 +37,10 @@ A `track` object (written `LibraryTrack` below) is the same object
 | `history.stats` | `GET /history/stats` exists. |
 | `search.lyrics` | `/library/search` returns the `lyrics` group. |
 | `listening.preferences` | `/listening-preferences` exists, and mixes and radio honour it. |
+| `library.changes` | `/library/changes` gives the whole library and then what changed. See the [API reference](/api#keeping-a-copy). |
+| `library.windows` | `/library/{artists\|releases\|tracks}` can be read by position (`after`), and `/library/index/…` describes a whole list. See the [API reference](/api#lists). |
+| `search.more` | `/library/search` returns `has_more` for artists, releases and tracks. |
+| `library.covers` | `/library/{artists\|releases}/{id}/cover/{size}` exists, and library answers carry `cover_hash`. See the [API reference](/api#covers). |
 
 A server without `features` (1.10.1 and older) has none of them. Check the
 flag rather than probing: such a server answers a path it does not know with
@@ -85,6 +93,7 @@ recording, only tracks with a file, and never a track the user excluded (see
 | `track_count` | int | |
 | `cover_track_ids` | string[] | Up to four, different releases first; feed `/library/tracks/{id}/artwork`. |
 | `cover_release_ids` | string[] | Their releases. |
+| `cover_hashes` | string[] | The `cover_hash` of each of these releases, in the same order; empty while a cover is not known yet. See the [API reference](/api#covers). |
 
 | `kind` | `id` | Title | Group | Source |
 | :--- | :--- | :--- | :--- | :--- |

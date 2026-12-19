@@ -58,6 +58,9 @@ type Release struct {
 	TrackCount int `json:"track_count"`
 
 	CoverURL string `json:"cover_url,omitempty"`
+	// CoverHash names the local cover in the address of its small versions;
+	// empty for a release outside the library and while it is not known yet.
+	CoverHash string `json:"cover_hash,omitempty"`
 
 	Provider  string `json:"provider"`
 	SourceID  string `json:"source_id"`

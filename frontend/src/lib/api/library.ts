@@ -16,6 +16,7 @@ import type {
   LibraryStats,
   LibraryTrack,
   LibraryTrackDetail,
+  ListIndex,
   NamingMigrationStatus,
   ReorganizeRequest,
   ReorganizeResult,
@@ -40,17 +41,29 @@ export async function libraryArtists(
   } = {},
 ): Promise<ListResult<LibraryArtist>> {
   return requestList<LibraryArtist>('/library/artists', {
-    query: {
-      genre: options.genre,
-      genre_missing: options.genreMissing || undefined,
-      q: options.q,
-      sort: options.sort,
-      order: options.order,
-      limit: options.limit,
-      offset: options.offset,
-    },
+    query: { ...artistListParams(options), limit: options.limit, offset: options.offset },
     signal: options.signal,
   })
+}
+
+/** Filters and order of the artist list. */
+export interface ArtistListQuery {
+  genre?: string
+  genreMissing?: boolean
+  q?: string
+  sort?: string
+  order?: string
+}
+
+/** The artist list's filters and order in the server's parameter names. */
+export function artistListParams(query: ArtistListQuery): ListParams {
+  return {
+    genre: query.genre,
+    genre_missing: query.genreMissing || undefined,
+    q: query.q,
+    sort: query.sort,
+    order: query.order,
+  }
 }
 
 /** GET /library/artists/{id} */
@@ -96,21 +109,38 @@ export async function libraryReleases(
   } = {},
 ): Promise<ListResult<LibraryRelease>> {
   return requestList<LibraryRelease>('/library/releases', {
-    query: {
-      genre: options.genre,
-      genre_missing: options.genreMissing || undefined,
-      q: options.q,
-      artist_id: options.artistId,
-      release_type: options.releaseType,
-      year: options.year,
-      in_library: options.inLibrary || undefined,
-      sort: options.sort,
-      order: options.order,
-      limit: options.limit,
-      offset: options.offset,
-    },
+    query: { ...releaseListParams(options), limit: options.limit, offset: options.offset },
     signal: options.signal,
   })
+}
+
+/** Filters and order of the release list. */
+export interface ReleaseListQuery {
+  genre?: string
+  genreMissing?: boolean
+  q?: string
+  artistId?: string
+  releaseType?: string
+  year?: number
+  /** Only releases with at least one track in the library. */
+  inLibrary?: boolean
+  sort?: string
+  order?: string
+}
+
+/** The release list's filters and order in the server's parameter names. */
+export function releaseListParams(query: ReleaseListQuery): ListParams {
+  return {
+    genre: query.genre,
+    genre_missing: query.genreMissing || undefined,
+    q: query.q,
+    artist_id: query.artistId,
+    release_type: query.releaseType,
+    year: query.year,
+    in_library: query.inLibrary || undefined,
+    sort: query.sort,
+    order: query.order,
+  }
 }
 
 /** GET /library/releases/{id} */
@@ -142,22 +172,81 @@ export async function libraryTracks(
   } = {},
 ): Promise<ListResult<LibraryTrack>> {
   return requestList<LibraryTrack>('/library/tracks', {
-    query: {
-      genre: options.genre,
-      genre_missing: options.genreMissing || undefined,
-      q: options.q,
-      artist_id: options.artistId,
-      release_id: options.releaseId,
-      lyrics_state: options.lyricsState,
-      year: options.year,
-      favorite: options.favorite ? true : undefined,
-      sort: options.sort,
-      order: options.order,
-      limit: options.limit,
-      offset: options.offset,
-    },
+    query: { ...trackListParams(options), limit: options.limit, offset: options.offset },
     signal: options.signal,
   })
+}
+
+/** Filters and order of the title list. */
+export interface TrackListQuery {
+  genre?: string
+  genreMissing?: boolean
+  q?: string
+  artistId?: string
+  releaseId?: string
+  lyricsState?: string
+  year?: number
+  favorite?: boolean
+  sort?: string
+  order?: string
+}
+
+/** The title list's filters and order in the server's parameter names. */
+export function trackListParams(query: TrackListQuery): ListParams {
+  return {
+    genre: query.genre,
+    genre_missing: query.genreMissing || undefined,
+    q: query.q,
+    artist_id: query.artistId,
+    release_id: query.releaseId,
+    lyrics_state: query.lyricsState,
+    year: query.year,
+    favorite: query.favorite ? true : undefined,
+    sort: query.sort,
+    order: query.order,
+  }
+}
+
+/* ------------------------------------------------------ lists by position */
+
+/** The three library lists that are read by position. */
+export type LibraryListKind = 'artists' | 'releases' | 'tracks'
+
+/** A list's filters and order as query parameters. */
+export type ListParams = Record<string, string | number | boolean | undefined>
+
+/** Rows of a list read by position. */
+export interface ListWindow<T> {
+  items: T[]
+  /** Rows follow behind these. */
+  hasMore: boolean
+}
+
+/**
+ * GET /library/{kind}?after=…&offset=… — `limit` rows behind a position
+ * (empty: the beginning), leaving out `offset` (at most 999) rows first.
+ */
+export async function libraryListWindow<T>(
+  kind: LibraryListKind,
+  params: ListParams,
+  window: { after: string; offset: number; limit: number; signal?: AbortSignal },
+): Promise<ListWindow<T>> {
+  const res = await requestList<T>(`/library/${kind}`, {
+    query: { ...params, after: window.after, offset: window.offset || undefined, limit: window.limit },
+    keepEmpty: ['after'],
+    signal: window.signal,
+  })
+  return { items: res.items, hasMore: res.meta.has_more ?? false }
+}
+
+/** GET /library/index/{kind}: length, positions and letters of a whole list. */
+export async function libraryListIndex(
+  kind: LibraryListKind,
+  params: ListParams,
+  signal?: AbortSignal,
+): Promise<ListIndex> {
+  const index = await request<ListIndex>(`/library/index/${kind}`, { query: params, signal })
+  return { ...index, positions: index.positions ?? [], letters: index.letters ?? [] }
 }
 
 /** GET /library/tracks/{id} */

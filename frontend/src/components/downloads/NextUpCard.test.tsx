@@ -26,7 +26,7 @@ describe('NextUpCard', () => {
   it('renders empty state when queue has no next jobs', () => {
     render(<NextUpCard jobs={[]} />)
 
-    expect(screen.getByText('Keine anstehenden Jobs')).toBeDefined()
+    expect(screen.getByText('Keine anstehenden Aufträge')).toBeDefined()
     expect(screen.getByText('Keine')).toBeDefined()
   })
 
@@ -35,13 +35,21 @@ describe('NextUpCard', () => {
 
     expect(screen.getByText('Metallica')).toBeDefined()
     expect(screen.getByText('Master of Puppets')).toBeDefined()
-    expect(screen.getByText('8 Tracks offen')).toBeDefined()
+    expect(screen.getByText('8 Titel offen')).toBeDefined()
 
     expect(screen.getByText('Iron Maiden')).toBeDefined()
     expect(screen.getByText('The Number of the Beast')).toBeDefined()
-    expect(screen.getByText('1 Track offen')).toBeDefined()
+    expect(screen.getByText('1 Titel offen')).toBeDefined()
 
     expect(screen.getByText('2 in Vorschau')).toBeDefined()
+  })
+
+  it('names a job without a label an unknown job, not an album', () => {
+    // The label names any kind of job (artist, playlist, single track).
+    render(<NextUpCard jobs={[{ job_id: 'job-unlabelled', artist: '', release: '', open_tracks: 3, total_tracks: 3 }]} />)
+
+    expect(screen.getByText('Unbekannter Auftrag')).toBeDefined()
+    expect(screen.queryByText('Unbekanntes Album')).toBeNull()
   })
 
   it('renders "Anzahl unbekannt" when open_tracks is missing or invalid', () => {
@@ -66,6 +74,6 @@ describe('NextUpCard', () => {
 
     const unknownBadges = screen.getAllByText('Anzahl unbekannt')
     expect(unknownBadges.length).toBe(2)
-    expect(screen.queryByText('0 Tracks offen')).toBeNull()
+    expect(screen.queryByText('0 Titel offen')).toBeNull()
   })
 })

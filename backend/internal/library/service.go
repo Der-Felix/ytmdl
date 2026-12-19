@@ -141,8 +141,15 @@ type ServiceOptions struct {
 	Audit          AuditStore
 	Providers      *provider.Registry
 	ArtworkFetcher *metadata.ArtworkFetcher
-	Logger         *slog.Logger
-	Concurrency    int
+	// Covers is optional; it is told when the cover of a release changes.
+	Covers      CoverCache
+	Logger      *slog.Logger
+	Concurrency int
+}
+
+// CoverCache keeps small versions of covers.
+type CoverCache interface {
+	Replace(ctx context.Context, kind, id string, change func() error) error
 }
 
 // Service coordinates library reconciliation, maintenance actions, and safe file mutations.
@@ -166,6 +173,7 @@ type Service struct {
 	auditRepo      AuditStore
 	providers      *provider.Registry
 	artworkFetcher *metadata.ArtworkFetcher
+	covers         CoverCache
 	logger         *slog.Logger
 	concurrency    int
 
@@ -236,6 +244,7 @@ func NewService(opts ServiceOptions) (*Service, error) {
 		auditRepo:      opts.Audit,
 		providers:      opts.Providers,
 		artworkFetcher: fetcher,
+		covers:         opts.Covers,
 		logger:         logger,
 		concurrency:    concurrency,
 		locks:          NewKeyedMutex(),
@@ -648,7 +657,9 @@ func (s *Service) Stats(ctx context.Context) (*StorageStats, error) {
 }
 
 // RedownloadTrack enqueues a redownload job for a known track using the existing jobs manager.
-func (s *Service) RedownloadTrack(ctx context.Context, trackID string) (*jobs.Job, error) {
+// createdBy is the signed-in account that asks for it; the job counts against
+// that account's waiting jobs and belongs to it.
+func (s *Service) RedownloadTrack(ctx context.Context, trackID, createdBy string) (*jobs.Job, error) {
 	trackID = strings.TrimSpace(trackID)
 	if trackID == "" {
 		return nil, apperr.New(apperr.CodeInvalidRequest, "track_id is required.")
@@ -702,6 +713,7 @@ func (s *Service) RedownloadTrack(ctx context.Context, trackID string) (*jobs.Jo
 			Options: jobs.RequestOptions{
 				Origin: &manualOrigin,
 			},
+			CreatedBy: createdBy,
 		})
 	}
 
@@ -1023,8 +1035,16 @@ func (s *Service) DeleteRelease(ctx context.Context, releaseID string) error {
 		_ = os.Remove(dir)
 	}
 
-	_ = s.catalog.DeleteRelease(ctx, releaseID)
+	_ = s.replaceCover(ctx, releaseID, func() error { return s.catalog.DeleteRelease(ctx, releaseID) })
 	return nil
+}
+
+// replaceCover runs change, after which the release has another cover or none.
+func (s *Service) replaceCover(ctx context.Context, releaseID string, change func() error) error {
+	if s.covers == nil {
+		return change()
+	}
+	return s.covers.Replace(ctx, "releases", releaseID, change)
 }
 
 // DeleteOrphanIssue deletes an unindexed orphan file identified by its Scan Issue ID.

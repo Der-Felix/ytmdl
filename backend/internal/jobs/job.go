@@ -387,6 +387,13 @@ type Job struct {
 	ErrorCode    string `json:"error_code,omitempty"`
 	ErrorMessage string `json:"error_message,omitempty"`
 
+	// CreatedBy is the id of the account that queued the job through the API.
+	// It is empty for a job without an owner: subscription jobs, the copies
+	// backfill and every job from before schema 26. It never leaves the server
+	// as it is; the API reports only whether the caller owns the job and may
+	// change it, and the creator's name to administrators.
+	CreatedBy string `json:"-"`
+
 	CreatedAt  time.Time  `json:"created_at"`
 	UpdatedAt  time.Time  `json:"updated_at"`
 	StartedAt  *time.Time `json:"started_at,omitempty"`
@@ -423,6 +430,13 @@ type Item struct {
 
 	ErrorCode    string `json:"error_code,omitempty"`
 	ErrorMessage string `json:"error_message,omitempty"`
+
+	// CreatedBy is the id of the account that queued the job through the API.
+	// It is empty for a job without an owner: subscription jobs, the copies
+	// backfill and every job from before schema 26. It never leaves the server
+	// as it is; the API reports only whether the caller owns the job and may
+	// change it, and the creator's name to administrators.
+	CreatedBy string `json:"-"`
 
 	CreatedAt  time.Time  `json:"created_at"`
 	UpdatedAt  time.Time  `json:"updated_at"`

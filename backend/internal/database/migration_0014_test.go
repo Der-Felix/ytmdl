@@ -9,6 +9,7 @@ import (
 func TestMigration0014PreservesExistingLibraryAndRestarts(t *testing.T) {
 	db := dbtest.Open(t)
 	ctx := context.Background()
+	dbtest.UndoLibraryIndex(t, db.DB)
 	_, err := db.ExecContext(ctx, `DROP TRIGGER remove_artist_artwork ON artists;DROP TRIGGER remove_release_artwork ON releases;DROP FUNCTION remove_library_artwork();DROP TABLE track_loudness,listening_history,playback_events,library_artwork,track_overrides;ALTER TABLE playlists DROP COLUMN smart_rules;DELETE FROM schema_migrations WHERE version=14;
  INSERT INTO users(id,username,password_hash,role,enabled,created_at,updated_at) VALUES('u14','fixture','hash','user',true,now(),now());
  INSERT INTO tracks(id,title,identity_key,created_at,updated_at) VALUES('t14','Existing','fixture14',now(),now());

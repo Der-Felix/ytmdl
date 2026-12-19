@@ -4,26 +4,19 @@ What is planned for YTMDL, in the order it is meant to happen. This is a stateme
 of intent, not a promise: items move when something more urgent turns up, and
 nothing here has a date. Shipped work is in the [changelog](CHANGELOG.md).
 
-Last updated: 2026-12-14 (v1.14.1).
+Last updated: 2026-12-19 (v1.15.0).
 
 ## Now
 
 Work that is in progress or blocks a release.
 
-- **What the User role may do with the download queue.** A security review in
-  December 2026 found that plain users can change the shared download queue
-  (priority, pause, resume, retry, cancel of any job) and that nothing limits
-  how much one user enqueues. To decide which of these need the Administrator
-  role and whether enqueueing gets a per-user limit. Subscriptions can only be
-  changed by administrators since 1.12.2; the other findings of that review
-  with a high priority shipped in 1.12.1.
-
 - **Check the new theme with real content.** The dashboard, the library, the
   release view and the player page were checked with a filled library at desktop
   width and at 375 px. Downloads, subscriptions, settings and playlists were
   brought to the same standard in 1.6.0 but have only been tested, not looked at
-  with a filled library. What remains is that look, from 360 to 1920 px and in
-  both themes, and new documentation screenshots, which still show the old look.
+  with a filled library. What remains is that look, from 360 to 1920 px, and new
+  documentation screenshots, which still show the old look. The web app has a
+  dark theme only.
 
 ## Next
 
@@ -43,25 +36,18 @@ Agreed work that starts when the items above are done.
   - Decide whether opening a playlist should reload every playlist preview.
 - **Smaller findings from the code review that need a decision.**
   - Restarts use up retry attempts of a download.
-  - The health endpoint shows the server version without sign-in; `ytmdlctl` and
-    the Apple app read it.
-  - The pool of pending device sign-ins can be filled from outside.
+  - The health endpoint still names the version to a request without a session
+    whose User-Agent is that of `ytmdlctl` 1.14 or older and whose address is
+    loopback, private or link-local, so those can still
+    update to and roll back from this release. Drop the exception once an older
+    `ytmdlctl` no longer has to be supported.
   - `ytmdlctl recover restore` cannot be reached after a successful update.
   - Database errors are not mapped to specific API errors everywhere.
 - **Security hardening from the December 2026 review.**
-  - Until the first administrator exists, whoever reaches the instance first
-    can create that account. A setup token printed to the server log would
-    close the window.
-  - The pool of pending device sign-ins can be filled from outside (see
-    above), and a link can open the device confirmation with a code already
-    filled in, which helps a phishing attempt.
   - `main` and the release tags have no protection, releases are not signed,
     and installations that follow `latest` take whatever is published.
-  - Smaller items: the permissions of the CI token, Dependabot and
-    `govulncheck`, container hardening (read-only root file system, dropped
-    capabilities), allow-lists for ffmpeg protocols, symlinks in the library,
-    limits on Genius lyrics requests, a Content Security Policy and HSTS, and
-    the web app's offline page.
+  - Smaller items: allow-lists for ffmpeg protocols, symlinks in the library,
+    limits on Genius lyrics requests, and the web app's offline page.
 
 ## Later
 

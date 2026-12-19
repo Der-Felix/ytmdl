@@ -31,7 +31,10 @@ FROM docker.io/library/alpine:3.24@sha256:f59abe656b692d901e184be3445e0847866021
 # Keep YTDLP_VERSION and YTDLP_SHA256 in step with Containerfile.all-in-one.
 ARG YTDLP_VERSION=2026.11.23
 ARG YTDLP_SHA256=e9188e0c559905f7ee05acc1ba0b6fb3f310e7565bf6dea5f62b5300e0775e35
-RUN apk add --no-cache \
+# The pinned base gets the security updates Alpine has published since, as in
+# frontend/Containerfile and Containerfile.all-in-one.
+RUN apk upgrade --no-cache && \
+    apk add --no-cache \
       ca-certificates \
       ffmpeg \
       chromaprint \

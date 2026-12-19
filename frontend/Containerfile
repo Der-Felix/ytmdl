@@ -33,7 +33,12 @@ COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY 15-resolver.envsh /docker-entrypoint.d/15-resolver.envsh
 # Writes the lists of trusted reverse proxies that the configuration includes.
 COPY 18-trusted-proxies.sh /docker-entrypoint.d/18-trusted-proxies.sh
-RUN chmod +x /docker-entrypoint.d/15-resolver.envsh /docker-entrypoint.d/18-trusted-proxies.sh
+# Writes the Strict-Transport-Security entry from NGINX_HSTS_MAX_AGE.
+COPY 19-hsts.sh /docker-entrypoint.d/19-hsts.sh
+# The security headers every location includes. Outside conf.d on purpose:
+# nginx includes everything there at the http level.
+COPY security-headers.conf /etc/nginx/ytmdl-security-headers.conf
+RUN chmod +x /docker-entrypoint.d/15-resolver.envsh /docker-entrypoint.d/18-trusted-proxies.sh /docker-entrypoint.d/19-hsts.sh
 
 EXPOSE 8080
 

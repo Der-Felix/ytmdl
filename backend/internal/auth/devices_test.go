@@ -5,12 +5,13 @@ import (
 	"sync"
 	"testing"
 	"ytdm/backend/internal/auth"
+	"ytdm/backend/internal/auth/authtest"
 )
 
 func TestDeviceGrantConcurrentExchangeIssuesOnlyOneSession(t *testing.T) {
 	svc := newTestService(t)
 	ctx := t.Context()
-	approver, err := svc.Setup(ctx, auth.SetupRequest{Username: "concurrent_device", Password: "fixture_password_123"}, "127.0.0.1", "Browser")
+	approver, err := authtest.Setup(ctx, svc, auth.SetupRequest{Username: "concurrent_device", Password: "fixture_password_123"}, "127.0.0.1", "Browser")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +51,7 @@ func TestDeviceGrantConcurrentExchangeIssuesOnlyOneSession(t *testing.T) {
 func TestDeviceSessionIsIndependentAndRevocable(t *testing.T) {
 	svc := newTestService(t)
 	ctx := context.Background()
-	approver, err := svc.Setup(ctx, auth.SetupRequest{Username: "device_user", Password: "fixture_password_123"}, "127.0.0.1", "Browser")
+	approver, err := authtest.Setup(ctx, svc, auth.SetupRequest{Username: "device_user", Password: "fixture_password_123"}, "127.0.0.1", "Browser")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +94,7 @@ func TestDeviceSessionIsIndependentAndRevocable(t *testing.T) {
 func TestDeviceGrantDiesWithApproverSession(t *testing.T) {
 	svc := newTestService(t)
 	ctx := context.Background()
-	approver, err := svc.Setup(ctx, auth.SetupRequest{Username: "device_user", Password: "fixture_password_123"}, "127.0.0.1", "Browser")
+	approver, err := authtest.Setup(ctx, svc, auth.SetupRequest{Username: "device_user", Password: "fixture_password_123"}, "127.0.0.1", "Browser")
 	if err != nil {
 		t.Fatal(err)
 	}

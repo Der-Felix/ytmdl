@@ -20,6 +20,7 @@ import (
 	"ytdm/backend/internal/api/middleware"
 	"ytdm/backend/internal/apperr"
 	"ytdm/backend/internal/auth"
+	"ytdm/backend/internal/auth/authtest"
 	"ytdm/backend/internal/database/dbtest"
 	"ytdm/backend/internal/database/repository"
 	"ytdm/backend/internal/mediasession"
@@ -122,7 +123,7 @@ func setupMediaSessionTestEnv(t *testing.T) *mediaSessionTestEnv {
 	ctx := context.Background()
 
 	// 1. Create Admin
-	setupRes, err := authService.Setup(ctx, auth.SetupRequest{
+	setupRes, err := authtest.Setup(ctx, authService, auth.SetupRequest{
 		Username:    "admin_ms",
 		DisplayName: "Admin MS",
 		Password:    "password123!",

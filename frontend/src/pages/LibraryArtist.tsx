@@ -1,4 +1,4 @@
-import { libraryArtwork } from '@/lib/artwork'
+import { libraryArtwork, libraryCover } from '@/lib/artwork'
 import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft,
@@ -177,7 +177,7 @@ function LibraryArtistView({ id }: LibraryArtistProps) {
           <div className="min-w-0 flex flex-col sm:flex-row items-center sm:items-start md:items-center gap-5 text-center sm:text-left">
             <Cover
               src={artworkVersion>0 ? libraryArtwork('artists', artist.id)+`?v=${artworkVersion}` : artist.image_url}
-              fallbackSrc={libraryArtwork('artists', artist.id)}
+              fallbackSrc={libraryCover('artists', artist.id, 384, artist.cover_hash)}
               alt={artist.name}
               shape="circle"
               className="size-28 shadow-xl shrink-0"
@@ -187,7 +187,7 @@ function LibraryArtistView({ id }: LibraryArtistProps) {
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <Disc3Icon className="size-3.5" />
-                  {pluralize(detail.release_count, 'Release', 'Releases')}
+                  {pluralize(detail.release_count, 'Album', 'Alben')}
                 </span>
                 <span>·</span>
                 <span className="flex items-center gap-1">
@@ -250,7 +250,7 @@ function LibraryArtistView({ id }: LibraryArtistProps) {
           </label>
           <Button type="submit" disabled={genreSaving}>{genreSaving ? 'Speichern …' : 'Speichern'}</Button>
           <Button type="button" variant="ghost" disabled={genreSaving} onClick={() => setGenreEditing(false)}>Abbrechen</Button>
-          <p className="w-full text-xs text-muted-foreground">Bis zu 20 Genres. Die Zuordnung gilt für die Bibliotheksfilter des Künstlers, seiner Releases und Titel. Ein leeres Feld entfernt die Zuordnung.</p>
+          <p className="w-full text-xs text-muted-foreground">Bis zu 20 Genres. Die Zuordnung gilt für die Bibliotheksfilter des Künstlers, seiner Alben und Titel. Ein leeres Feld entfernt die Zuordnung.</p>
         </form>}
         {genreMessage && <p role="status" className="text-sm text-muted-foreground">{genreMessage}</p>}
       </section>
@@ -261,7 +261,7 @@ function LibraryArtistView({ id }: LibraryArtistProps) {
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3">
           <h2 className="text-lg font-semibold text-foreground font-heading">
-            Lokale Veröffentlichungen ({detail.release_count})
+            Alben in der Bibliothek ({detail.release_count})
           </h2>
 
           {releaseTypes.length > 1 && (
@@ -294,7 +294,7 @@ function LibraryArtistView({ id }: LibraryArtistProps) {
 
         {filteredReleases.length === 0 ? (
           <div className="py-8 text-center text-sm text-muted-foreground/80">
-            Keine Veröffentlichungen für diesen Filter vorhanden.
+            Keine Alben für diesen Filter vorhanden.
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
