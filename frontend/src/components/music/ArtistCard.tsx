@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react'
 
-import { libraryArtwork } from '@/lib/artwork'
+import { libraryCover } from '@/lib/artwork'
 import { CardPlayButton } from '@/components/music/CardPlayButton'
 import { Cover } from '@/components/music/Cover'
 import { useCollectionPlayback } from '@/hooks/useCollectionPlayback'
@@ -39,7 +39,7 @@ function ArtistCard({ artist, href, isLocal }: ArtistCardProps) {
       <div className="relative w-28 max-w-full">
         <Cover
           src={artist.image_url}
-          fallbackSrc={isLocal ? libraryArtwork('artists', artist.id) : undefined}
+          fallbackSrc={isLocal ? libraryCover('artists', artist.id, 384, artist.cover_hash) : undefined}
           alt=""
           shape="circle"
           className="w-full"
@@ -53,7 +53,7 @@ function ArtistCard({ artist, href, isLocal }: ArtistCardProps) {
           className="focus-ring rounded-md after:absolute after:inset-0 after:rounded-2xl after:content-['']"
         >
           <span
-            className="line-clamp-2 font-heading text-[0.9375rem] leading-snug font-semibold text-foreground"
+            className="line-clamp-2 break-words font-heading text-[0.9375rem] leading-snug font-semibold text-foreground"
             title={artist.name}
           >
             {artist.name}
@@ -63,7 +63,7 @@ function ArtistCard({ artist, href, isLocal }: ArtistCardProps) {
         {isLibArtist ? (
           <p className="text-xs text-muted-foreground">
             {/* Each count stays whole, so a narrow card breaks at the dot. */}
-            <span className="whitespace-nowrap">{pluralize(artist.release_count, 'Release', 'Releases')} ·</span>{' '}
+            <span className="whitespace-nowrap">{pluralize(artist.release_count, 'Album', 'Alben')} ·</span>{' '}
             <span className="whitespace-nowrap">{pluralize(artist.track_count, 'Titel', 'Titel')}</span>
             {genres.length > 0 && <span className="mt-1 block line-clamp-1">{genres.join(' · ')}</span>}
           </p>

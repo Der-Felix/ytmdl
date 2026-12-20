@@ -507,13 +507,13 @@ func TestCatalogLibrarySearchAccentSemantics(t *testing.T) {
 		t.Fatalf("expected 'BEYONCÉ' to match stored 'Beyoncé', got %d results", len(arts))
 	}
 
-	// 3. Unaccented query: "Beyonce" -> MUST NOT MATCH (accent folding is NOT enabled/claimed)
+	// 3. Unaccented query: "Beyonce" -> MUST MATCH (accents do not matter in library searches)
 	arts, err = catalog.SearchArtists(ctx, "Beyonce", 10)
 	if err != nil {
 		t.Fatalf("SearchArtists 'Beyonce': %v", err)
 	}
-	if len(arts) != 0 {
-		t.Fatalf("expected 'Beyonce' to NOT match stored 'Beyoncé' without accent-folding, got %d results", len(arts))
+	if len(arts) != 1 || arts[0].ID != art.ID {
+		t.Fatalf("expected 'Beyonce' to match stored 'Beyoncé', got %d results", len(arts))
 	}
 
 	// 4. Extended Unicode case-folding matrix:

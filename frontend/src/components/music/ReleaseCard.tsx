@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react'
 
-import { libraryArtwork } from '@/lib/artwork'
+import { libraryCover } from '@/lib/artwork'
 import { DownloadButton } from '@/components/downloads/DownloadButton'
 import { CardPlayButton } from '@/components/music/CardPlayButton'
 import { Cover } from '@/components/music/Cover'
@@ -32,7 +32,7 @@ function ReleaseCard({ release, provider, href, isLocal }: ReleaseCardProps) {
   return (
     <div className="panel panel-interactive group relative flex h-full flex-col gap-3 p-3">
       <div className="relative">
-        <Cover src={isLocal ? libraryArtwork('releases', release.id) : release.cover_url} fallbackSrc={isLocal ? release.cover_url : undefined} alt="" className="w-full" />
+        <Cover src={isLocal ? libraryCover('releases', release.id, 384, release.cover_hash) : release.cover_url} fallbackSrc={isLocal ? release.cover_url : undefined} alt="" className="w-full" />
         {isLocal && <ReleasePlayButton id={release.id} title={release.title} />}
       </div>
 
@@ -41,7 +41,7 @@ function ReleaseCard({ release, provider, href, isLocal }: ReleaseCardProps) {
           href={targetHref}
           className="focus-ring block rounded-md after:absolute after:inset-0 after:content-['']"
         >
-          <span className="line-clamp-2 font-heading text-sm leading-snug font-medium text-foreground">
+          <span className="line-clamp-2 break-words font-heading text-sm leading-snug font-medium text-foreground">
             {release.title}
           </span>
         </Link>

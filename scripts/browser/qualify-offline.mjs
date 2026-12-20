@@ -4,6 +4,7 @@ import http from 'node:http'
 import path from 'node:path'
 import os from 'node:os'
 import { chromium, firefox } from 'playwright'
+import { securityHeaders, watchViolations } from './csp.mjs'
 const root = path.resolve(process.argv[2] || 'frontend/dist')
 const output =
   process.env.YTMDL_OFFLINE_REPORT_DIR ||
@@ -72,6 +73,10 @@ let mode = 'normal',
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost'),
     p = url.pathname
+  // Every answer carries the headers nginx adds, so the application runs
+  // under the real Content-Security-Policy.
+  for (const [header, value] of Object.entries(securityHeaders(p)))
+    res.setHeader(header, value)
   const json = (data) => {
     res.writeHead(200, {
       'Content-Type': 'application/json',
@@ -145,7 +150,7 @@ const server = http.createServer((req, res) => {
       res.end(audio)
       return
     }
-    if (p.endsWith('/artwork')) {
+    if (p.endsWith('/artwork') || p.includes('/cover/')) {
       res.writeHead(200, { 'Content-Type': 'image/svg+xml' })
       res.end(
         '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#b43b65"/></svg>',
@@ -232,9 +237,42 @@ try {
         : {}),
     })
     try {
+      // Each layout check gets a fresh profile and the same loopback-only
+      // fixture. Keep it separate from the offline copy and its consent.
+      if (name === 'chromium') {
+        const layouts = new URL('./layout/', import.meta.url)
+        for (const file of fs.readdirSync(layouts).filter(f => f.endsWith('.mjs')).sort()) {
+          step = 'layout-' + file.slice(0, -4)
+          const { check } = await import(new URL(file, layouts).href)
+          const page = await browser.newPage({
+            baseURL: base, locale: 'de-DE', reducedMotion: 'reduce',
+            hasTouch: true, serviceWorkers: 'block',
+          })
+          try {
+            const errors = []
+            page.on('pageerror', () => errors.push('Uncaught browser error'))
+            page.setDefaultTimeout(7500)
+            await page.route('**/*', route =>
+              new URL(route.request().url()).origin === base ? route.continue() : route.abort())
+            await page.addInitScript(({ user, tracks }) => {
+              window.EventSource = class { addEventListener() {} close() {} }
+              if (location.search === '?empty-player') return
+              localStorage.setItem('ytmdl.player.v2.' + user.id + '.state', JSON.stringify({
+                schemaVersion: 2, queue: tracks, originalQueue: tracks, queueIndex: 0,
+                currentTime: 1, volume: 0.6,
+              }))
+            }, { user, tracks })
+            await check(page, tracks)
+            assert.deepEqual(errors, [])
+          } finally {
+            await page.close()
+          }
+        }
+      }
       const context = await browser.newContext({
         viewport: { width: 1360, height: 900 },
       })
+      const csp = await watchViolations(context, name)
       await context.addInitScript(() => {
         const Native = window.Audio
         window.__offlineAudio = []
@@ -472,8 +510,10 @@ try {
       assert.equal(removed.audio, 0)
       assert.equal(unexpectedMutations, 0)
       assert.deepEqual(errors, [])
+      csp.assertNone()
       step = 'http-capabilities'
       const httpContext = await browser.newContext()
+      const httpCSP = await watchViolations(httpContext, name + ' (HTTP)')
       await httpContext.addInitScript(() => {
         Object.defineProperty(window, 'isSecureContext', { value: false })
         Object.defineProperty(crypto, 'randomUUID', { value: undefined })
@@ -522,6 +562,7 @@ try {
           (a) => a.src.startsWith('blob:') && !a.paused && a.currentTime > 0.1,
         ),
       )
+      httpCSP.assertNone()
       await httpContext.close()
       reports.push({
         browser: name,
@@ -540,6 +581,7 @@ try {
         localOnlyRemoval: true,
         mobileOverflow: false,
         errors: 0,
+        cspViolations: 0,
       })
       console.log(
         'PASS:',

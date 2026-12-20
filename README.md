@@ -9,7 +9,7 @@ YTMDL lets you build, automate, and stream a personal music library from a moder
 [![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-green)](https://der-felix.github.io/ytmdl/)
 [![Container](https://img.shields.io/badge/container-GHCR-blue)](https://github.com/Der-Felix/ytmdl/pkgs/container/ytmdl-backend)
 
-![YTMDL dashboard with active download queue (v0.27.0)](docs/public/screenshots/dashboard.webp)
+![YTMDL listening page with personal mixes and the mini player](docs/public/screenshots/listen.png)
 
 ---
 
@@ -45,12 +45,12 @@ The recommended way to deploy YTMDL is using official prebuilt container images 
 mkdir -p ytmdl && cd ytmdl
 
 # Download compose file and sample environment
-curl -fsSLO https://github.com/Der-Felix/ytmdl/releases/download/v1.14.1/ytmdl-1.14.1.tar.gz
-curl -fsSLO https://github.com/Der-Felix/ytmdl/releases/download/v1.14.1/SHA256SUMS
+curl -fsSLO https://github.com/Der-Felix/ytmdl/releases/download/v1.15.0/ytmdl-1.15.0.tar.gz
+curl -fsSLO https://github.com/Der-Felix/ytmdl/releases/download/v1.15.0/SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS
 # macOS: shasum -a 256 --ignore-missing -c SHA256SUMS
-tar -xzf ytmdl-1.14.1.tar.gz
-cd ytmdl-1.14.1
+tar -xzf ytmdl-1.15.0.tar.gz
+cd ytmdl-1.15.0
 ```
 
 ### 2. Prepare and Start
@@ -78,7 +78,7 @@ Open your browser and navigate to:
 http://localhost:8080
 ```
 
-1. **First-Run Setup:** The setup wizard will prompt you to create the initial administrator account.
+1. **First-Run Setup:** The setup wizard will prompt you to create the initial administrator account. It asks for the setup token that the server writes to its log while no account exists; `ytmdlctl setup-token` prints it, or look for `setup_token` in the container log.
 2. **Library Configuration:** Verify that your music folder is mapped to `/music` and accessible.
 
 ---
@@ -153,8 +153,8 @@ Official container images are published to the GitHub Container Registry (GHCR) 
 Images can be pulled anonymously without authentication:
 
 ```sh
-podman pull ghcr.io/der-felix/ytmdl-backend:1.14.1
-podman pull ghcr.io/der-felix/ytmdl-frontend:1.14.1
+podman pull ghcr.io/der-felix/ytmdl-backend:1.15.0
+podman pull ghcr.io/der-felix/ytmdl-frontend:1.15.0
 ```
 
 For building from source or running a development environment, see [docs/development.md](docs/development.md).

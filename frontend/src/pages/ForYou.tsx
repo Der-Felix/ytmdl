@@ -27,12 +27,29 @@ function mixContext(mix: { id: string; title: string }): QueueContext {
   return { kind: 'mix', id: mix.id, title: mix.title }
 }
 
+const mixSections = [
+  ['made_for_you', 'Für dich gemacht'],
+  ['discover', 'Entdecken'],
+  ['rewind', 'Rückblick'],
+  ['more', 'Weitere Mixe'],
+] as const
+
+// Server sections take precedence. Older servers only supply a kind.
+// Keep future kinds visible even when their section is unknown.
+function mixGroup({ group, kind }: PersonalMix) {
+  if (group === 'made_for_you' || group === 'discover' || group === 'rewind') return group
+  if (['genre', 'on_repeat', 'artist', 'favorites', 'daypart'].includes(kind)) return 'made_for_you'
+  if (['rediscover', 'unheard', 'new'].includes(kind)) return 'discover'
+  if (['forgotten_favorites', 'decade'].includes(kind)) return 'rewind'
+  return 'more'
+}
+
 function MixSection({ title, mixes, playing, onPlay }: { title: string; mixes: PersonalMix[]; playing: string | null; onPlay: (event: MouseEvent, mix: PersonalMix) => void }) {
   if (mixes.length === 0) return null
   return (
     <section className="space-y-3" aria-label={title}>
       <h2 className="font-heading text-lg font-semibold text-foreground">{title}</h2>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 sm:gap-6">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4 sm:gap-6">
         {mixes.map((mix) => (
           <MixCard key={mix.id} mix={mix} busy={playing === mix.id} disabled={playing !== null} onPlay={onPlay} />
         ))}
@@ -62,7 +79,7 @@ export function ForYou() {
 
       {state.status === 'loading' && (
         <LoadingRegion label="Mixe werden zusammengestellt">
-          <GridSkeleton tiles={8} className="grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 sm:gap-6" />
+          <GridSkeleton tiles={8} className="grid-cols-2 gap-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 sm:gap-6" />
         </LoadingRegion>
       )}
 
@@ -87,8 +104,17 @@ export function ForYou() {
         </p>
       )}
 
-      <MixSection title="Deine Mixe" mixes={mixes.filter((m) => m.kind === 'genre')} playing={playing} onPlay={onPlay} />
-      <MixSection title="Aus deinem Hören" mixes={mixes.filter((m) => m.kind !== 'genre')} playing={playing} onPlay={onPlay} />
+      {mixSections.map(([group, title]) => (
+        <MixSection
+          key={group}
+          title={title}
+          mixes={mixes
+            .filter((mix) => mixGroup(mix) === group)
+            .sort((a, b) => Number(b.kind === 'genre') - Number(a.kind === 'genre'))}
+          playing={playing}
+          onPlay={onPlay}
+        />
+      ))}
     </div>
   )
 }

@@ -47,6 +47,44 @@ the **Pausiert** tab on the Downloads page. A paused job keeps its place and
 priority; deduplication still treats its items as pending so a subscription run
 will not create a duplicate job for the same release.
 
+## Who may change a job
+
+Every signed-in account sees the whole queue on the Downloads page: every job,
+its progress and its tracks. Changing a job is limited:
+
+- A plain user may pause, resume, reprioritise, retry and cancel the jobs they
+  queued themselves (downloads started from search, an artist, a release, a
+  track, or a library track's redownload).
+- Jobs of other users and jobs without an owner are for administrators only.
+  Jobs without an owner are those the server queues itself (subscriptions, the
+  backfill of incomplete releases), jobs queued before the update to schema 26,
+  and jobs of deleted accounts.
+- The global pause, the history cleanup, *Blockierte wiederholen* and the
+  provider probe stay administrator-only.
+
+For a job the user may not change, the card shows no buttons, only the note
+*Nicht dein Auftrag – nur zur Ansicht.* Administrators see who created a job
+(*· von Anna*) next to its age; plain users never see another account's name.
+
+### Limit of waiting jobs per user
+
+A plain user may have at most 50 jobs waiting at once: every unfinished job no worker is processing a track of right now, and every paused unfinished job. A job
+with a track in progress (matching, downloading, tagging, finalising) is not
+counted while that track runs; a job whose tracks only wait, for a retry, for
+storage, for space or in the queue, counts. An artist download counts as one job, however many
+releases and tracks it expands to. Jobs without an owner count for nobody, and
+administrators are exempt. A new download beyond the limit is refused with
+*Du hast bereits 50 wartende Aufträge, mehr sind pro Benutzer nicht erlaubt.
+Als wartend zählt jeder nicht abgeschlossene Auftrag, an dem gerade kein
+Download läuft, und jeder pausierte. Warte, bis einige fertig sind, oder brich
+wartende Aufträge ab.* Resuming or retrying a job that already exists is never refused.
+
+Administrators change the limit under **Settings → Downloads** (*Wartende
+Aufträge pro Benutzer*, 0 to 1000, 0 = no limit) or start the server with
+`MUSICDL_MAX_WAITING_JOBS_PER_USER` (see
+[Configuration](/configuration#downloads--matching)); a value saved in the
+settings wins.
+
 ## Understanding Status Labels
 
 Job and item badges use plain-language German labels. The most common ones:

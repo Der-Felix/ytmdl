@@ -1,0 +1,116 @@
+# Dependabot version updates. One weekly run, grouped so that each ecosystem
+# opens at most a few pull requests, all against dev (the integration branch).
+#
+# Security updates do not follow target-branch: GitHub opens them against the
+# default branch (main). Merge them into dev as well, or recreate them there.
+#
+# Not covered here, on purpose:
+# - yt-dlp is installed from PyPI with a pinned version and wheel hash
+#   (YTDLP_VERSION and YTDLP_SHA256 in Containerfile and Containerfile.all-in-one).
+#   Dependabot cannot see it; it is raised by hand, in both files together.
+# - The Apple package (apple/Package.swift) has no external dependencies, so
+#   there is nothing for the swift ecosystem to update.
+# - compose.ghcr.podman.yaml names no image.
+version: 2
+
+updates:
+  - package-ecosystem: gomod
+    directory: /backend
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      go-modules:
+        patterns: ["*"]
+
+  # Bun reads the text lockfile bun.lock. Dependabot offers version updates
+  # for Bun, no security updates.
+  - package-ecosystem: bun
+    directories:
+      - /frontend
+      - /docs
+      - /scripts/browser
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      bun-minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      bun-major:
+        patterns: ["*"]
+        update-types: [major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  # Containerfile, Containerfile.all-in-one and frontend/Containerfile: the
+  # base images are pinned by tag and digest, and Dependabot moves the digest.
+  # The names carry a leading * because the images are written with their
+  # registry (docker.io/library/...).
+  - package-ecosystem: docker
+    directories:
+      - /
+      - /frontend
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      base-images:
+        patterns: ["*"]
+    ignore:
+      # The Go minor version is raised by hand together with backend/go.mod.
+      - dependency-name: "*golang"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # A new Alpine or nginx release line is checked by hand (packages, paths).
+      - dependency-name: "*alpine"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "*nginx"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  # compose.yaml, compose.ghcr.yaml and compose.all-in-one.yaml. Only the
+  # PostgreSQL image is pinned there; the ytmdl images follow the release.
+  - package-ecosystem: docker-compose
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 1
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      compose-images:
+        patterns: ["*"]
+    ignore:
+      # PostgreSQL stays on major 18: a new major needs a dump and restore.
+      - dependency-name: "*postgres"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "*der-felix/*"

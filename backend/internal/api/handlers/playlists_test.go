@@ -15,6 +15,7 @@ import (
 	"ytdm/backend/internal/api"
 	"ytdm/backend/internal/api/handlers"
 	"ytdm/backend/internal/auth"
+	"ytdm/backend/internal/auth/authtest"
 	"ytdm/backend/internal/database/dbtest"
 	"ytdm/backend/internal/database/repository"
 	"ytdm/backend/internal/jobs"
@@ -166,6 +167,7 @@ func setupPlaylistsE2ETest(t *testing.T) (*httptest.Server, *testClient, *testCl
 		"username":     "user_a",
 		"display_name": "User Alpha",
 		"password":     "Password123!",
+		"setup_token":  authtest.Token(t, authService),
 	}, true)
 	if err != nil || (res.StatusCode != http.StatusOK && res.StatusCode != http.StatusCreated) {
 		t.Fatalf("setup user_a failed: code=%d, body=%s, err=%v", res.StatusCode, string(body), err)

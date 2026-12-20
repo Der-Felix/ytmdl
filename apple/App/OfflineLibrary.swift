@@ -152,7 +152,7 @@ private final class OfflineTransferDelegate: NSObject, URLSessionDownloadDelegat
     var limitGB: Int { didSet { preferences.set(limitGB, forKey: "offlineLimitGB") } }
     var cachePlayed: Bool { didSet { preferences.set(cachePlayed, forKey: "offlineCachePlayed") } }
     var syncFavorites: Bool { didSet { preferences.set(syncFavorites, forKey: "offlineSyncFavorites") } }
-    @ObservationIgnored private let root: URL
+    @ObservationIgnored let root: URL
     @ObservationIgnored private let preferences: UserDefaults
     @ObservationIgnored private let backgroundTransfers: Bool
     @ObservationIgnored private var clients: [String: APIClient] = [:]

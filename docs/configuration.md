@@ -35,8 +35,8 @@ valid `MUSICDL_*` configuration fail to start.
 
 ### Dynamic settings (no restart)
 
-A subset of settings — worker concurrency, lyrics toggles, minimum match score,
-the Genius fallback — can also be changed at runtime by an administrator in
+A subset of settings — worker concurrency, the limit of waiting jobs per user,
+lyrics toggles, minimum match score, the Genius fallback — can also be changed at runtime by an administrator in
 **Settings** (`PUT /api/v1/settings`). Runtime changes are stored in the database
 and take precedence over the environment for those specific fields.
 
@@ -56,9 +56,11 @@ subscription without its own choice from its next sync on. See
 | `MUSICDL_LISTEN_ADDR` | `0.0.0.0:8080` | Address and port for the Go HTTP API. |
 | `MUSICDL_DATABASE_URL` | *(required)* | PostgreSQL connection string, e.g. `postgres://ytmdl:pass@db:5432/ytmdl?sslmode=disable`. |
 | `MUSICDL_LIBRARY` | `/music` *(container)* | Target directory for the organised music library. |
-| `MUSICDL_TRUSTED_PROXIES` | `127.0.0.1/32,::1/128` | Comma-separated CIDRs/IPs trusted for `X-Forwarded-For` and `X-Forwarded-Proto`. The header is read from the right: the first address that is not a trusted proxy is the client. `compose.ghcr.yaml` passes `127.0.0.1/32,::1/128,172.31.250.0/28` so the frontend proxy is trusted out of the box; `compose.all-in-one.yaml` trusts loopback only, and behind a reverse proxy this must name that proxy. See [Single image](/single-image#behind-a-reverse-proxy). |
+| `MUSICDL_TRUSTED_PROXIES` | `127.0.0.1/32,::1/128` | Comma-separated CIDRs/IPs trusted for `X-Forwarded-For` and `X-Forwarded-Proto`. The header is read from the right: the first address that is not a trusted proxy is the client. `compose.ghcr.yaml` passes `127.0.0.1/32,::1/128,172.31.250.0/28` so the frontend proxy is trusted out of the box; `compose.all-in-one.yaml` trusts loopback only, and behind a reverse proxy this must name that proxy: otherwise all users share one address and therefore one set of per-address limits, including the five pending device sign-ins per source. See [Single image](/single-image#behind-a-reverse-proxy). |
 | `MUSICDL_COOKIE_SECURE` | `false` | Force the `Secure` flag on session cookies (enable when serving over HTTPS). |
-| `NGINX_TRUSTED_PROXIES` | *(empty)* | Two-image layout only, read by the frontend container. Comma-separated addresses or CIDR ranges of your own reverse proxy in front of it. From these peers the frontend accepts `X-Forwarded-For` (the browser's address, used for the per-address sign-in limits and in logs) and `X-Forwarded-Proto` (so cookies get the `Secure` flag behind HTTPS). Empty trusts nobody: every request then counts as coming from the proxy. An entry that is not an address or range stops the container at start. With the single image use `MUSICDL_TRUSTED_PROXIES`. |
+| `MUSICDL_HSTS_MAX_AGE` | `0` | Single image. `Strict-Transport-Security` max-age in seconds, sent only on requests that arrived over HTTPS (TLS, or `X-Forwarded-Proto: https` from a trusted proxy; `MUSICDL_COOKIE_SECURE` does not count). `0` sends no header; at most 63072000 (two years). Start with `300`, read [Users & Security → HSTS](/security#hsts) first. YAML `server.hsts_max_age`, legacy alias `YTDM_HSTS_MAX_AGE`. |
+| `NGINX_TRUSTED_PROXIES` | *(empty)* | Two-image layout only, read by the frontend container. Comma-separated addresses or CIDR ranges of your own reverse proxy in front of it. From these peers the frontend accepts `X-Forwarded-For` (the browser's address, used for the per-address sign-in limits, the five pending device sign-ins per source, and in logs) and `X-Forwarded-Proto` (so cookies get the `Secure` flag behind HTTPS). Empty trusts nobody: every request then counts as coming from the proxy. An entry that is not an address or range stops the container at start. With the single image use `MUSICDL_TRUSTED_PROXIES`. |
+| `NGINX_HSTS_MAX_AGE` | `0` | Two-image layout only, read by the frontend container. `Strict-Transport-Security` max-age in seconds for requests that came with `X-Forwarded-Proto: https` from a proxy in `NGINX_TRUSTED_PROXIES`. `0` sends no header; anything but 0 to 63072000 stops the container at start. Read [Users & Security → HSTS](/security#hsts) first. |
 | `MUSICDL_WEB_DIR` | *(empty)* · `/app/web` *(single image)* | Directory holding the built web application (`index.html`, `assets/`). When set, the backend serves it on its own listener next to the API, with the cache, security and compression rules of the frontend image's nginx; the backend refuses to start if the directory is not a frontend build. Empty serves the API only, as in the two-image layout. Set by the `ghcr.io/der-felix/ytmdl` image; see [Single image](/single-image). |
 
 ### Outbound proxy
@@ -96,6 +98,7 @@ frontend and database do not need provider proxy settings.
 | :--- | :--- | :--- |
 | `MUSICDL_STAGING_DIR` | *(empty → internal default)* | Persistent scratch directory for in-progress downloads. In the container this lives under `/data`. |
 | `MUSICDL_STORAGE_GUARD_ID` | *(empty)* | Expected content of `.ytmdl-storage-id` at the library root. Empty disables the Storage Identity Guard. See [Storage](/storage/). |
+| `MUSICDL_COVER_CACHE_DIR` | `/data/cache/covers` | Where small versions of the covers are kept. They are made when a cover is first shown, about 60 KiB per album with all three sizes (1.7 GiB for 30,000 albums). The directory can be emptied at any time and needs no backup. |
 | `MUSICDL_LIBRARY_MIN_FREE_BYTES` | `0` *(disabled)* | Minimum free bytes on the library filesystem before downloads pause. `0` disables the check. |
 | `MUSICDL_STAGING_MIN_FREE_BYTES` | `0` *(disabled)* | Minimum free bytes in the staging directory. `0` disables the check. |
 | `MUSICDL_STAGING_MAX_BYTES` | `0` *(unbounded)* | Soft cap on total staging usage. |
@@ -114,6 +117,7 @@ frontend and database do not need provider proxy settings.
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `MUSICDL_CONCURRENT_DOWNLOADS` | `2` | Download workers the server starts with (1–16), until a worker count is saved in **Settings → Downloads**. See [Download workers](#download-workers). |
+| `MUSICDL_MAX_WAITING_JOBS_PER_USER` | `50` | How many waiting jobs (every unfinished job no worker is processing a track of right now, and every paused unfinished job) one plain user may have, 0–1000; `0` = no limit. Administrators are exempt; an artist download counts as one job. Applies until a value is saved as *Wartende Aufträge pro Benutzer* in **Settings → Downloads**. See [Limit of waiting jobs per user](/features/downloads#limit-of-waiting-jobs-per-user). |
 | `MUSICDL_MAX_ATTEMPTS` | `5` | Maximum attempts for a job item across protected and unprotected retries. |
 | `YTDM_MAX_RETRIES` | `2` | Ordinary retry budget for transient errors (range 0–10). |
 | `YTDM_RETRY_BACKOFF` | `15s` | Base backoff between ordinary retries. |
@@ -125,10 +129,10 @@ frontend and database do not need provider proxy settings.
 ### Download workers
 
 A worker takes one track from matching through download, tagging and lyrics to
-the library. **Settings → Downloads → Parallele Download-Worker** offers two
+the library. **Settings → Downloads → Parallele Verarbeitung** offers two
 modes (`PUT /api/v1/settings`):
 
-- **Automatisch** (`auto_workers: true`): one worker for every download the
+- **Automatisch nach Kapazität** (`auto_workers: true`): one worker for every download the
   usable YouTube sessions can serve at once — a healthy session adds
   `MUSICDL_SESSION_MAX_LEASES` (default 1), a session that may only be probed
   adds one, a session in cooldown or without valid sign-in adds none. At least
@@ -138,7 +142,7 @@ modes (`PUT /api/v1/settings`):
   Workers beyond the usable sessions wait for a free one.
 
 `GET /api/v1/settings` reports the running count as `effective_workers`. A
-server that never saved a mode starts in **Automatisch**, unless an
+server that never saved a mode starts in **Automatisch nach Kapazität**, unless an
 administrator had saved fewer than four workers before v1.14.0; that choice
 stays a fixed count.
 

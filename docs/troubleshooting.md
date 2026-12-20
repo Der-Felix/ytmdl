@@ -21,7 +21,25 @@ Each entry follows **Symptom → Cause → Diagnose → Fix → Verify**.
 - **Fix:** Set a valid `postgres://ytmdl:<pw>@db:5432/ytmdl?sslmode=disable` and
   remove any SQLite variables from `.env`.
 - **Verify:** `curl -fsS 'http://127.0.0.1:8080/api/v1/health?scope=essential'`
-  returns HTTP 200.
+  returns HTTP 200. Without a session the answer names only the status and
+  whether the database answers; the running version comes from
+  `podman compose -f compose.ghcr.yaml exec -T backend /app/musicdl -version`.
+
+### The setup page refuses the setup token
+
+The first-administrator setup needs the token the backend writes to its log at
+startup while no account exists.
+
+- **`Das Setup-Token fehlt oder ist falsch`** (`SETUP_TOKEN_INVALID`): copy the
+  token again from the log of the *current* start. A container that was restarted
+  holds the tokens of earlier starts as well; only the last one is valid.
+  `ytmdlctl setup-token` picks it for you. Too many wrong attempts lock the
+  address for a few minutes (`RATE_LIMITED`).
+- **`Für diesen Serverstart gibt es kein Setup-Token`** (`SETUP_TOKEN_UNAVAILABLE`):
+  the server started with an account that has since disappeared, for example
+  because the database was emptied. Restart the backend; it logs a new token.
+- **`ytmdlctl setup-token` says the instance is already set up**: an account
+  exists, so no token is issued. Sign in with that account.
 
 ### Frontend returns `502 Bad Gateway` after recreating the backend
 
@@ -70,7 +88,7 @@ Each entry follows **Symptom → Cause → Diagnose → Fix → Verify**.
 
 ### The queue says "YouTube verlangt eine Bot-Prüfung" or "YouTube pausiert bis …"
 
-- **Symptom:** The *Deine Warteschlange* card shows a yellow notice such as
+- **Symptom:** The *Auftragsübersicht* card on **Downloads** shows a yellow notice such as
   *YouTube verlangt eine Bot-Prüfung. Downloads pausieren bis 14:32, dann wird
   erneut geprüft.* and the estimate reads *YouTube pausiert bis 14:32*. The log
   has one `provider paused for all workers` line.
@@ -90,7 +108,7 @@ Each entry follows **Symptom → Cause → Diagnose → Fix → Verify**.
   While paused, no track of that provider is started and yt-dlp is not called
   for it; other providers keep downloading, and a manual job may still fall
   back to SoundCloud. When the pause ends, a single track is let through as a
-  probe (*Ein einzelner Download prüft gerade …*). If it downloads, the provider
+  probe (*YTMDL prüft gerade an einem einzelnen Titel …*). If it downloads, the provider
   reopens for all workers and the escalation starts over; if it meets the block
   again, the next, longer pause follows (`provider pause escalated`). The tracks
   that met the block wait in `retry_wait` and keep their attempts.
@@ -132,7 +150,7 @@ Each entry follows **Symptom → Cause → Diagnose → Fix → Verify**.
 
 ### The queue says "YouTube liefert keine Tonspuren"
 
-- **Symptom:** The *Deine Warteschlange* card shows *YouTube liefert keine
+- **Symptom:** The *Auftragsübersicht* card on **Downloads** shows *YouTube liefert keine
   Tonspuren (yt-dlp kann die Player-Prüfung nicht lösen). Downloads pausieren bis
   14:32, dann wird erneut geprüft. Hilft meist ein Update des Servers.*; the
   estimate reads *Keine Tonspuren, pausiert bis 14:32*. The log has
@@ -268,8 +286,13 @@ Each entry follows **Symptom → Cause → Diagnose → Fix → Verify**.
 # Container-level (never contacts external services)
 curl -fsS 'http://127.0.0.1:8080/api/v1/health?scope=essential'
 
-# Full local diagnostics (adds yt-dlp / ffmpeg / ffprobe checks)
+# Full local diagnostics (adds yt-dlp / ffmpeg / ffprobe checks). Without a
+# session only the status and the database check; sign in (or open
+# Einstellungen in the web app) for version, details and features.
 curl -fsS 'http://127.0.0.1:8080/api/v1/health'
+
+# Running version, without a session
+podman compose -f compose.ghcr.yaml exec -T backend /app/musicdl -version
 
 # Storage (admin session required)
 curl -fsS 'http://127.0.0.1:8080/api/v1/storage/status'

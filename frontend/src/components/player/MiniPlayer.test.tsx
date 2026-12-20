@@ -56,7 +56,7 @@ function classes(element: Element): string[] {
 describe('MiniPlayer on a phone', () => {
   it('always shows previous, play/pause and next at 44px', () => {
     render(<MiniPlayer />)
-    for (const name of ['Vorheriger Titel', 'Pause', 'Nächster Titel', 'Wiedergabeliste / Queue öffnen']) {
+    for (const name of ['Vorheriger Titel', 'Pause', 'Nächster Titel', 'Warteschlange öffnen']) {
       const button = screen.getByRole('button', { name })
       expect({ name, hidden: classes(button).includes('hidden') }).toEqual({ name, hidden: false })
       expect({ name, size: classes(button).includes('size-11') }).toEqual({ name, size: true })

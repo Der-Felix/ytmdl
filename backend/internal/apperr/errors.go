@@ -25,6 +25,9 @@ const (
 	CodeMediaPremiumRequired Code = "MEDIA_PREMIUM_REQUIRED"
 	CodeMediaUnavailable     Code = "MEDIA_UNAVAILABLE"
 	CodeJobNotFound          Code = "JOB_NOT_FOUND"
+	// CodeJobLimitReached refuses a new job of a plain user who already has
+	// as many waiting jobs as the server allows per user.
+	CodeJobLimitReached      Code = "JOB_LIMIT_REACHED"
 	CodeSubscriptionNotFound Code = "SUBSCRIPTION_NOT_FOUND"
 	CodeFileNotFound         Code = "FILE_NOT_FOUND"
 	CodeMatchFailed          Code = "MATCH_FAILED"
@@ -65,6 +68,18 @@ const (
 	CodeSessionBotChallenge  Code = "SESSION_BOT_CHALLENGE"
 	CodeSessionRateLimited   Code = "SESSION_RATE_LIMITED"
 	CodeInternal             Code = "INTERNAL_ERROR"
+
+	// CodeSyncCursorExpired is a cursor of /library/changes that can no longer be
+	// continued. The client has to fetch the library anew.
+	CodeSyncCursorExpired Code = "SYNC_CURSOR_EXPIRED"
+
+	// CodeSetupTokenInvalid is a first-admin setup without the setup token
+	// the server wrote to its log, or with a wrong one.
+	CodeSetupTokenInvalid Code = "SETUP_TOKEN_INVALID"
+
+	// CodeSetupTokenUnavailable is a first-admin setup while this server
+	// process holds no setup token; a restart creates one.
+	CodeSetupTokenUnavailable Code = "SETUP_TOKEN_UNAVAILABLE"
 
 	// CodeTrackTimeout marks an item whose own processing time limit passed
 	// while the job was still running. It is a local limit, not a statement
@@ -203,9 +218,11 @@ func HTTPStatus(code Code) int {
 		CodeMediaAgeRestricted, CodeMediaPremiumRequired, CodeMediaUnavailable:
 		return http.StatusUnprocessableEntity
 
+	case CodeSyncCursorExpired:
+		return http.StatusGone
 	case CodeUnauthenticated, CodeInvalidCredentials:
 		return http.StatusUnauthorized
-	case CodeForbidden, CodeCSRFInvalid:
+	case CodeForbidden, CodeCSRFInvalid, CodeSetupTokenInvalid:
 		return http.StatusForbidden
 	case CodeAlreadyExists, CodeLastAdmin, CodeSetupCompleted, CodePathConflict, CodeConflict, CodeSessionInUse:
 		return http.StatusConflict
@@ -213,7 +230,7 @@ func HTTPStatus(code Code) int {
 		return http.StatusPreconditionRequired
 	case CodeProviderRateLimited, CodeRateLimited, CodeSessionRateLimited:
 		return http.StatusTooManyRequests
-	case CodeSessionUnavailable:
+	case CodeSessionUnavailable, CodeSetupTokenUnavailable:
 		return http.StatusServiceUnavailable
 	case CodeProviderUnavailable, CodeToolUnavailable, CodeStorageUnavailable, CodeStorageGuardMismatch, CodeStorageReadOnly,
 		CodeSessionAuthFailed, CodeSessionBotChallenge, CodeToolExtractionBroken, CodeExtractionFailing:
@@ -224,7 +241,7 @@ func HTTPStatus(code Code) int {
 		return http.StatusServiceUnavailable
 	case CodeMatchFailed, CodeMediaVerifyFailed:
 		return http.StatusUnprocessableEntity
-	case CodeJobCancelled:
+	case CodeJobCancelled, CodeJobLimitReached:
 		return http.StatusConflict
 	case CodeTrackTimeout:
 		return http.StatusGatewayTimeout

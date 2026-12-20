@@ -1,4 +1,4 @@
-import { libraryArtwork } from '@/lib/artwork'
+import { libraryArtwork, libraryCover } from '@/lib/artwork'
 import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft,
@@ -69,7 +69,7 @@ export function LibraryRelease({ id }: LibraryReleaseProps) {
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Release konnte nicht geladen werden')
+          setError(err instanceof Error ? err.message : 'Album konnte nicht geladen werden')
         }
       })
       .finally(() => {
@@ -120,7 +120,7 @@ export function LibraryRelease({ id }: LibraryReleaseProps) {
 
   const handleDelete = async () => {
     if (!detail) return
-    if (!confirm(`Möchtest du das gesamte Release „${detail.release.title}" und alle zugehörigen Dateien aus der Library löschen?`)) {
+    if (!confirm(`Möchtest du das gesamte Album „${detail.release.title}“ und alle zugehörigen Dateien aus der Bibliothek löschen?`)) {
       return
     }
     setActionInProgress('delete')
@@ -128,7 +128,7 @@ export function LibraryRelease({ id }: LibraryReleaseProps) {
       await deleteLibraryRelease(id)
       navigate(paths.library({ view: 'releases' }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Fehler beim Löschen des Releases')
+      setError(err instanceof Error ? err.message : 'Fehler beim Löschen des Albums')
       setActionInProgress(null)
     }
   }
@@ -153,9 +153,9 @@ export function LibraryRelease({ id }: LibraryReleaseProps) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center space-y-4">
         <Disc3Icon className="size-12 text-muted-foreground/60" />
-        <h2 className="text-xl font-semibold text-foreground">Release nicht gefunden</h2>
+        <h2 className="text-xl font-semibold text-foreground">Album nicht gefunden</h2>
         <p className="text-sm text-muted-foreground max-w-md">
-          {error || 'Dieses Release ist nicht in der lokalen Bibliothek vorhanden.'}
+          {error || 'Dieses Album ist nicht in der lokalen Bibliothek vorhanden.'}
         </p>
         <Link href={paths.library({ view: 'releases' })}>
           <Button variant="secondary" size="sm" className="gap-2">
@@ -183,13 +183,13 @@ export function LibraryRelease({ id }: LibraryReleaseProps) {
           className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors mb-4"
         >
           <ArrowLeft className="size-3.5" />
-          <span>Bibliothek · Releases</span>
+          <span>Bibliothek · Alben</span>
         </Link>
 
         {/* Release Header Banner */}
         <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 bg-card/40 border border-border/80 rounded-2xl p-6">
           <Cover
-            src={libraryArtwork('releases', release.id)+`?v=${artworkVersion}`}
+            src={artworkVersion > 0 ? `${libraryArtwork('releases', release.id)}?v=${artworkVersion}` : libraryCover('releases', release.id, 384, release.cover_hash)}
             fallbackSrc={release.cover_url}
             alt={release.title}
             className="size-36 sm:size-44 rounded-xl shadow-2xl shrink-0"
@@ -271,7 +271,7 @@ export function LibraryRelease({ id }: LibraryReleaseProps) {
                       onClick={handleDelete}
                     >
                       <Trash2Icon className="size-3.5" />
-                      Release löschen
+                      Album löschen
                     </Button>
                   }
                 />
@@ -288,10 +288,10 @@ export function LibraryRelease({ id }: LibraryReleaseProps) {
             <EmptyState
               icon={<DownloadIcon />}
               title="Noch nicht geladen"
-              description="Von diesem Release liegt noch kein Titel in der Mediathek. Unter Laden kannst du es herunterladen."
+              description="Von diesem Album liegt noch kein Titel in der Mediathek. Unter Laden kannst du es herunterladen."
               action={
                 <Link href={downloadHref} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-                  {downloadHref === paths.downloadHome() ? 'Zu Laden' : 'Release unter Laden öffnen'}
+                  {downloadHref === paths.downloadHome() ? 'Zu Laden' : 'Album unter Laden öffnen'}
                 </Link>
               }
             />

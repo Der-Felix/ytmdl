@@ -19,7 +19,7 @@ import { listeningHistory } from '@/lib/api/libraryTools'
 import type { HistoryTrack } from '@/lib/api/libraryTools'
 import { personalMixes } from '@/lib/api/mixes'
 import type { PersonalMix } from '@/lib/api/mixes'
-import { libraryArtwork } from '@/lib/artwork'
+import { libraryCover, trackCover } from '@/lib/artwork'
 import { Link, paths } from '@/lib/router'
 import { formatPlaybackTime, formatRelative, joinArtists } from '@/lib/utils/format'
 import type { LibraryRelease } from '@/types/api'
@@ -40,7 +40,7 @@ const MIX_LIMIT = 4
  */
 // Every breakpoint is spelled out so these also override GridSkeleton's own.
 const MIX_ROW =
-  'grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-6 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 max-md:[&>*:nth-child(n+3)]:hidden md:max-xl:[&>*:nth-child(n+4)]:hidden'
+  'grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 max-lg:[&>*:nth-child(n+3)]:hidden lg:max-xl:[&>*:nth-child(n+4)]:hidden'
 const RELEASE_ROW =
   'grid grid-cols-3 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-6 max-md:[&>*:nth-child(n+4)]:hidden md:max-xl:[&>*:nth-child(n+5)]:hidden'
 
@@ -68,7 +68,7 @@ function ListenHome() {
     isEmpty(releases.state)
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-7 sm:space-y-10">
       <header className="space-y-1.5">
         <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Hören</h1>
         <p className="text-sm text-muted-foreground">Weiterhören, deine Mixe und was neu in der Mediathek ist.</p>
@@ -136,10 +136,10 @@ function ContinueListening() {
 
   return (
     <Section id="listen-continue" title="Weiterhören">
-      <Panel className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
+      <Panel className="flex flex-col gap-4 p-4 lg:flex-row lg:items-center sm:p-5">
         <div className="flex min-w-0 flex-1 items-center gap-4">
           <Cover
-            src={libraryArtwork('tracks', currentTrack.id)}
+            src={trackCover(currentTrack, 384)}
             fallbackSrc={currentTrack.cover_url}
             alt=""
             className="size-16 shrink-0 rounded-xl sm:size-20"
@@ -157,12 +157,12 @@ function ContinueListening() {
             <ResumeProgress />
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Button onClick={togglePlayPause} className="flex-1 sm:flex-none">
+        <div className="resume-actions flex shrink-0 items-center gap-2">
+          <Button onClick={togglePlayPause} className="flex-1 lg:flex-none">
             {playing ? <PauseIcon /> : <PlayIcon className="fill-current" />}
             {playing ? 'Pause' : 'Weiterhören'}
           </Button>
-          <Button variant="outline" nativeButton={false} render={<Link href={paths.player()} />}>
+          <Button variant="outline" className="max-sm:flex-1" nativeButton={false} render={<Link href={paths.player()} />}>
             Zum Player
           </Button>
         </div>
@@ -250,7 +250,7 @@ function HistorySection({ state, onRetry }: { state: AsyncState<HistoryTrack[]>;
       {state.status === 'error' && <ErrorState error={state.error} onRetry={onRetry} className="py-8" />}
       {tracks.length > 0 && (
         <Panel className="p-2">
-          <ul className="grid gap-x-2 lg:grid-cols-2">
+          <ul className="@container/history grid grid-cols-1 gap-x-2 lg:grid-cols-2">
             {tracks.map((track, index) => (
               <li
                 key={track.id}
@@ -261,7 +261,7 @@ function HistorySection({ state, onRetry }: { state: AsyncState<HistoryTrack[]>;
                 <div className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2">
                   <span className="relative shrink-0">
                     <Cover
-                      src={libraryArtwork('tracks', track.id)}
+                      src={trackCover(track, 384)}
                       fallbackSrc={track.cover_url}
                       alt=""
                       className="size-10 rounded-lg"
@@ -286,7 +286,7 @@ function HistorySection({ state, onRetry }: { state: AsyncState<HistoryTrack[]>;
                       <TrackArtistLink track={track} />
                     </span>
                   </span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{formatRelative(track.last_played_at)}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground @max-[17rem]/history:hidden">{formatRelative(track.last_played_at)}</span>
                 </div>
                 <TrackMenu track={track} className="relative" />
               </li>
@@ -329,7 +329,7 @@ function NewReleasesSection({ state, onRetry }: { state: AsyncState<LibraryRelea
                 className="focus-ring block space-y-2 rounded-xl"
               >
                 <Cover
-                  src={libraryArtwork('releases', release.id)}
+                  src={libraryCover('releases', release.id, 384, release.cover_hash)}
                   fallbackSrc={release.cover_url}
                   alt=""
                   className="w-full rounded-xl"

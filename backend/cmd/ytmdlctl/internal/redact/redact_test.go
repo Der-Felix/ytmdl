@@ -23,6 +23,16 @@ func TestRedactSensitive(t *testing.T) {
 			expected: "failed to connect to postgres://ytmdl:***REDACTED***@db:5432/ytmdl?sslmode=disable",
 		},
 		{
+			name:     "setup token in a JSON log line",
+			input:    `{"level":"WARN","msg":"no account exists yet","setup_token":"0123456789abcdef0123456789abcdef01234567"}`,
+			expected: `{"level":"WARN","msg":"no account exists yet","setup_token":"***REDACTED***"}`,
+		},
+		{
+			name:     "setup token in a text log line",
+			input:    `level=WARN msg="no account exists yet" setup_token=0123456789abcdef0123456789abcdef01234567 service=ytdm`,
+			expected: `level=WARN msg="no account exists yet" setup_token=***REDACTED*** service=ytdm`,
+		},
+		{
 			name:     "database url without password",
 			input:    "connected to postgres://localhost:5432/ytmdl",
 			expected: "connected to postgres://localhost:5432/ytmdl",

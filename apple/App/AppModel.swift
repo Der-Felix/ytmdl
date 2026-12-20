@@ -1,6 +1,12 @@
 import Foundation
 import Observation
+import os
 import YTMDLCore
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 /// "Zur Warteschlange hinzugefügt" and similar: what just happened, in one line.
 struct AppNotice: Identifiable, Equatable, Sendable {
@@ -46,6 +52,14 @@ struct AppNotice: Identifiable, Equatable, Sendable {
     private(set) var albumSort = LibraryPreferences.sort()
     /// Every artist A–Z for the iPhone and iPad artist list, loaded page by page.
     let artistDirectory = ArtistDirectory()
+    /// The whole lists, kept while signed in: opened again, they are there at once.
+    let artistList = LibraryList<Artist>()
+    /// Grows whenever the server answers anew, at the start, on return to the
+    /// app and when the library is refreshed: whole lists that come from the
+    /// server are checked again.
+    private(set) var libraryRevision = 0
+    let albumList = LibraryList<Release>()
+    let trackList = LibraryList<Track>()
     var device: DeviceStart?
     var player = PlayerModel()
     var listeningHistory = ListeningHistory()
@@ -100,16 +114,24 @@ struct AppNotice: Identifiable, Equatable, Sendable {
 
     /// Server covers of this session, decoded once at the size they are shown.
     let artworkImages = ArtworkImageCache()
+    /// The copy of the library on this device.
+    let localLibrary: LocalLibrary
+    /// The session is being ended: nothing is fetched for it any more.
+    @ObservationIgnored private var signingOut = false
     /// The covers of genre tiles, remembered per account and server.
     let genreArtwork = GenreArtworkStore()
 
-    init(offlineLibrary: OfflineLibrary? = nil) {
+    init(offlineLibrary: OfflineLibrary? = nil, localLibrary: LocalLibrary? = nil) {
         offline = offlineLibrary ?? OfflineLibrary.shared
+        // Somebody who brings their own place for saved music keeps all of it there.
+        self.localLibrary = localLibrary ?? offlineLibrary.map { LocalLibrary(root: $0.root.appendingPathComponent("Library", isDirectory: true)) } ?? LocalLibrary()
         player.offlineLibrary = offline
         genreArtwork.fetch = { [weak self] genre in
             guard let self else { throw CancellationError() }
             return try await self.genreCoverReleases(genre)
         }
+        self.localLibrary.onSessionExpired = { [weak self] in self?.report($0) }
+        self.localLibrary.onNewContent = { [weak self] in self?.prepareLists() }
         player.onTrackPlayed = { [weak self] track in
             guard let self else { return }
             listeningHistory.record(track)
@@ -157,6 +179,10 @@ struct AppNotice: Identifiable, Equatable, Sendable {
     func applyServerHealth(_ health: ServerHealth) {
         let before = serverFeatures
         serverFeatures = health.features; serverVersion = health.version; serverHealthKnown = true
+        #if !os(tvOS)
+        if let client, let user, !signingOut { localLibrary.update(client: client, userID: user.id, available: health.features.changes) }
+        #endif
+        libraryRevision += 1
         if !health.features.stations { stationPaging = nil }
         if !health.features.statistics { weekStats = nil }
         if !health.features.preferences { preferences = ListeningPreferences(); preferencesPhase = .idle }
@@ -335,7 +361,7 @@ struct AppNotice: Identifiable, Equatable, Sendable {
     private func fetch<T: Decodable & Sendable>(_ client: APIClient, _ path: String, query: [URLQueryItem] = []) async -> Result<T, any Error> {
         do { return .success(try await client.get(path, query: query)) } catch { return .failure(error) }
     }
-    nonisolated private static func isCancellation(_ error: any Error) -> Bool {
+    nonisolated static func isCancellation(_ error: any Error) -> Bool {
         if error is CancellationError { return true }
         if let transport = error as? URLError, transport.code == .cancelled { return true }
         return false
@@ -355,11 +381,11 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         async let favoritePage: Result<[String], any Error> = fetch(client, "/favorites/ids")
         async let genrePage: Result<[String], any Error> = fetch(client, "/library/genres")
         // What the server offers (1.11 `features`); never an error of its own.
-        async let healthPage: Result<ServerHealth, any Error> = fetch(client, "/health")
+        // It is taken over as soon as it is there: the local copy depends on it.
+        let healthTask = Task { await refreshServerFeatures() }
         let (releaseResult, artistResult, playlistResult, favoriteResult, genreResult) = await (releasePage, artistPage, playlistPage, favoritePage, genrePage)
-        let healthResult = await healthPage
+        await healthTask.value
         guard self.generation == generation, self.client === client else { return }
-        if case .success(let health) = healthResult { applyServerHealth(health) }
         var failures: [any Error] = []
         // A genre filter chosen meanwhile owns the album list; only the albums
         // depend on it, the other parts still apply.
@@ -401,6 +427,21 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         await refreshOfflineCollections()
         await flushListeningHistory()
     }
+    /// The whole lists as their pages will show them, so that they are there
+    /// when a page opens. An order of 250,000 titles takes some milliseconds and 2 MB.
+    private func prepareLists() {
+        guard let source = librarySource else { return }
+        // The order or the account may change between the lists.
+        var current: Bool { librarySource?.key == source.key }
+        Task {
+            await artistList.show(LibraryQuery(.artists, sort: .name), from: source, model: self)
+            guard current else { return }
+            await albumList.show(.albums(sort: albumSort, genre: genre), from: source, model: self)
+            guard current else { return }
+            let order = LibraryTrackOrder(rawValue: UserDefaults.standard.string(forKey: LibraryTrackOrder.key) ?? "") ?? .recent
+            await trackList.show(order.query, from: source, model: self)
+        }
+    }
     func loadMore() async {
         guard let client, !connecting, moreReleases else { return }
         let generation = generation
@@ -414,7 +455,8 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         } catch { if self.generation == generation, self.catalogGeneration == catalogGeneration { report(error) } }
     }
     func filterGenre(_ value: String) async {
-        guard let client else { return }
+        // The whole list follows `genre` and `albumSort` by itself.
+        guard let client, librarySource == nil else { return }
         let generation = generation
         let catalogGeneration = UUID(); self.catalogGeneration = catalogGeneration
         connecting = true; defer { if self.catalogGeneration == catalogGeneration { connecting = false } }
@@ -549,15 +591,29 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         return detail
     }
     func logout() async {
-        guard let client else { return }
+        guard let client, !signingOut else { return }
+        signingOut = true
+        // Leaving the offline mode is no sign-out: the session and the copy stay.
+        let account = offlineMode ? nil : user
+        // Otherwise the sync's next page could come back as an expired session.
+        if let account { localLibrary.signOut(server: client.server, userID: account.id) } else { localLibrary.detach() }
         var failure: Error?
         do { if !offlineMode { try await client.mutate("/auth/logout", method: "POST") } }
         catch { failure = error }
-        guard self.client === client else { return }
+        signingOut = false
+        if self.client === client { endSession(client, failure) }
+        // Last, because a run that stores a page cannot be interrupted. Also
+        // when another answer ended the session first, but not below somebody
+        // who signed in again meanwhile.
+        if let account, user == nil { await localLibrary.remove(server: client.server, userID: account.id) }
+    }
+    private func endSession(_ client: APIClient, _ error: (any Error)?) {
+        var failure = error
         offline.detach()
         do { if !offlineMode { try client.forget() } } catch { failure = error }
+        client.invalidate()
         offlineMode = false; player.offlineOnly = false
-        client.invalidate(); self.client = nil; user = nil; generation = UUID(); clearLibrary(); player.stop()
+        self.client = nil; user = nil; generation = UUID(); clearLibrary(); player.stop()
         scopeListeningSession()
         if let failure { report(failure) }
     }
@@ -568,7 +624,8 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         genres = []; genre = ""; releaseOffset = 0; moreReleases = false; libraryError = nil; releasesLoaded = false
         serverFeatures = .none; serverVersion = nil; serverHealthKnown = false; stationPaging = nil
         preferences = ListeningPreferences(); preferencesPhase = .idle; weekStats = nil
-        artistDirectory.reset()
+        artistDirectory.reset(); artistList.reset(); albumList.reset(); trackList.reset()
+        localLibrary.detach()
         artworkImages.reset()
         listeningHistory.configure(server: nil, userID: nil, persist: false)
         feed.clear(); feedTask?.task.cancel(); feedTask = nil; stationBatch = nil
@@ -989,11 +1046,17 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         let args = ProcessInfo.processInfo.arguments
         guard let index = args.firstIndex(of: "--fixture-server"), args.indices.contains(index+1),
               let url = URL(string: args[index+1]), ["127.0.0.1", "localhost"].contains(url.host ?? "") else { return }
+        MainThreadWatch.start()
         do {
             offline = OfflineLibrary(root: FileManager.default.temporaryDirectory.appendingPathComponent("YTMDL-Fixture-" + UUID().uuidString))
             player.offlineLibrary = offline
             try connect(args[index+1], localHTTP: true, persist: false)
             await restore()
+            // `library-server.py` is the real server: it wants a sign-in.
+            // The connection may have changed meanwhile, so ask the client itself.
+            if user == nil, ["127.0.0.1", "localhost"].contains(client?.server.url.host ?? ""), let index = args.firstIndex(of: "--fixture-login"), args.indices.contains(index+2) {
+                await login(username: args[index+1], password: args[index+2])
+            }
             if args.contains("--fixture-player"), let client, !releases.isEmpty {
                 let list: [Track] = try await client.get("/library/tracks")
                 player.play(list, client: client)
@@ -1006,3 +1069,51 @@ struct AppNotice: Identifiable, Equatable, Sendable {
     }
     #endif
 }
+
+#if DEBUG
+/// Fixture runs only: notes when the main thread does not answer for more than
+/// a second while the app is active, so a stuck UI test shows whether the app
+/// or the simulator stood still. A stall that spans leaving or entering the
+/// foreground is not counted: a suspended or ending app does not answer
+/// either. The entry holds the duration and nothing else (`log show` with
+/// subsystem `org.ytmdl.player`, category `main-thread`).
+enum MainThreadWatch {
+    /// Whether the app is active, and a count of every change of that.
+    private struct State { var started = false; var active = true; var changes = 0 }
+    private static let state = OSAllocatedUnfairLock(initialState: State())
+    static func start() {
+        guard state.withLock({ current in defer { current.started = true }; return !current.started }) else { return }
+        #if canImport(UIKit)
+        let became = UIApplication.didBecomeActiveNotification, resigns = UIApplication.willResignActiveNotification
+        #elseif canImport(AppKit)
+        let became = NSApplication.didBecomeActiveNotification, resigns = NSApplication.willResignActiveNotification
+        #endif
+        for (name, active) in [(became, true), (resigns, false)] {
+            _ = NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { _ in
+                state.withLock { $0.active = active; $0.changes += 1 }
+            }
+        }
+        let log = Logger(subsystem: "org.ytmdl.player", category: "main-thread")
+        let watch = Thread {
+            while true {
+                let answered = DispatchSemaphore(value: 0)
+                let asked = DispatchTime.now()
+                let before = state.withLock { $0 }
+                DispatchQueue.main.async { answered.signal() }
+                if answered.wait(timeout: asked + .seconds(1)) == .timedOut {
+                    answered.wait()
+                    let after = state.withLock { $0 }
+                    if before.active, after.active, before.changes == after.changes {
+                        let milliseconds = (DispatchTime.now().uptimeNanoseconds - asked.uptimeNanoseconds) / 1_000_000
+                        log.notice("Main thread blocked for \(milliseconds, privacy: .public) ms")
+                    }
+                }
+                Thread.sleep(forTimeInterval: 0.25)
+            }
+        }
+        watch.name = "main-thread-watch"
+        watch.qualityOfService = .utility
+        watch.start()
+    }
+}
+#endif

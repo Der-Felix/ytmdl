@@ -145,10 +145,10 @@ function DiscographyDialog({
           />
           <span className="space-y-0.5">
             <span className="block text-sm text-foreground">
-              Bereits vorhandene Tracks überspringen
+              Bereits vorhandene Titel überspringen
             </span>
             <span className="block text-xs leading-relaxed text-muted-foreground">
-              Tracks, die schon in der Bibliothek liegen, werden nicht erneut
+              Titel, die schon in der Bibliothek liegen, werden nicht erneut
               geladen.
             </span>
           </span>
@@ -172,7 +172,7 @@ function DiscographyDialog({
           >
             {pending ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />}
             {selectedCount > 0
-              ? `${formatNumber(selectedCount)} Releases laden`
+              ? `${formatNumber(selectedCount)} ${selectedCount === 1 ? 'Album' : 'Alben'} laden`
               : 'Herunterladen'}
           </Button>
         </DialogFooter>

@@ -64,7 +64,7 @@ export function LyricsPanel({
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Fehler beim Laden der Lyrics')
+          setError(err instanceof Error ? err.message : 'Fehler beim Laden des Songtexts')
         }
       })
       .finally(() => {
@@ -94,7 +94,7 @@ export function LyricsPanel({
       setLyrics(updated)
       onLyricsChanged?.(updated)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Fehler beim Aktualisieren der Lyrics')
+      setError(err instanceof Error ? err.message : 'Fehler beim Aktualisieren des Songtexts')
     } finally {
       setRefreshing(false)
     }
@@ -108,7 +108,7 @@ export function LyricsPanel({
       setLyrics(null)
       onLyricsChanged?.(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Fehler beim Löschen der Lyrics')
+      setError(err instanceof Error ? err.message : 'Fehler beim Löschen des Songtexts')
     } finally {
       setDeleting(false)
     }
@@ -211,7 +211,7 @@ export function LyricsPanel({
             </div>
           ) : lyrics?.state === 'not_found' ? (
             <div className="flex flex-col items-center justify-center h-full py-8 text-center text-muted-foreground">
-              <p className="font-sans font-medium text-foreground">Keine Lyrics gefunden</p>
+              <p className="font-sans font-medium text-foreground">Kein Songtext gefunden</p>
               <p className="text-xs font-sans mt-1 text-muted-foreground">
                 Bei den konfigurierten Providern (LRCLIB, YouTube Music) wurden keine Texte gefunden.
               </p>
@@ -223,10 +223,10 @@ export function LyricsPanel({
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center h-full py-8 text-center text-muted-foreground">
-              <p className="font-sans font-medium">Keine Lyrics vorhanden</p>
+              <p className="font-sans font-medium">Kein Songtext vorhanden</p>
               <Button size="sm" variant="secondary" className="mt-3 gap-1.5" onClick={handleRefresh}>
                 <RefreshCwIcon className="size-3.5" />
-                Lyrics jetzt suchen
+                Songtext jetzt suchen
               </Button>
             </div>
           )}

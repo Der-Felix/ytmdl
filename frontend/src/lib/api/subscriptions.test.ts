@@ -29,19 +29,19 @@ describe('summarizeSync', () => {
 
   it('uses the singular for exactly one', () => {
     expect(summarizeSync({ new_releases: 1, new_tracks: 1, queued_tracks: 1 })).toBe(
-      '1 neues Release · 1 neuer Track · 1 Track in der Warteschlange',
+      '1 neues Album · 1 neuer Titel · 1 Titel vorgemerkt',
     )
   })
 
   it('uses the plural beyond one', () => {
     expect(summarizeSync({ new_releases: 2, new_tracks: 12, queued_tracks: 12 })).toBe(
-      '2 neue Releases · 12 neue Tracks · 12 Tracks in der Warteschlange',
+      '2 neue Alben · 12 neue Titel · 12 Titel vorgemerkt',
     )
   })
 
   it('leaves the queue out when nothing was queued', () => {
     expect(summarizeSync({ new_releases: 0, new_tracks: 3, queued_tracks: 0 })).toBe(
-      '3 neue Tracks',
+      '3 neue Titel',
     )
   })
 })

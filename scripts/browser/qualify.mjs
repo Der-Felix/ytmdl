@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { chromium, firefox } from 'playwright'
+import { watchViolations } from './csp.mjs'
 
 const state = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'))
 const password = 'qualification-password-123'
@@ -41,6 +42,8 @@ for (const [name, type] of [['chromium', chromium], ['firefox', firefox]]) {
   const browser = await type.launch({ headless: true })
   try {
     const context = await browser.newContext({ viewport: { width: 1360, height: 900 } })
+    // The stack's own nginx sends the real policy; any violation fails the run.
+    const csp = await watchViolations(context, name)
     await context.addInitScript(() => {
       const NativeAudio = window.Audio
       window.__qualificationAudio = []
@@ -71,6 +74,8 @@ for (const [name, type] of [['chromium', chromium], ['firefox', firefox]]) {
       await page.getByLabel('Benutzername', { exact: true }).fill('qualification-admin')
       await page.getByLabel('Passwort', { exact: true }).fill(password)
       if (await page.getByRole('button', { name: 'Administrator erstellen', exact: true }).isVisible()) {
+        // The token the backend logged; qualify-compose.py hands it over.
+        await page.getByLabel('Setup-Token', { exact: true }).fill(state.setup_token)
         await page.getByLabel('Passwort bestätigen', { exact: true }).fill(password)
         await page.getByRole('button', { name: 'Administrator erstellen', exact: true }).click()
       } else {
@@ -80,13 +85,16 @@ for (const [name, type] of [['chromium', chromium], ['firefox', firefox]]) {
       // the download flow starts in Laden.
       await page.waitForURL((url) => ['/listen', '/search'].includes(url.pathname))
       await page.locator('nav[aria-label="Bereich"] a:visible', { hasText: 'Laden' }).first().click()
-      await page.getByRole('link', { name: 'Entdecken', exact: true }).first().click()
-      await page.getByRole('searchbox', { name: 'Künstler, Album oder URL suchen' }).fill('Qualification')
+      const searchLink = page.getByRole('link', { name: 'Suche', exact: true }).first()
+      assert.equal(await searchLink.getAttribute('href'), '/discover')
+      await searchLink.click()
+      await page.getByRole('searchbox', { name: 'Name oder Link – Künstler, Album oder URL suchen' }).fill('Qualification')
       await page.getByRole('button', { name: 'Suchen', exact: true }).click()
       await page.getByText('Qualification Artist', { exact: true }).first().click()
       await page.getByText('Qualification Album', { exact: true }).first().click()
       const started = page.waitForResponse(r => r.url().endsWith('/api/v1/downloads/release') && r.request().method() === 'POST')
-      await page.getByRole('button', { name: 'Release herunterladen', exact: true }).click()
+      // The album page names its download after the album since rc.3 (#178).
+      await page.getByRole('button', { name: 'Album herunterladen', exact: true }).click()
       const response = await started
       assert.equal(response.status(), 202)
       const job = (await response.json()).data
@@ -122,6 +130,7 @@ for (const [name, type] of [['chromium', chromium], ['firefox', firefox]]) {
       await playback(page)
     }
     assert.equal(errors.length, 0, 'Browser reported uncaught errors: ' + errors.join('; '))
+    csp.assertNone()
     console.log('PASS:', name, 'real application authentication, library and audio playback' + (name === 'chromium' ? ', setup/search/acquisition and ordinary-user denial' : ''))
   } finally {
     await browser.close()

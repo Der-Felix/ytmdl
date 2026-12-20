@@ -4,13 +4,14 @@ import argparse
 import datetime
 from functools import lru_cache
 import json
+import io
 import math
+import re
 import struct
 import threading
+import unicodedata
 import wave
-import io
 import zlib
-import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -95,7 +96,7 @@ MIXES_CURRENT = [
     MIXES[3] | {'group':'discover'},
 ]
 FEATURES = ['mixes.groups','mixes.artist','mixes.decade','mixes.favorites','mixes.daypart',
-            'radio.seeds','radio.station','history.stats','search.lyrics','listening.preferences']
+            'radio.seeds','radio.station','history.stats','search.lyrics','listening.preferences','library.changes','library.windows']
 # Stored lyrics for the lyrics search (search.lyrics).
 LYRICS = {'t2': 'Durch die Stadt bei Nacht\nAlles wird so leise\nFenster runter, kalter Wind\nGedanken wieder frei',
           't4': 'Kalter Kaffee am Morgen\nDie Stadt ist noch grau\nIch warte auf die blaue Stunde'}
@@ -103,6 +104,62 @@ HISTORY = [('t3', 7, '2026-11-24T18:03:04.123456789Z'), ('t4', 2, '2026-11-23T08
 # GET /history?sort=frequent: most played first. Not the first titles either.
 FREQUENT = [('t3', 7, '2026-11-24T18:03:04Z'), ('t5', 4, '2026-11-22T20:00:00Z'), ('t4', 2, '2026-11-23T08:00:00Z')]
 ARTIST_GENRES = {a['name']: a['genres'] for a in ARTISTS}
+
+
+def sort_key(name, articles):
+    """The server's key (docs/api.md, "Sort order") for the names of this fixture."""
+    text = ''.join(c for c in unicodedata.normalize('NFKD', name) if not unicodedata.combining(c)).casefold().strip()
+    text = re.sub(r'^\W+', '', text) or ' ' + text
+    text = re.sub(r'^(' + '|'.join(articles) + r') +(?=.)', '', text)
+    return re.sub(r'\d+', lambda digits: digits[0].zfill(10), text)
+
+
+def library_changes(cursor):
+    """GET /library/changes: everything once, artists first, then nothing new."""
+    artist_key = lambda name: sort_key(name, ['the', 'der', 'die', 'das', 'le', 'la', 'les', 'el'])
+    title_key = lambda title: sort_key(title, ['the'])
+    # The first album is the newest, as in the answers of /library/releases.
+    created = lambda index: f'2026-11-{28 - index:02}T10:00:00Z'
+    pages = {'': {'artists': [{'id': a['id'], 'name': a['name'], 'sort_key': artist_key(a['name']), 'created_at': created(i),
+                              # Like GENRE_RELEASES: both artists with albums also play Ambient.
+                              'genres': a['genres'] + (['Ambient'] if a['release_count'] else [])} for i, a in enumerate(ARTISTS)]},
+             'artists': {'releases': [{key: r[key] for key in ('id', 'title', 'album_artist', 'release_type', 'year')} |
+                                      {'artist_id': TRACKS[i]['artist_id'], 'title_key': title_key(r['title']), 'artist_key': artist_key(r['album_artist']), 'created_at': created(i)}
+                                      for i, r in enumerate(RELEASES)]},
+             'releases': {'tracks': [{key: t[key] for key in ('id', 'title', 'artist_id', 'release_id', 'album', 'duration_ms', 'codec', 'track_number', 'disc_number')} |
+                                     {'album_artist': t['artists'][0], 'year': 2020 + i, 'lyrics_state': 'available_plain', 'title_key': title_key(t['title']),
+                                      'album_key': title_key(t['album']), 'artist_key': artist_key(t['artists'][0]), 'created_at': created(i)} for i, t in enumerate(TRACKS)]}}
+    names = list(pages) + ['tracks']
+    if cursor not in names: return None
+    empty = {'artists': [], 'releases': [], 'tracks': [], 'deleted': {'artists': [], 'releases': [], 'tracks': []}}
+    full = cursor in pages
+    meta = {'cursor': names[names.index(cursor) + 1] if full else cursor, 'has_more': full, 'full': full}
+    return {'data': empty | pages.get(cursor, {}), 'meta': meta}
+
+
+def in_order(kind, items, query):
+    """A list in the server's order, with the key its letters come from."""
+    value = lambda name: query.get(name, [''])[0]
+    sort = value('sort') or ('name' if kind == 'artists' else 'recent')
+    rows = library_changes({'artists': '', 'releases': 'artists', 'tracks': 'releases'}[kind])['data'][kind]
+    rows = {row['id']: row for row in rows}
+    keys = {'name': ['sort_key'], 'title': ['title_key'], 'artist': ['artist_key', 'title_key'], 'year': ['year', 'title_key'],
+            'album': ['album_key', 'artist_key', 'release_id', 'disc_number', 'track_number'],
+            'track_number': ['disc_number', 'track_number', 'title_key'], 'recent': ['created_at']}[sort]
+    descending = (value('order') or ('desc' if sort in ('recent', 'year') else 'asc')) == 'desc'
+    items = sorted(items, key=lambda item: [rows[item['id']][key] for key in keys] + [item['id']], reverse=descending)
+    return items, [rows[item['id']][keys[0]] if sort in ('name', 'title', 'artist', 'album') else None for item in items]
+
+
+def list_index(kind, items, query):
+    """GET /library/index/{list}: a step of 1,000 like the server, so this library has no positions."""
+    letters = []
+    for row, key in enumerate(in_order(kind, items, query)[1]):
+        if key is None: break
+        letter = key[0].upper() if 'a' <= key[0] <= 'z' else '#' if key[0] < 'a' else '…'
+        if letters and letters[-1]['letter'] == letter: letters[-1]['count'] += 1
+        else: letters.append({'letter': letter, 'start': row, 'count': 1})
+    return {'total': len(items), 'step': 1000, 'positions': [], 'letters': letters}
 
 
 def radio(seed, genre):
@@ -291,8 +348,8 @@ class FixtureServer(ThreadingHTTPServer):
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_): pass
-    def response(self, data, status=200, mime='application/json', cookies=False):
-        body = json.dumps({'data': data}).encode() if mime == 'application/json' else data
+    def response(self, data, status=200, mime='application/json', cookies=False, meta=None):
+        body = json.dumps({'data': data} | (meta or {})).encode() if mime == 'application/json' else data
         self.send_response(status); self.send_header('Content-Type', mime)
         self.send_header('Content-Length', str(len(body))); self.send_header('Cache-Control','no-store')
         self.send_header('X-YTMDL-Fixture','1')
@@ -343,7 +400,7 @@ class Handler(BaseHTTPRequestHandler):
         if path.endswith('/auth/me'): return self.response(USER)
         if path.endswith('/health'):
             if self.old: return self.response({'status':'ok','version':'1.10.1'})
-            return self.response({'status':'ok','version':'1.11.0','features':FEATURES})
+            return self.response({'status':'ok','version':'1.15.0','features':FEATURES})
         if path.endswith('/library/radio/station') or path.endswith('/history/stats') or path.endswith('/listening-preferences'):
             return self.listening(path, query)
         if path.endswith('/artwork'): return self.response(cover(int(path.split('/')[-2][-1]) if path.split('/')[-2][-1].isdigit() else 0),mime='image/png')
@@ -359,6 +416,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body);return
         if path.endswith('/lyrics'): return self.response({'state':'available_plain','content':'Durch die Stadt bei Nacht\nAlles wird so leise\nFenster runter, kalter Wind\nGedanken wieder frei'})
         if path.endswith('/genres'): return self.response(GENRES)
+        if path.endswith('/library/changes'):
+            if self.old: return self.unknown()
+            answer = library_changes(query.get('cursor', [''])[0])
+            return self.response(answer['data'], meta={'meta': answer['meta']}) if answer else self.fail(410, 'SYNC_CURSOR_EXPIRED', 'Cursor expired.')
+        if path.endswith('/library/stats'):
+            return self.response({'total_artists':len(ARTISTS),'total_releases':len(RELEASES),'total_tracks':len(TRACKS)})
         if path.endswith('/favorites/ids'):
             with STATE_LOCK: return self.response(sorted(FAVORITES))
         if path.endswith('/library/mixes') or '/library/mixes/' in path:
@@ -391,34 +454,22 @@ class Handler(BaseHTTPRequestHandler):
             if release is None: return self.response({'error':{'code':'NOT_FOUND','message':'Album not found'}},404)
             artist = next((a for a in ARTISTS if a['name'] == release['album_artist']), None)
             return self.response({'release':release, 'artist':artist, 'tracks':[t for t in TRACKS if t['title'] == release['title']]})
-        if path.endswith('/library/releases'):
-            if int(query.get('offset',['0'])[0]) != 0: return self.response([])
-            releases = RELEASES
-            if 'artist_id' in query: releases = [r for r in releases if ARTIST_NAMES.get(query['artist_id'][0]) in r['artists']]
-            if query.get('q', [''])[0]: releases = [r for r in releases if matches(r['title'] + ' ' + ' '.join(r['artists']), query['q'][0])]
-            # Genre tiles ask for a genre's newest few albums; the genre page for its first page.
-            genre = query.get('genre', [''])[0]
-            if genre: releases = [r for r in releases if r['id'] in GENRE_RELEASES.get(genre, [])]
-            limit = query.get('limit', [''])[0]
-            if limit.isdigit(): releases = releases[:int(limit)]
-            return self.response(releases)
-        if path.endswith('/library/artists'):
-            if int(query.get('offset',['0'])[0]) != 0: return self.response([])
-            artists = ARTISTS
-            if query.get('q', [''])[0]: artists = [a for a in artists if matches(a['name'], query['q'][0])]
-            return self.response(artists)
-        if path.endswith('/library/tracks'):
-            if AUDIT_FAILURES and query.get('release_id') == ['r5'] and 'r5' not in FAILED_COLLECTIONS:
+        listed = path.rsplit('/', 1)[1]
+        if not self.old and path.endswith('/library/index/' + listed) and listed in ('artists', 'releases', 'tracks'):
+            return self.response(list_index(listed, self.filtered(listed, query), query))
+        if path.endswith('/library/' + listed) and listed in ('artists', 'releases', 'tracks'):
+            if listed == 'tracks' and AUDIT_FAILURES and query.get('release_id') == ['r5'] and 'r5' not in FAILED_COLLECTIONS:
                 FAILED_COLLECTIONS.add('r5')
                 return self.response({},503)
-            tracks = TRACKS
-            if query.get('favorite', ['false'])[0] == 'true': tracks = [t for t in tracks if t['id'] in FAVORITES]
-            if 'release_id' in query: tracks = [t for t in tracks if 'r'+t['id'][1:] == query['release_id'][0]]
-            if 'artist_id' in query:
-                artist = ARTIST_NAMES.get(query['artist_id'][0], '')
-                tracks = [t for t in tracks if artist in t['artists']]
+            items = self.filtered(listed, query)
             offset = int(query.get('offset', ['0'])[0]); limit = int(query.get('limit', ['100'])[0])
-            return self.response(tracks[offset:offset+limit])
+            # parse_qs leaves out the empty position, which means the beginning.
+            if 'after=' in self.path and not self.old:
+                # A position is the number of rows before it.
+                start = int(query.get('after', ['0'])[0]) + offset
+                page = in_order(listed, items, query)[0][start:start+limit]
+                return self.response(page, meta={'meta': {'count': len(page), 'limit': limit, 'has_more': start + limit < len(items), 'next': str(start + len(page))}})
+            return self.response(items[offset:offset+limit])
         if '/playlists/' in path:
             with STATE_LOCK:
                 item = PLAYLISTS.get(path.split('/playlists/')[1])
@@ -426,6 +477,22 @@ class Handler(BaseHTTPRequestHandler):
         if path.endswith('/playlists'):
             with STATE_LOCK: return self.response([playlist_detail(p) for p in PLAYLISTS.values()])
         self.response({},404)
+    def filtered(self, kind, query):
+        """The rows of a list that its filters leave."""
+        value = lambda name: query.get(name, [''])[0]
+        items = {'artists': ARTISTS, 'releases': RELEASES, 'tracks': TRACKS}[kind]
+        genre = value('genre')
+        if kind == 'artists':
+            return [a for a in items if matches(a['name'], value('q'))] if value('q') else items
+        if value('genre_missing') == 'true': return []
+        if 'artist_id' in query: items = [i for i in items if ARTIST_NAMES.get(value('artist_id'), '') in i['artists']]
+        if kind == 'releases':
+            if value('q'): items = [r for r in items if matches(r['title'] + ' ' + ' '.join(r['artists']), value('q'))]
+            # Genre tiles ask for a genre's newest few albums; the genre page for its first page.
+            return [r for r in items if r['id'] in GENRE_RELEASES.get(genre, [])] if genre else items
+        if value('favorite') == 'true': items = [t for t in items if t['id'] in FAVORITES]
+        if 'release_id' in query: items = [t for t in items if 'r'+t['id'][1:] == value('release_id')]
+        return items
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers.get('Content-Length','0'))) or b'{}')
         if self.path.endswith('/loudness'):

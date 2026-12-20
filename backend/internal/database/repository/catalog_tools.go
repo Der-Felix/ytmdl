@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -292,14 +293,17 @@ func (c *Catalog) UpdateTrackMetadata(ctx context.Context, ids []string, patch M
 		return err
 	}
 	defer tx.Rollback()
+	// The tracks before their corrections and always in the same order, or this
+	// and the deletion of a track could wait for each other.
+	ids = slices.Compact(slices.Sorted(slices.Values(ids)))
+	var found int
+	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM (SELECT id FROM tracks WHERE id = ANY($1) ORDER BY id FOR NO KEY UPDATE) t", ids).Scan(&found); err != nil {
+		return wrapDB("lock tracks", err)
+	}
+	if found != len(ids) {
+		return apperr.New(apperr.CodeTrackNotFound, "Titel nicht gefunden; keine Änderungen gespeichert.")
+	}
 	for _, id := range ids {
-		var exists bool
-		if err = tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM tracks WHERE id=$1)", id).Scan(&exists); err != nil {
-			return err
-		}
-		if !exists {
-			return apperr.New(apperr.CodeTrackNotFound, "Titel nicht gefunden; keine Änderungen gespeichert.")
-		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO track_overrides(track_id,album,album_artist,artists_json,year) VALUES($1,$2,$3,$4::jsonb,$5) ON CONFLICT(track_id) DO UPDATE SET album=COALESCE(EXCLUDED.album,track_overrides.album),album_artist=COALESCE(EXCLUDED.album_artist,track_overrides.album_artist),artists_json=COALESCE(EXCLUDED.artists_json,track_overrides.artists_json),year=COALESCE(EXCLUDED.year,track_overrides.year)`, id, patch.Album, patch.AlbumArtist, artists, patch.Year)
 		if err != nil {
 			return wrapDB("metadata patch", err)
@@ -366,7 +370,8 @@ func (c *Catalog) SetCustomArtwork(ctx context.Context, kind, id string, data []
 	}
 	return c.db.WithTx(ctx, func(tx *sql.Tx) error {
 		var found string
-		err := tx.QueryRowContext(ctx, "SELECT id FROM "+table+" WHERE id=$1 FOR KEY SHARE", id).Scan(&found)
+		// The lock keeps RecordCover from storing the old cover meanwhile.
+		err := tx.QueryRowContext(ctx, "SELECT id FROM "+table+" WHERE id=$1 FOR UPDATE", id).Scan(&found)
 		if errors.Is(err, sql.ErrNoRows) {
 			return apperr.New(apperr.CodeArtistNotFound, "Eintrag nicht gefunden.")
 		}

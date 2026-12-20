@@ -89,6 +89,11 @@ func Generate(opts GeneratorOptions) ([]byte, error) {
 			supportedSources = []int{8, 9, 10}
 		} else if opts.TargetSchema == 12 {
 			supportedSources = []int{8, 9, 10, 11}
+		} else if opts.TargetSchema >= 26 {
+			// From schema 26 on every version since 8 can be updated from.
+			for source := 8; source < opts.TargetSchema; source++ {
+				supportedSources = append(supportedSources, source)
+			}
 		} else if opts.TargetSchema == 25 {
 			supportedSources = []int{8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24}
 		} else if opts.TargetSchema == 24 {
@@ -335,6 +340,16 @@ func Generate(opts GeneratorOptions) ([]byte, error) {
 				update, rollback = UpdateSchemaNeutral, RollbackSchemaNeutral
 			}
 			upgradePaths = append(upgradePaths, UpgradePath{SourceSchema: source, TargetSchema: 25, UpdateClassification: update, RollbackClassification: rollback})
+		}
+	}
+
+	if len(upgradePaths) == 0 && mVer >= ManifestVersion3 && opts.TargetSchema >= 26 {
+		for source := 8; source <= opts.TargetSchema; source++ {
+			update, rollback := UpdateSchemaForward, RollbackBackupRestoreRequired
+			if source == opts.TargetSchema {
+				update, rollback = UpdateSchemaNeutral, RollbackSchemaNeutral
+			}
+			upgradePaths = append(upgradePaths, UpgradePath{SourceSchema: source, TargetSchema: opts.TargetSchema, UpdateClassification: update, RollbackClassification: rollback})
 		}
 	}
 

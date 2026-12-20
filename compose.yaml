@@ -39,6 +39,17 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+    # Hardening (docs/deployment.md, "Container-Härtung"): read-only root
+    # file system, no capabilities but the five the postgres entrypoint needs
+    # to hand the data directory and the socket directory to the postgres user
+    # before it drops root with su-exec.
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_READ_SEARCH, FOWNER, SETGID, SETUID]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /var/run/postgresql:size=1m,mode=1777
+      - /tmp:size=64m,mode=1777
     restart: unless-stopped
     stop_grace_period: 30s
 
@@ -87,6 +98,15 @@ services:
       timeout: 5s
       start_period: 15s
       retries: 3
+    # Hardening (docs/deployment.md, "Container-Härtung"): read-only root
+    # file system, no capabilities, no privilege gain. The only writable paths
+    # are /data, /music and /tmp. /tmp holds HOME and the yt-dlp and Deno caches
+    # (/tmp/musicdl), a few MB; downloads work in /data/staging, never in /tmp.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:size=256m,mode=1777
     restart: unless-stopped
     # Long enough for the tested shutdown: stop admitting jobs, close the event
     # streams, cancel the yt-dlp process groups, persist the recovery state and
@@ -106,6 +126,10 @@ services:
       # Your own reverse proxy in front of this container, as an address or
       # CIDR range. Empty trusts nobody. See docs/tips.md.
       NGINX_TRUSTED_PROXIES: ${NGINX_TRUSTED_PROXIES:-}
+      # Strict-Transport-Security max-age in seconds for requests that came
+      # over HTTPS through that proxy. 0 sends no header. Read
+      # docs/security.md first: browsers then refuse plain HTTP for this name.
+      NGINX_HSTS_MAX_AGE: ${NGINX_HSTS_MAX_AGE:-0}
     ports:
       - "${YTMDL_HOST_PORT:-8080}:8080"
     networks:
@@ -122,6 +146,21 @@ services:
       timeout: 5s
       start_period: 5s
       retries: 3
+    # Hardening (docs/deployment.md, "Container-Härtung"): read-only root
+    # file system and only the three capabilities nginx's master process needs
+    # to hand its temporary directories to the nginx user and start the
+    # workers as that user. Writable are the rendered configuration, nginx's
+    # temporary files (request bodies up to 26 MiB) and the pid file.
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /etc/nginx/conf.d:size=1m,mode=1777
+      - /etc/nginx/ytmdl:size=1m,mode=1777
+      - /var/cache/nginx:size=128m,mode=1777
+      - /run:size=1m,mode=1777
+      - /tmp:size=16m,mode=1777
     restart: unless-stopped
 
 volumes:

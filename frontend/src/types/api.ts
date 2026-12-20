@@ -26,6 +26,29 @@ export interface ListMeta {
   total?: number
   limit?: number
   offset?: number
+  /** Lists read by position: rows follow behind this page. */
+  has_more?: boolean
+  /** Lists read by position: the position of this page's last row. */
+  next?: string
+}
+
+/** A group of names in a list sorted by a name: '#', 'A' to 'Z' or '…'. */
+export interface ListLetter {
+  letter: string
+  /** Rows before the group. */
+  start: number
+  count: number
+}
+
+/** GET /library/index/{artists|releases|tracks}: the shape of a whole list. */
+export interface ListIndex {
+  total: number
+  /** Distance between two positions, in rows. */
+  step: number
+  /** positions[i] is the position of row (i + 1) * step, counted from one. */
+  positions: string[]
+  /** Empty for lists not sorted by a name. */
+  letters: ListLetter[]
 }
 
 /** The failure envelope. */
@@ -74,6 +97,8 @@ export const ERROR_CODES = [
   'RATE_LIMITED',
   'SETUP_REQUIRED',
   'SETUP_COMPLETED',
+  'SETUP_TOKEN_INVALID',
+  'SETUP_TOKEN_UNAVAILABLE',
   'SHUTTING_DOWN',
   'INTERNAL_ERROR',
   'STORAGE_UNAVAILABLE',
@@ -97,6 +122,8 @@ export interface Artist {
   image_url?: string
   genres?: string[]
   popularity?: number
+  /** Names the local cover for `libraryCover`; missing while it is not known. */
+  cover_hash?: string
 }
 
 export const RELEASE_TYPES = [
@@ -124,6 +151,8 @@ export interface Release {
    */
   track_count: number
   cover_url?: string
+  /** Names the local cover for `libraryCover`; missing while it is not known. */
+  cover_hash?: string
   provider: string
   source_id: string
   source_url: string
@@ -154,6 +183,8 @@ export interface Track {
   year: number
   isrc?: string
   cover_url?: string
+  /** Names the local cover for `libraryCover`; missing while it is not known. */
+  cover_hash?: string
   /** Empty on library tracks: the catalogue listing does not select them. */
   source_provider: string
   source_id: string
@@ -279,6 +310,19 @@ export interface Job {
   updated_at: string
   started_at?: string
   finished_at?: string
+  /**
+   * The signed-in user may pause, resume, reprioritise, retry or cancel the
+   * job: their own job, or any job for an administrator. Absent on servers
+   * before schema 26, which let every user change every job; treat as true.
+   */
+  can_manage?: boolean
+  /** The signed-in user created the job. Absent on servers before schema 26. */
+  own?: boolean
+  /**
+   * Display name of the creator, sent to administrators only. Absent for jobs
+   * without an owner (subscriptions, older jobs) and for plain users.
+   */
+  created_by_name?: string
 }
 
 export interface JobItem {
@@ -462,10 +506,15 @@ export interface HealthCheck {
   detail?: string
 }
 
+/**
+ * GET /health. Signed in, every field is there. Without a session (an expired
+ * one included) the server sends only status and checks.database, so version
+ * and uptime_seconds may be missing.
+ */
 export interface Health {
   status: 'ok' | 'degraded' | 'unavailable'
-  version: string
-  uptime_seconds: number
+  version?: string
+  uptime_seconds?: number
   checks: Record<string, HealthCheck>
 }
 
@@ -491,6 +540,12 @@ export interface Settings {
   auto_workers?: boolean
   /** Workers running right now. Read only; absent on older backends. */
   effective_workers?: number
+  /**
+   * Waiting jobs one plain user may have (every unfinished job no worker is
+   * processing a track of right now, and every paused unfinished job), 0 to 1000;
+   * 0 means no limit. Administrators are exempt. Absent on older backends.
+   */
+  max_waiting_jobs_per_user?: number
   rate_limit: string
   schedule_enabled: boolean
   schedule_start: string
@@ -534,6 +589,7 @@ export interface SettingsUpdate {
 
   max_workers?: number
   auto_workers?: boolean
+  max_waiting_jobs_per_user?: number
   rate_limit?: string
   schedule_enabled?: boolean
   schedule_start?: string
@@ -901,6 +957,8 @@ export interface LibrarySearchResults {
   artists: LibraryArtist[]
   releases: LibraryRelease[]
   tracks: LibraryTrack[]
+  /** Which groups have further hits; missing on servers before `search.more`. */
+  has_more?: { artists: boolean; releases: boolean; tracks: boolean }
 }
 
 /* ----------------------------------------------------------- lyrics & compat */
@@ -1000,6 +1058,8 @@ export interface SetupRequest {
   username: string
   display_name?: string
   password: string
+  /** The token the server writes to its log while no account exists. */
+  setup_token: string
 }
 
 export interface LoginRequest {

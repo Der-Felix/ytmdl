@@ -7,6 +7,7 @@ import (
 
 	"ytdm/backend/internal/apperr"
 	"ytdm/backend/internal/auth"
+	"ytdm/backend/internal/auth/authtest"
 	"ytdm/backend/internal/database/dbtest"
 	"ytdm/backend/internal/database/repository"
 )
@@ -35,7 +36,7 @@ func TestAuthServiceSetupAndStatus(t *testing.T) {
 	}
 
 	// Run First-Run Admin Setup
-	setupRes, err := svc.Setup(ctx, auth.SetupRequest{
+	setupRes, err := authtest.Setup(ctx, svc, auth.SetupRequest{
 		Username:    "SysAdmin",
 		DisplayName: "System Admin",
 		Password:    "super_secret_password_123",
@@ -68,7 +69,7 @@ func TestAuthServiceLoginAndLogout(t *testing.T) {
 	svc := newTestService(t)
 
 	// Setup initial admin
-	_, err := svc.Setup(ctx, auth.SetupRequest{
+	_, err := authtest.Setup(ctx, svc, auth.SetupRequest{
 		Username:    "admin_user",
 		DisplayName: "Admin User",
 		Password:    "correct_password_123",
@@ -133,7 +134,7 @@ func TestAuthServiceChangePasswordAndRevokeOthers(t *testing.T) {
 	svc := newTestService(t)
 
 	// Setup initial admin
-	setupRes, err := svc.Setup(ctx, auth.SetupRequest{
+	setupRes, err := authtest.Setup(ctx, svc, auth.SetupRequest{
 		Username:    "alice",
 		DisplayName: "Alice",
 		Password:    "initial_password_123",
@@ -205,7 +206,7 @@ func TestAuthServiceUserCRUDAndDisabledRevocation(t *testing.T) {
 	svc := newTestService(t)
 
 	// Setup initial admin
-	_, err := svc.Setup(ctx, auth.SetupRequest{
+	_, err := authtest.Setup(ctx, svc, auth.SetupRequest{
 		Username:    "admin",
 		DisplayName: "Admin",
 		Password:    "admin_pass_123",

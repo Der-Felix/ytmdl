@@ -1,4 +1,4 @@
-# Native listening preview 0.6.3 — build 46
+# Native listening preview 0.7.0 — build 48
 
 The native app is a player for an existing YTMDL library. Its version is independent
 of the server version. This preview does not promise full Spotify/Plexamp parity.
@@ -15,6 +15,7 @@ from implemented features and simulator verification.
 | Personal mixes | `GET /library/mixes`: "Dein Mix 1…n" with genre label plus the listening mixes, collage cover, track count, play button; **Für dich** overview (also on Apple TV) and mix page with play, shuffle, play next, add to queue, **Als Playlist speichern** (needs a connection) and track sorting like the web. Older servers keep the previous local genre shortcuts |
 | Artist page | **Am meisten gehört** from `GET /library/artists/{id}/top-tracks` (5, up to 10 on request); queue actions for the whole artist |
 | Library/search | Library artists, albums, tracks, genre filter and authenticated artwork. iPhone search has an always visible field: results while typing as Top-Treffer, Titel, Alben, Künstler, Playlists; recent searches; genres to browse |
+| Local library copy (build 47; iPhone, iPad, Mac) | With a server that reports `library.changes`: every artist, album and track as a local directory, fetched once and then only changed. State, size and duration under **Einstellungen → Bibliothek auf diesem Gerät**; deleted on sign-out |
 | Favorites/playlists | Native editing, ordering, membership, smart server rules and favorites |
 | Offline music (iOS/iPadOS/macOS) | Track, album, artist, favorites and playlist snapshots; visible collection groups, cached covers, saved playlist order, local search, artist/album/title/date sorting and shuffle |
 | Downloads | Background URLSession on real iOS, progress, pause/retry, Wi-Fi preference, music storage cap, remove local copies |
@@ -35,6 +36,71 @@ from implemented features and simulator verification.
 | Playback transfer | Explicit save/pause and fetch/accept via existing server handoff routes; no remote automatic playback |
 | Appearance | Light/dark/system and six mobile accent palettes; cover-derived player background |
 | Device login | Existing device-code approval; backend support/deployment required |
+
+## Lists of the whole library (build 48)
+
+Ships as 0.7.0 (48). Needs a server that reports `library.windows` in `/health`; with
+`library.changes` too, the lists come from the copy on the device. With an older server the
+lists stay as they were: pages that grow while scrolling, and "#" behind Z.
+
+- **Künstler, Alben, Titel** are complete from the start: their length is known, a row is read
+  when it comes on screen, and a placeholder stands there until then. A queue still holds 500
+  tracks: a tap on a row plays from there, *Zufall* takes tracks from the whole library.
+- **Letters:** iPhone and iPad use the system's index in Künstler and Titel, and a bar beside the
+  albums once the covers reach the top. Mac has the bar beside all three, and on Apple TV it
+  takes the focus: right from a row, then up and down, and a click jumps. It shows when a list
+  is sorted by a name and has more than three groups. "#" is first, other scripts ("…") last.
+- **Order:** exactly the server's (docs/api.md, "Sort order"), from the copy and in windows.
+- **New on Mac and Apple TV:** a page **Titel**, sorted by date added, title, artist or album, and
+  the order of the album page.
+- **What the server still answers:** favorites, an artist's and an album's tracks, and everything
+  on Apple TV, in windows by position. The text filters "Alben filtern" and "Künstler filtern"
+  ask the server as before.
+- **Changes** of the library appear when the next sync brings them; a list that is open stays at
+  its place. If a window does not arrive, the rows stay and **Erneut laden** asks again.
+
+Measured like the copy (250,000 tracks, server 60 ms away, Debug build with optimisation). "First"
+is the first opening after the start, the slowest of five:
+
+| Opening | iPhone 17 simulator before | after | first | Mac before | after | first |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Alben | 12 ms | 24 ms | 176 ms | 77 ms | 73 ms | 80 ms |
+| Künstler | 242 ms | 49 ms | 264 ms | 117 ms | 70 ms | 78 ms |
+| Künstler, complete | 2,154 ms | 41 ms | 64 ms | – | – | – |
+| Titel, newest first | 126 ms | 68 ms | 199 ms | – | 87 ms | 118 ms |
+| Titel by title | 128 ms | 66 ms | 149 ms | – | 86 ms | 118 ms |
+| Titel by artist | 112 ms | 64 ms | 125 ms | – | 88 ms | 106 ms |
+| Titel by album | 128 ms | 74 ms | 121 ms | – | 97 ms | 103 ms |
+
+"Before" showed the first page of 60 or 100 rows, "after" has all of them. Memory at the end of
+the run: 51 MB on iPhone (before 49 MB) and 155 MB on the Mac (before 130 MB). On Apple TV each press of the remote
+takes the same time anywhere in the list.
+
+## Local copy of the library (build 47)
+
+Ships as 0.7.0 (47). Needs a server that reports `library.changes` in `/health` (1.15.0-rc.2).
+With an older server nothing changes: no request, no file, no setting.
+
+- **What it is:** one SQLite file per server and account with every artist, release and track as
+  `GET /library/changes` delivers them (docs/api.md, "Keeping a copy"). No music, no covers, and
+  nothing that belongs to an account (favorites, playlists, history).
+- **First copy:** runs in the background while the app is used as before; the library page shows
+  its progress. An interruption goes on behind the last stored page. In Low Data Mode it waits
+  for another network or for **Jetzt laden**; changes are fetched in Low Data Mode too.
+- **Afterwards:** only changes, at the start, on return to the app, when the library is
+  refreshed, and every 15 minutes while the app is open.
+- **If the server no longer knows the cursor** a new copy is fetched, and the old one stays in
+  use until the new one is complete. An expired session keeps the copy and the cursor.
+- **Settings:** **Bibliothek auf diesem Gerät** (Mac: **Konto → Bibliothek auf diesem Mac**) with
+  state, contents, size, duration of the first copy and **Jetzt abgleichen**.
+- **Sign-out** deletes the copy. A second account or server replaces the first one's copy.
+- **Apple TV** keeps none and asks the server.
+
+Measured with 250,000 tracks, 30,000 albums and 2,500 artists, server 60 ms away, Debug build
+with optimisation, iPhone 17 simulator on an Apple M5: 13 seconds for the first copy, at most
+53 MB of memory meanwhile, 134 MB on the device. A phone was not measured; it will take longer.
+
+The lists use the copy since build 48. The search does not yet.
 
 ## Apple TV now playing and visible playback (build 46)
 
@@ -223,7 +289,8 @@ Apple TV and Mac keep their pages.
   menu, **Singles & EPs** apart, then all titles.
 - **Künstler:** all artists A–Z in sections with the system's index, round pictures, a filter
   that asks the server. Pages of 120 load in the background while the list is shown.
-- **Titel** (all titles, sortable) and **Genres** (each opens its albums) are new.
+- **Titel** (all titles; the order sits beside **Abspielen** and **Zufall**, as on the album
+  page) and **Genres** (each opens its albums) are new.
 - **Playlists:** no slogan; filter and order on top, **Neue Playlist** as the first row, then
   each playlist with its cover mosaic, count and length; a smart playlist gets a small sparkle.
   The playlist page uses the album header; queue and offline moved from "…" into its action row.

@@ -168,14 +168,26 @@ function ToastList() {
 
   return toasts.map((toastItem) => (
     <Toast key={toastItem.id} toast={toastItem}>
-      <ToastContent>
+      <ToastContent
+        className={toastItem.actionProps ? "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-y-2" : undefined}
+      >
         <ToastIcon type={toastItem.type} />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <ToastTitle />
-          <ToastDescription />
-        </div>
-        {toastItem.actionProps && <ToastAction />}
-        <ToastClose />
+        {toastItem.actionProps ? (
+          <>
+            <ToastTitle className="col-start-2 row-start-1 [overflow-wrap:anywhere]" />
+            <ToastDescription className="col-span-full row-start-2 pr-2" />
+            <ToastAction className="col-span-full row-start-3 mr-2 h-auto min-h-10 justify-self-stretch whitespace-normal py-2 sm:justify-self-end" />
+            <ToastClose className="col-start-3 row-start-1" />
+          </>
+        ) : (
+          <>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <ToastTitle />
+              <ToastDescription />
+            </div>
+            <ToastClose />
+          </>
+        )}
       </ToastContent>
     </Toast>
   ))

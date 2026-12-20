@@ -157,10 +157,18 @@ describe('Laden start page', () => {
       expect.stringContaining('Release q-3'),
     ])
     expect(screen.queryByText('Release run-1')).toBeNull()
-    expect(screen.getByText('1.643 offene Jobs')).toBeDefined()
-    const more = screen.getByRole('link', { name: '1.638 weitere Jobs' })
+    expect(screen.getByText('1.643 offene Aufträge')).toBeDefined()
+    const more = screen.getByRole('link', { name: '1.638 weitere Aufträge' })
     expect(more.getAttribute('href')).toBe('/downloads')
-    expect(screen.getByText('Alle Downloads').closest('a')?.getAttribute('href')).toBe('/downloads')
+    expect(screen.getByText('Alle Aufträge').closest('a')?.getAttribute('href')).toBe('/downloads')
+  })
+
+  it('names a queued job without a label an unknown job', async () => {
+    queue = summary({ next: [{ ...next('q-1'), release: '' }] })
+    renderPage()
+    const nextUp = (await screen.findByText('Als Nächstes')).closest('[data-slot="panel"]') as HTMLElement
+    expect(within(nextUp).getByText('Unbekannter Auftrag')).toBeDefined()
+    expect(within(nextUp).queryByText('Unbekanntes Album')).toBeNull()
   })
 
   it('lists the last finished jobs under Zuletzt geladen', async () => {

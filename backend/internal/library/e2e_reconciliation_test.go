@@ -279,7 +279,7 @@ func TestE2EReconciliationSixStatesAndRepairs(t *testing.T) {
 	}
 
 	// STEP 2: Repair E2E - Missing Track Redownload
-	job, err := svc.RedownloadTrack(ctx, trackB.ID)
+	job, err := svc.RedownloadTrack(ctx, trackB.ID, "")
 	if err != nil {
 		t.Fatalf("RedownloadTrack failed: %v", err)
 	}
@@ -517,7 +517,7 @@ func TestE2EJobConflictHandling(t *testing.T) {
 	jobMgr.unfinishedMap["rel-active"] = true
 
 	// 1. Redownload should return 409 Conflict (CodeAlreadyExists)
-	_, err := svc.RedownloadTrack(ctx, track.ID)
+	_, err := svc.RedownloadTrack(ctx, track.ID, "")
 	if err == nil {
 		t.Error("expected RedownloadTrack to return conflict error")
 	}

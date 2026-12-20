@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"ytdm/backend/internal/apperr"
 	"ytdm/backend/internal/config"
 	"ytdm/backend/internal/discography"
 	"ytdm/backend/internal/downloader"
@@ -38,6 +40,15 @@ func (m *mockSettingsRepo) SetMany(_ context.Context, values map[string]string) 
 type fakeJobStore struct{}
 
 func (f *fakeJobStore) Create(context.Context, *jobs.Job) error { return nil }
+func (f *fakeJobStore) CreateOwned(context.Context, *jobs.Job, int) error {
+	return nil
+}
+func (f *fakeJobStore) Access(context.Context, string, string) (jobs.Access, error) {
+	return jobs.Access{}, nil
+}
+func (f *fakeJobStore) CreatorNames(context.Context, []string) (map[string]string, error) {
+	return map[string]string{}, nil
+}
 func (f *fakeJobStore) Get(context.Context, string) (*jobs.Job, error) {
 	return nil, nil
 }
@@ -577,5 +588,48 @@ func TestAutoWorkersDefaultAndPersistence(t *testing.T) {
 	}
 	if updated.EffectiveWorkers != 7 {
 		t.Fatalf("effective workers = %d, want the fixed 7", updated.EffectiveWorkers)
+	}
+}
+
+func TestMaxWaitingJobsPerUserLoadApplyAndValidate(t *testing.T) {
+	ctx := context.Background()
+
+	// A manager built without a value has no limit; the environment value
+	// reaches it through ManagerOptions (see cmd/server).
+	svc, mgr, _, repo := setupTestSettings(t)
+	if err := svc.Load(ctx); err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if got := svc.Current().MaxWaitingJobsPerUser; got != mgr.MaxWaitingJobsPerUser() {
+		t.Fatalf("Current reports %d, manager holds %d", got, mgr.MaxWaitingJobsPerUser())
+	}
+
+	// A saved value wins over the start value; a damaged one is ignored.
+	for raw, want := range map[string]int{"25": 25, "0": 0, "1000": 1000, "1001": 0, "-1": 0, "many": 0} {
+		svc, mgr, _, repo := setupTestSettings(t)
+		repo.values[KeyMaxWaitingJobsPerUser] = raw
+		if err := svc.Load(ctx); err != nil {
+			t.Fatalf("Load: %v", err)
+		}
+		if got := mgr.MaxWaitingJobsPerUser(); got != want {
+			t.Errorf("stored %q -> %d, want %d", raw, got, want)
+		}
+	}
+
+	for _, bad := range []int{-1, jobs.MaxWaitingJobsLimit + 1} {
+		n := bad
+		if _, err := svc.Apply(ctx, Update{MaxWaitingJobsPerUser: &n}); apperr.CodeOf(err) != apperr.CodeInvalidRequest {
+			t.Errorf("Apply(%d) = %v, want INVALID_REQUEST", bad, err)
+		}
+	}
+	for _, good := range []int{0, 1, 50, jobs.MaxWaitingJobsLimit} {
+		n := good
+		updated, err := svc.Apply(ctx, Update{MaxWaitingJobsPerUser: &n})
+		if err != nil {
+			t.Fatalf("Apply(%d): %v", good, err)
+		}
+		if updated.MaxWaitingJobsPerUser != good || mgr.MaxWaitingJobsPerUser() != good || repo.values[KeyMaxWaitingJobsPerUser] != strconv.Itoa(good) {
+			t.Fatalf("Apply(%d): reported %d, manager %d, stored %q", good, updated.MaxWaitingJobsPerUser, mgr.MaxWaitingJobsPerUser(), repo.values[KeyMaxWaitingJobsPerUser])
+		}
 	}
 }

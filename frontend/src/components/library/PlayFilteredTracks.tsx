@@ -7,14 +7,14 @@ import type { QueueContext } from '@/lib/audio/types'
 import { loadFilteredTracks, PLAY_ALL_CAP } from '@/lib/library-play-all'
 import type { TrackQuery } from '@/lib/library-play-all'
 import { notifyError } from '@/lib/notify'
+import { cn } from '@/lib/utils'
 import { formatNumber } from '@/lib/utils/format'
 
 /**
  * "Alle abspielen" and "Zufällig" above the library's title list: they play
- * what the current filter returns across all pages, not only the page shown,
- * up to PLAY_ALL_CAP titles.
+ * what the current filter returns, up to PLAY_ALL_CAP titles.
  */
-export function PlayFilteredTracks({ query, total, context }: { query: TrackQuery; total: number; context: QueueContext }) {
+export function PlayFilteredTracks({ query, total, context, className }: { query: TrackQuery; total: number; context: QueueContext; className?: string }) {
   const { playAlbum, playShuffled } = usePlayerActions()
   const [busy, setBusy] = useState<'play' | 'shuffle' | null>(null)
   const request = useRef<AbortController | null>(null)
@@ -42,7 +42,7 @@ export function PlayFilteredTracks({ query, total, context }: { query: TrackQuer
 
   const capped = total > PLAY_ALL_CAP
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className={cn('flex flex-wrap items-center gap-2', className)}>
       <Button variant="default" size="sm" disabled={busy !== null || total === 0} onClick={() => void start('play')}>
         {busy === 'play' ? <Loader2 className="animate-spin" aria-hidden /> : <Play className="fill-current" aria-hidden />}
         Alle abspielen
@@ -51,11 +51,12 @@ export function PlayFilteredTracks({ query, total, context }: { query: TrackQuer
         {busy === 'shuffle' ? <Loader2 className="animate-spin" aria-hidden /> : <Shuffle aria-hidden />}
         Zufällig
       </Button>
-      <span className="figures text-xs text-muted-foreground">
-        {capped
-          ? `Spielt die ersten ${formatNumber(PLAY_ALL_CAP)} von ${formatNumber(total)} Titeln`
-          : `${formatNumber(total)} Titel`}
-      </span>
+      <span className={cn('text-xs text-muted-foreground tabular-nums', capped && 'lg:hidden')}>{formatNumber(total)} Titel</span>
+      {capped && (
+        <span className="figures hidden text-xs text-muted-foreground lg:inline">
+          {`Spielt die ersten ${formatNumber(PLAY_ALL_CAP)} von ${formatNumber(total)} Titeln`}
+        </span>
+      )}
     </div>
   )
 }

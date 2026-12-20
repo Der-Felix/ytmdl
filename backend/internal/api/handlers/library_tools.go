@@ -145,7 +145,7 @@ func (h *Handlers) UploadLibraryArtwork(kind string) http.HandlerFunc {
 			response.Error(w, r, err)
 			return
 		}
-		if err = h.deps.Catalog.SetCustomArtwork(r.Context(), kind, chi.URLParam(r, "id"), encoded); err != nil {
+		if err = h.setArtwork(r, kind, encoded); err != nil {
 			response.Error(w, r, err)
 			return
 		}
@@ -180,9 +180,18 @@ func normalizeArtwork(data []byte) ([]byte, error) {
 	}
 	return out.Bytes(), nil
 }
+
+// setArtwork stores an uploaded image, or removes it when data is nil.
+func (h *Handlers) setArtwork(r *http.Request, kind string, data []byte) error {
+	id := chi.URLParam(r, "id")
+	return h.deps.Covers.Replace(r.Context(), kind, id, func() error {
+		return h.deps.Catalog.SetCustomArtwork(r.Context(), kind, id, data)
+	})
+}
+
 func (h *Handlers) DeleteLibraryArtwork(kind string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if err := h.deps.Catalog.SetCustomArtwork(r.Context(), kind, chi.URLParam(r, "id"), nil); err != nil {
+		if err := h.setArtwork(r, kind, nil); err != nil {
 			response.Error(w, r, err)
 			return
 		}

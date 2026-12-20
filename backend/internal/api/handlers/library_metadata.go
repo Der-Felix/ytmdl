@@ -7,12 +7,14 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"path/filepath"
-	"syscall"
+	"strconv"
+	"time"
 
 	"github.com/go-chi/chi/v5"
+
 	"ytdm/backend/internal/api/response"
 	"ytdm/backend/internal/apperr"
+	"ytdm/backend/internal/covers"
 )
 
 func (h *Handlers) LibraryGenres(w http.ResponseWriter, r *http.Request) {
@@ -44,100 +46,82 @@ func (h *Handlers) UpdateArtistGenres(w http.ResponseWriter, r *http.Request) {
 	response.Data(w, http.StatusOK, genres)
 }
 
+// LibraryArtwork answers GET /library/{kind}/{id}/artwork with the original
+// image. The small versions are at LibraryCover.
 func (h *Handlers) LibraryArtwork(kind string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id := chi.URLParam(r, "id")
-		customKind, customID := kind, id
-		if kind == "tracks" {
-			detail, err := h.deps.Catalog.GetLibraryTrackDetail(r.Context(), id)
-			if err != nil {
-				response.Error(w, r, err)
-				return
-			}
-			customKind, customID = "releases", detail.Track.ReleaseID
-		}
-		data, updated, err := h.deps.Catalog.CustomArtwork(r.Context(), customKind, customID)
+		src, err := h.deps.Catalog.CoverSource(r.Context(), kind, chi.URLParam(r, "id"))
 		if err != nil {
 			response.Error(w, r, err)
 			return
 		}
-		if len(data) > 0 {
-			w.Header().Set("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256(data)))
+		if len(src.Uploaded) > 0 {
+			w.Header().Set("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256(src.Uploaded)))
 			w.Header().Set("Content-Type", "image/jpeg")
 			w.Header().Set("X-Content-Type-Options", "nosniff")
 			w.Header().Set("Cache-Control", "private, no-cache")
-			http.ServeContent(w, r, "cover.jpg", updated, bytes.NewReader(data))
+			http.ServeContent(w, r, "cover.jpg", src.UploadedAt, bytes.NewReader(src.Uploaded))
 			return
 		}
-		paths, err := h.deps.Catalog.ArtworkFilePaths(r.Context(), kind, chi.URLParam(r, "id"))
-		if err != nil {
-			response.Error(w, r, err)
-			return
-		}
-		if h.deps.Library == nil {
-			response.Error(w, r, apperr.New(apperr.CodeFileNotFound, "Kein lokales Cover vorhanden."))
-			return
-		}
-		if serveLocalArtwork(w, r, h.deps.Library.Root(), paths) {
+		if h.deps.Library != nil && serveLocalArtwork(w, r, h.deps.Library.Root(), src.AudioPaths) {
 			return
 		}
 		response.Error(w, r, apperr.New(apperr.CodeFileNotFound, "Kein lokales Cover vorhanden."))
 	}
 }
 
-// OpenRoot confines symlinks as well as .. components, including during concurrent renames.
-// Only bounded raster images beside catalog-owned audio files may be served.
+// serveLocalArtwork sends the first cover found beside the given audio files.
 func serveLocalArtwork(w http.ResponseWriter, r *http.Request, rootPath string, audioPaths []string) bool {
 	root, err := os.OpenRoot(rootPath)
 	if err != nil {
 		return false
 	}
 	defer root.Close()
-	seen := map[string]bool{}
-	for _, audio := range audioPaths {
-		if filepath.IsAbs(audio) {
-			audio, err = filepath.Rel(rootPath, audio)
-			if err != nil {
-				continue
-			}
-		}
-		dir := filepath.Dir(audio)
-		if seen[dir] {
-			continue
-		}
-		seen[dir] = true
-		for _, name := range []string{"cover.jpg", "cover.jpeg", "cover.png", "cover.webp"} {
-			f, err := root.OpenFile(filepath.Join(dir, name), os.O_RDONLY|syscall.O_NONBLOCK, 0)
-			if err != nil {
-				continue
-			}
-			info, err := f.Stat()
-			if err != nil || !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > 8<<20 {
-				f.Close()
-				continue
-			}
-			header := make([]byte, 512)
-			n, err := f.Read(header)
-			if err != nil && err != io.EOF {
-				f.Close()
-				continue
-			}
-			mime := http.DetectContentType(header[:n])
-			if mime != "image/jpeg" && mime != "image/png" && mime != "image/webp" {
-				f.Close()
-				continue
-			}
-			if _, err := f.Seek(0, io.SeekStart); err != nil {
-				f.Close()
-				continue
-			}
-			w.Header().Set("Content-Type", mime)
-			w.Header().Set("X-Content-Type-Options", "nosniff")
-			w.Header().Set("Cache-Control", "private, no-cache")
-			http.ServeContent(w, r, name, info.ModTime(), io.NewSectionReader(f, 0, info.Size()))
-			f.Close()
-			return true
-		}
+	f := covers.Open(root, rootPath, audioPaths)
+	if f == nil {
+		return false
 	}
-	return false
+	defer f.Close()
+	w.Header().Set("Content-Type", f.MIME)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "private, no-cache")
+	http.ServeContent(w, r, f.Info.Name(), f.Info.ModTime(), io.NewSectionReader(f, 0, f.Info.Size()))
+	return true
+}
+
+// LibraryCover answers GET /library/{kind}/{id}/cover/{size} with a small
+// JPEG. With the parameter v, the cover_hash from a list, the answer never
+// changes and may be kept for good; without it, or when the cover has changed
+// since, the answer is the current cover and has to be asked for again.
+func (h *Handlers) LibraryCover(kind string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		size, err := strconv.Atoi(chi.URLParam(r, "size"))
+		if err != nil || !covers.ValidSize(size) {
+			response.Error(w, r, apperr.Newf(apperr.CodeInvalidRequest, "Invalid cover size: must be one of %v.", covers.Sizes))
+			return
+		}
+		hash := queryString(r, "v")
+		if hash != "" && !covers.ValidHash(hash) {
+			response.Error(w, r, apperr.New(apperr.CodeInvalidRequest, "Invalid cover version."))
+			return
+		}
+		if h.deps.Covers == nil {
+			response.Error(w, r, apperr.New(apperr.CodeFileNotFound, "Kein lokales Cover vorhanden."))
+			return
+		}
+		cover, err := h.deps.Covers.Get(r.Context(), kind, chi.URLParam(r, "id"), size, hash)
+		if err != nil {
+			response.Error(w, r, err)
+			return
+		}
+		w.Header().Set("ETag", fmt.Sprintf(`"%s-%d"`, cover.Hash, size))
+		w.Header().Set("Content-Type", "image/jpeg")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if cover.Current {
+			w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "private, no-cache")
+		}
+		http.ServeContent(w, r, "cover.jpg", time.Time{}, bytes.NewReader(cover.Data))
+	}
 }

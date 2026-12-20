@@ -1,5 +1,178 @@
 # Changelog
 
+## 1.15.0 — 2026-12-19
+
+Stable release of what v1.15.0-rc.1 to v1.15.0-rc.3 brought: hardening of sign-in, roles, HTTP answers, containers and the build; a library of 250,000 tracks that opens, sorts and searches without waiting; and the web app on phones, tablets and with large text, with one set of words for downloads, albums and lyrics. The code is that of v1.15.0-rc.3; only the version number changed.
+
+### Changes
+
+- **Hardening (v1.15.0-rc.1):** the first administrator needs the setup token from the server log (`ytmdlctl setup-token`). Plain users change only their own download jobs and may have at most 50 waiting ones (*Wartende Aufträge pro Benutzer*). Device sign-ins are limited per source and are confirmed with the last four characters of the code. The web app and the API are served with an enforced Content Security Policy, HSTS can be switched on, and `/api/v1/health` names version and checks only with a session. The shipped Compose files run every container read-only, without capabilities they do not need and with `no-new-privileges`. Go 1.26.12 and golang.org/x/net 0.64.0 fix 19 known vulnerabilities; govulncheck and Dependabot run regularly.
+- **Large libraries (v1.15.0-rc.2):** lists, sorting and search read index tables, so 250,000 tracks, 30,000 albums and 2,500 artists open and search without waiting. Small covers are kept on the server. Case, accents, a leading “The” and, for artists, an article such as “Die” no longer count in the order.
+- **Web app (v1.15.0-rc.3):** phones, narrow track lists, tablets and 125 percent text size keep every control reachable; the library search is readable; *Für dich* is grouped. The interface says *Download*, *Auftrag*, *Titel*, *Album* and *Songtext* consistently. The backend image installs Alpine's security updates when it is built.
+
+The details of each step are in the sections of the three release candidates below.
+
+### Before you update from v1.14.1
+
+- The update migrates the database from schema 25 to schema 29 at the first start. Keep a verified backup: going back to v1.14.1 needs it. The first start takes longer than usual while the index tables are filled (about 15 seconds with 250,000 tracks on the test machine); do not stop the container meanwhile.
+- An instance without an account needs the setup token from the server log for its first administrator. Scripts that call `POST /api/v1/auth/setup` must send it as `setup_token`.
+- Jobs that plain users queued before the update have no owner, so only administrators can change them.
+- Behind a reverse proxy, `MUSICDL_TRUSTED_PROXIES` (two-image layout: `NGINX_TRUSTED_PROXIES`) must name that proxy.
+- Monitors that read `version` from `/api/v1/health` without signing in get only `status` and `checks.database`; container health checks keep working.
+- If you take the new Compose files and `MUSICDL_STAGING_DIR` or `YTDM_TEMP_DIR` points below `/tmp`, move it below `/data` first; `/tmp` becomes a 256 MiB tmpfs.
+- Lists and search results come in a new order, also in existing clients.
+
+The complete notes are under *Before you update* of v1.15.0-rc.1 and v1.15.0-rc.2.
+
+### Upgrade from v1.14.1 or a release candidate
+
+Use the checksum-verified v1.15.0 CLI and Compose files from this release. Preserve
+private configuration, proxy settings, mounts, cookies and the database volume.
+Run `ytmdlctl update --channel stable --target 1.15.0 --dry-run` before
+`ytmdlctl update --channel stable --target 1.15.0`; an installation on the
+development channel names the stable channel for this step. With the single image,
+take a database backup, set the image tag to `1.15.0` (or keep `latest`, `1.15` or
+`1`) and recreate the stack. Coming from v1.15.0-rc.2 or v1.15.0-rc.3 the database
+is already at schema 29 and no migration runs; from v1.15.0-rc.1 the step to
+schema 29 needs a verified backup. The release qualifies
+v0.28.1, v1.0.0, v1.1.1, v1.2.0, v1.3.0, v1.4.0, v1.4.1, v1.5.0, v1.6.0,
+v1.6.1, v1.7.0, v1.7.1, v1.7.2, v1.8.0, v1.9.0, v1.10.0, v1.10.1, v1.11.0, v1.11.1,
+v1.11.2, v1.11.3, v1.11.4, v1.12.0, v1.12.1, v1.12.2, v1.13.0, v1.13.1, v1.14.0 and v1.14.1
+sources with Docker and rootless Podman. Protect the media separately; the database
+dump does not contain music files.
+
+## 1.15.0-rc.3 — 2026-12-19
+
+Third release candidate for the development channel: the web app on phones, tablets and with large text, and one set of words for downloads, albums and lyrics. The server's code and the database are unchanged; the backend image gets Alpine's security updates.
+
+### Changes
+
+- **Clear words in the web app:** a *Download* is the activity, the area and a single file; an *Auftrag* is a queued request that can hold several tracks (*Deine Aufträge*, *offene Aufträge*); a *Titel* is a single track. Single works are called *Album* and *Alben* everywhere, including page titles, download actions, job states and subscription messages; *Release-Typen* and *Release-Filter* in settings and subscriptions and the program versions keep their names. *Lyrics* and *Liedtext* became *Songtext* and *Songtexte*, and *Warteschlange* now means only the player's queue. The download area's start page is *Übersicht*, the search for new music *Suche*, and the listening start page *Start*; on phones the bottom bar says *Abos*.
+- **Settings say what they do:** *Parallele Verarbeitung* with *Automatisch nach Kapazität* (at least 2 and at most 16, after the downloads the sessions can serve at once) and the current limit; *Bandbreite pro Titel*, which applies to each yt-dlp call for one track (`--limit-rate`), so parallel downloads can use more together. A failed track reads *Titel konnte nicht heruntergeladen werden*, a track over its time limit *Zeitlimit für diesen Titel überschritten*. The notices of a provider pause say whether the check on a single track is pending or running.
+- **Phones:** *Abmelden* stays clickable above the mini player (#170). Title and actions of the player's queue stay visible at 320 pixels (#172). A playback error leaves room for its description and puts *Erneut versuchen* below it (#173). The downloads page shows the first job before the statistics, which open under *Details* (#180). The library shows music before its tools: *Verwalten* gathers scan, compatibility, missing lyrics, tools and maintenance, the filter button counts active filters and *Filter zurücksetzen* stays visible (#175).
+- **Narrow track lists:** on narrow screens the track table arranges its cells in two rows, keeps selection, playback and actions reachable, and gives each of the six cells its column header for screen readers (#176).
+- **Tablets and large text:** mix cards on the start page and *Für dich* come two to a row on tablets, and the mini player keeps room for the title and the favourite heart (#174). At 125 percent text size, navigation, *Weiterhören* and the mini player stay inside the screen (#182).
+- **Readable library search:** the active track and *Alle Ergebnisse in Titeln anzeigen* have a contrast of 9.88 to 1 instead of 1.21 to 1 (#171); the browser check measures every background layer down to an opaque surface (#183).
+- **Für dich in groups:** personal mixes are grouped by the server's `group` into discovery and looking back, genre mixes first in each group; mixes without a known group stay under *Weitere Mixe* (#179).
+- **Unknown jobs and unavailable storage:** a queued job without a name reads *Unbekannter Auftrag* instead of *Unbekanntes Album*, on the downloads start page and in *Als Nächstes*, because a job can be an artist, a playlist or a single track. When the library storage cannot be written, the notice says that tracks wait until it is back and that tracks already downloaded are then moved into the library; before, it said only the latter, although without offline staging a track waits before its download.
+- **Release qualification:** the browser test of the release workflow clicks *Album herunterladen*, the button's name since #178; with the old name the first two runs for this release candidate stopped before anything was published.
+- **Alpine security updates in the backend image:** like the frontend and the single image, the backend image of the two-image layout installs the security updates Alpine has published for its pinned base when it is built (#187). With trivy 0.75.0 it has no critical finding, 7 instead of 14 high, 7 instead of 18 medium and 3 instead of 13 low; the rest has no newer package in Alpine 3.24 yet.
+
+### Apple app (native preview, independent version)
+
+- **Lists of the whole library (0.7.0, build 48):** artists, albums and tracks are one list each from the first to the last entry, read from the copy on the device while scrolling. Letters beside the lists jump anywhere; the order is the server's. Mac and Apple TV get a page *Titel*; the album page there can be sorted like on iPhone. Apple TV and filters the copy does not know read the same lists in windows from the server (`library.windows`). With 250,000 tracks, lists open in 24 to 97 ms (median) instead of 77 to 242 ms. Numbers and symbols now stand first. Older servers keep the lists in pages.
+- **The library on the device (0.7.0, build 47):** with a server that reports `library.changes`, iPhone, iPad and Mac fetch the names of all artists, albums and tracks once and after that only what changed. The app can be used meanwhile; in Low Data Mode the first copy waits for another network or for *Jetzt laden*. *Einstellungen → Bibliothek auf diesem Gerät* shows state, size and duration; signing out deletes the copy. 250,000 tracks take 13 seconds in the simulator and 134 MB. Build 48 uses it for the lists. Older servers and Apple TV work as before.
+- **Sorting all tracks on iPhone and iPad:** the order sits beside *Abspielen* and *Zufall*, as on the album page, instead of in the navigation bar, where its opening animation kept the view from coming to rest on slower devices (#186).
+- **Measuring with a large library:** `apple/Scripts/library-server.py` runs the server of this checkout with the synthetic library of 250,000 tracks and covers on loopback, directly and as if it were 60 ms away. `apple/Scripts/measure.py` opens the app's lists and searches against it and prints times and memory (apple/README.md, "Measuring with a large library"). Only Debug builds can be measured; released builds do not change.
+
+### Upgrade from v1.15.0-rc.2, v1.15.0-rc.1 or v1.14.1
+
+This is a release candidate. It never becomes `latest`, and no stable
+installation is offered it. The database stays at schema 29; coming from
+v1.15.0-rc.2 there is no migration. With the two-image layout, use the
+checksum-verified v1.15.0-rc.3 CLI from this release and run
+`ytmdlctl update --channel development --target 1.15.0-rc.3 --dry-run` before
+`ytmdlctl update --channel development --target 1.15.0-rc.3`. With the single
+image, take a database backup, set the image tag to `1.15.0-rc.3` and recreate the
+stack. Coming from v1.15.0-rc.1 or v1.14.1, read the notes of
+[v1.15.0-rc.2](https://github.com/Der-Felix/ytmdl/releases/tag/v1.15.0-rc.2) and
+[v1.15.0-rc.1](https://github.com/Der-Felix/ytmdl/releases/tag/v1.15.0-rc.1) as well:
+the step to schema 29 needs a verified backup. Preserve private configuration,
+proxy settings, mounts, cookies and the database volume, and protect the media
+separately; the database dump does not contain music files.
+
+## 1.15.0-rc.2 — 2026-12-16
+
+Second release candidate for the development channel: a library of 250,000 tracks, 30,000 albums and 2,500 artists opens, sorts and searches without waiting.
+
+### Changes
+
+- **Database Schema:** The database moves to schema 29. Migrations 27 to 29 add tables, triggers, indexes and the extension `pg_trgm`; no existing row is rewritten. Keep a verified backup before the update.
+- **One command for the full test run:** `python3 scripts/full-test.py` runs every web app and backend check with a throwaway PostgreSQL, in a container with exactly the Go version of `backend/go.mod`. It fails when a part did not run at all, when a Go package has no result, or when a test skips itself that is not listed as doing so (docs/development.md, "The full test run").
+- **Response times at the target size:** a test builds a synthetic library of 250,000 tracks, 30,000 releases and 2,500 artists, sends the requests of the library pages to the real handlers and prints the server time of each. The ordinary test run uses the same test with 10,000 tracks (docs/development.md, "Measuring response times").
+- **Small covers:** `GET /api/v1/library/{artists|releases}/{id}/cover/{size}` serves a cover in 128, 384 or 800 pixels. A size is made when it is first asked for, as many at a time as half the processors, at most four, and kept under `/data/cache/covers` (`MUSICDL_COVER_CACHE_DIR`), about 60 KiB per album with all three sizes. Artists, releases and tracks in library answers carry `cover_hash`; an address with that hash is cached by the browser for good, and an album has one address however many tracks show it. Replaced covers and deleted albums are cleaned up at once, changes made by other programs once a day. The web app uses the small covers everywhere; `/artwork` still serves the original. `/health` reports `library.covers`.
+- The database moves to schema 27: migration 27 adds the table `library_covers` with the hash of every cover shown so far. It starts empty; no existing row is rewritten.
+- **Faster library search that ignores accents:** `beyonce` finds “Beyoncé”, `motorhead` “Motörhead”, `strasse` “Straße”, and a typographic apostrophe equals a plain one, in the search and in the `q` filter of the lists. This concerns only searching in the library; matching and downloads compare names as before. Searches read narrow tables with a trigram index and no longer count all hits: `/library/search` answers with `has_more` for each group instead (`search.more` in `/health`), and the web app shows “5+” when there are more.
+- The database moves to schema 28: migration 28 adds the tables `artist_index`, `release_index` and `track_index` with folded names and sort keys, kept by triggers, and the extension `pg_trgm`, which belongs to PostgreSQL. Where a foreign database server does not offer it, searches work the same without its index. No existing row is rewritten.
+- **Lists that cost the same on every page:** `/library/artists`, `/library/releases` and `/library/tracks` take a position (`after`) instead of an offset and answer with `next` and `has_more`. `/library/index/{artists|releases|tracks}` gives the length of a whole list, its letters and positions to open it anywhere (`library.windows` in `/health`, docs/api.md, "Lists"). `limit` and `offset` with `meta.total` work as before, and faster.
+- **Names are sorted the way people expect,** for existing clients too: case, accents and punctuation at the beginning do not matter, “The Beatles” stand under B and “Die Ärzte” under A, “Vol. 2” comes before “Vol. 10”, digits and symbols come first and other scripts last (docs/api.md, "Sort order"). Lists by album no longer mix the tracks of albums with the same title.
+- **A copy of the library for clients:** `GET /api/v1/library/changes` gives all artists, releases and tracks in pages of up to 5,000 short rows with their sort keys, and after that only what changed or was deleted since the last answer (`library.changes` in `/health`, docs/api.md, "Keeping a copy"). Changes are kept for 90 days with one entry for each artist, release and track. After a restored backup, clients that know more than the backup are told to start over.
+- The database moves to schema 29: migration 29 adds `library_changes`, `library_sync_state` and `library_sync_starts`, filled by triggers from now on. They start empty.
+- **Library without pages:** artists, albums and tracks in the web app are one continuous list each that loads further entries while scrolling and stays fluid with 250,000 tracks. Lists sorted by a name get a letter bar to jump to `#`, A to Z and `…`, by mouse, touch or keyboard. Each list is one Tab stop with arrow keys, Home, End and Page keys. Back and reloading return to the same place, also deep in a list. Old links with `page=N` open at the first entry of that page. Playing from a row plays up to 500 tracks of the current filter and order, starting at once with what is loaded; the selection keeps tracks that scroll out of view. Tracks can be sorted by album (docs/features/library.md, "Browsing long lists").
+
+### Before you update
+
+- The update migrates the database to schema 29 at the first start. Keep a verified backup: going back to v1.15.0-rc.1 (schema 26) or v1.14.1 (schema 25) needs it.
+- The first start takes longer than usual, because migration 28 fills the index tables once and migration 29 rebuilds some indexes: about 15 seconds with 250,000 tracks on the test machine, longer on slow disks. The server answers only when they are done; do not stop the container meanwhile. `ytmdlctl update` waits 60 seconds for the new backend and then stops it; `ytmdlctl recover restore` brings back the previous version with its database in that case.
+- The database grows by the index tables and their indexes.
+- Small covers are kept under `/data/cache/covers`, about 60 KiB per album. The directory needs no backup and can be emptied at any time.
+- Lists and search results come in a new order, also in existing clients: case and accents no longer count, nor does “The” at the beginning or, for artists, an article such as “Die”.
+
+### Upgrade from v1.15.0-rc.1 or v1.14.1
+
+This is a release candidate. It never becomes `latest`, and no stable
+installation is offered it. With the two-image layout, use the checksum-verified
+v1.15.0-rc.2 CLI from this release and run
+`ytmdlctl update --channel development --target 1.15.0-rc.2 --dry-run` before
+`ytmdlctl update --channel development --target 1.15.0-rc.2`. With the single
+image, take a database backup, set the image tag to `1.15.0-rc.2` and recreate the
+stack. Coming from v1.14.1, read the notes of
+[v1.15.0-rc.1](https://github.com/Der-Felix/ytmdl/releases/tag/v1.15.0-rc.1) as well.
+Preserve private configuration, proxy settings, mounts, cookies and the database
+volume, and protect the media separately; the database dump does not contain
+music files.
+
+## 1.15.0-rc.1 — 2026-12-16
+
+Release candidate for the development channel: hardening of sign-in, roles, HTTP answers, containers and the build.
+
+### Changes
+
+- Until the first administrator exists, whoever reached the instance first could create that account. Now the server writes a setup token to its log at every start without an account, whatever log level is set, and the setup page asks for it. A missing or wrong token is refused before any password is hashed (`SETUP_TOKEN_INVALID`) and counts towards the per-address setup limit; the token is kept only as a hash in memory, is never returned by the API and is gone after setup. Instances that already have an account notice nothing.
+- `ytmdlctl setup-token` prints the setup token of the current backend start from the container log, with Docker and Podman, and says when the instance is already set up, the backend is not running or the log holds no token. The installer says how to get the token after a fresh install.
+- Plain users may change only their own download jobs. Pause, resume, priority, retry and cancel of another user's job, or of a job without an owner (subscription jobs, the backfill of incomplete releases, every job queued before this update), answer `403 FORBIDDEN`; administrators may change every job. Global pause, history cleanup, *Blockierte wiederholen* and the provider probe stay administrator-only. The check reads the job's creator and the account's current role from the database for every change.
+- Everybody still sees every job. Job answers carry `can_manage` and `own`; administrators also get `created_by_name`. The web app shows no change buttons on a job the user may not change, only the note *Gehört jemand anderem – nur zur Ansicht.*, and shows administrators who created a job. Neither the API nor the live events tell a plain user who created another person's job.
+- A plain user may have at most 50 waiting jobs: every unfinished job no worker is processing a track of right now, and every paused unfinished job. A job whose tracks only wait, for a retry, for storage, for space or in the queue, counts. An artist download counts as one job; administrators are exempt; resuming and retrying existing jobs is never refused. Beyond the limit a new download is refused with `409 JOB_LIMIT_REACHED` and a message that names the limit and what frees a place; every download button shows it. The limit is set under **Settings → Downloads** (*Wartende Aufträge pro Benutzer*, 0–1000, 0 = no limit) or with `MUSICDL_MAX_WAITING_JOBS_PER_USER`. Concurrent requests of one user are counted in one transaction, so they cannot pass the limit together; requests of different users do not wait for each other.
+- The database moves to schema 26: migration 26 adds the nullable column `jobs.created_by` (references the account, set to empty when the account is deleted) and a partial index for the per-user count. No existing row is rewritten; existing jobs have no owner.
+- The pool of pending device sign-ins can no longer be filled from one address or one IPv6 network. At most five sign-ins may be pending per address or IPv6 /64, 16 per IPv6 /48 and 128 in total, next to ten starts per source in five minutes. An attacker with many unrelated addresses can still fill the pool and make new sign-ins wait for up to five minutes; pending sign-ins are never thrown out. The source is the client address resolved with the trusted-proxy setting, so a forged `X-Forwarded-For` from an untrusted peer creates no new sources. Pending sign-ins are counted from the pool itself and never dropped to make room; a refused start gets 429 with a `Retry-After` header until the first slot frees. A collected, denied or expired sign-in frees its slot at once.
+- A device code from a QR link no longer leads straight to the approval. The web page removes it from the address bar, shows only its first half and asks for the last four characters from the device; a mismatch sends nothing. Then it shows the device name (chosen by the device), request time, source address and remaining validity, a notice to confirm only a sign-in you just started yourself, and separate buttons to confirm or deny.
+- New route `POST /api/v1/auth/device/deny` removes a pending device sign-in; the device gets the answer it already treats as the end of the sign-in. The preview additionally returns `requested_at` and `source_address`. Preview and confirmation now have separate budgets of ten per account in five minutes, so checking a code no longer uses up approvals.
+- **Content Security Policy:** the web application and the API are served with an enforced `Content-Security-Policy`, the same in the single image and the frontend image: scripts, styles, fonts, the service worker and every request only from the instance itself, images also from `https:` and `blob:`, audio also from `blob:`, no inline or evaluated script, no plugins, no foreign frames. The only inline styles allowed are the three fixed rules of the queue's drag and drop, by hash. API answers get `default-src 'none'`, with only images and audio from the instance allowed so that a stream or cover opened directly in a tab still plays or shows. Every response carries each security header exactly once; before, API answers through the frontend image carried `X-Content-Type-Options` twice.
+- **HSTS, off by default:** `MUSICDL_HSTS_MAX_AGE` (single image) and `NGINX_HSTS_MAX_AGE` (frontend image) send `Strict-Transport-Security: max-age=<seconds>`, only on requests that really came over HTTPS (TLS, or `X-Forwarded-Proto: https` from a trusted proxy; `MUSICDL_COOKIE_SECURE` does not count). `0` sends nothing; values below 0 or above two years stop the container at start. `docs/security.md` explains how to start small, the lock-out risk and how to withdraw it.
+- **Health without a session:** `GET /api/v1/health` tells a visitor who is not signed in only the overall status and whether the database answers. Version, uptime, the other checks with their texts and the features need a session (any role). Status codes are unchanged, also for `scope=essential`, and the answer is never cached. A request with a session cookie that is no longer valid gets `401`, like every protected route, so a client notices that its session ended instead of reading the signed-out answer as "this server offers nothing" (the Apple app keeps what it knew); with the database down it stays the signed-out answer with `503`.
+- The backend binary prints its version with `musicdl version` (as with `-version`), without configuration or database. `ytmdlctl` asks the running backend container this way when health names no version, before an update, after it and after a rollback. If the version still cannot be learnt, the update is refused before anything changes, and `ytmdlctl status` says the running version is unknown.
+- The web app's offline files (`/offline-shell.json`, `/offline-sw.js`) name the build only by its hash, no longer by the release version. An existing offline installation updates as usual.
+- **Container hardening:** `compose.yaml`, `compose.ghcr.yaml`, `compose.all-in-one.yaml` and the TrueNAS YAML in the single-image guide run every container with a read-only root file system, `cap_drop: [ALL]` and `no-new-privileges`. The backend and the single image need no capability and write only `/data`, `/music` and a 256 MiB `/tmp` tmpfs (HOME and the yt-dlp and Deno caches; downloads stay in `/data/staging`). nginx keeps `CHOWN`, `SETGID` and `SETUID` to start its workers as the `nginx` user; the PostgreSQL entrypoint keeps `CHOWN`, `DAC_READ_SEARCH`, `FOWNER`, `SETGID` and `SETUID` to hand its directories to `postgres`, and the server runs without any. A test fails when a service in a shipped Compose file loses these settings. Existing installations do not change until they adopt the new files: `ytmdlctl update` never rewrites Compose files and never recreates the database container (docs/deployment.md, "Container-Härtung").
+- **New minimum Go version 1.26.12:** building or testing the backend and `ytmdlctl` from source needs Go 1.26.12 or newer (before: 1.26.6), because `backend/go.mod` requires it. Go downloads that version by itself unless `GOTOOLCHAIN=local` is set, as it is in the official `golang` images; an older Go then stops with `go.mod requires go >= 1.26.12`. Nothing changes for installations that run the published images.
+- **Go 1.26.12 and golang.org/x/net 0.64.0:** fixes the 19 known vulnerabilities `govulncheck` found in code the backend calls (net/http, mime/multipart, net/textproto, crypto/tls, crypto/x509, os and x/net). `golang.org/x/crypto`, `x/sync`, `x/sys` and `x/text` move up with x/net. The images were already built with the `golang:1.26-alpine` digest of 1.26.12.
+- **govulncheck in CI:** a `govulncheck` job runs with every backend change, and `govulncheck.yml` runs the same scan every week.
+- **Dependabot:** weekly grouped update pull requests against `dev` for Go modules, Bun, GitHub Actions, the Containerfile base images and the PostgreSQL image in the Compose files (major 18 only). yt-dlp stays pinned by hand.
+- **CI token permissions:** workflow tokens are read-only by default. In `release.yml` only `images` and `cleanup` may write packages and only `publish` may write packages and contents; `version` keeps `contents: write` because GitHub shows draft releases only to tokens with push access. In `pages.yml` only the deploy job may write Pages. Checkouts no longer keep Git credentials where no later step fetches, values from tags and inputs reach shell steps through environment variables, and CI, release and upgrade qualification install the Go version named in `backend/go.mod`. The push trigger of `upgrade-qualification.yml` for a branch that no longer exists is gone.
+
+### Before you update
+
+- Only matters for an instance without an account yet: the setup page now needs the setup token from the server log (`ytmdlctl setup-token`, or the line with `setup_token` in the container log). Scripts that call `POST /api/v1/auth/setup` must send it as `setup_token`.
+- After the update, jobs that plain users queued earlier have no owner, so only administrators can pause, retry or cancel them. Tell your users, or handle the open jobs as an administrator.
+- The update migrates the database to schema 26. Keep a verified backup: going back to the previous version needs it, like every schema change.
+- Behind a reverse proxy, `MUSICDL_TRUSTED_PROXIES` (two-image layout: `NGINX_TRUSTED_PROXIES`) must name that proxy. Otherwise all users share one source address and therefore one device sign-in limit: five pending sign-ins from anyone block device sign-in for everyone for up to five minutes.
+- Scripts and monitors that read `version` or the tool checks from `/api/v1/health` without signing in get only `status` and `checks.database`. Container health checks look only at the status code and keep working. Read the version with `compose exec -T backend /app/musicdl -version`.
+- `ytmdlctl` 1.14 and older can still update to this release and roll back from it. They check the version in the health answer without signing in, so for now a signed-out request with their User-Agent (`ytmdlctl/<word>`) from a loopback, private or link-local address still gets `version`, and nothing more, in the two-image layout only. Anyone in the private network can read the version this way, and so can every visitor if a reverse proxy in front of the frontend is not named in `NGINX_TRUSTED_PROXIES` (name it to hide the version). The exception will be removed in a later release. Old `ytmdlctl` asks `http://127.0.0.1:<port>` on the host by default. If you gave it `--base-url`, or saved a base URL, that goes through a reverse proxy which sees your host by a public address, pass `--base-url http://127.0.0.1:<port>` for the update, or update `ytmdlctl` first.
+- A browser extension that injects scripts or styles into the page may now be blocked; the browser console names what was blocked.
+- If you take the new `compose.ghcr.yaml` and `MUSICDL_STAGING_DIR` or `YTDM_TEMP_DIR` points below `/tmp`, move it below `/data` first; `/tmp` becomes a 256 MiB tmpfs. `ytmdlctl update` then recreates `backend` and `frontend` hardened; recreate `db` once by hand to harden it as well (docs/updates.md).
+
+### Upgrade from v1.14.1
+
+This is a release candidate. It never becomes `latest`, and no stable
+installation is offered it. With the two-image layout, use the checksum-verified
+v1.15.0-rc.1 CLI from this release and run
+`ytmdlctl update --channel development --target 1.15.0-rc.1 --dry-run` before
+`ytmdlctl update --channel development --target 1.15.0-rc.1`. With the single
+image, take a database backup, set the image tag to `1.15.0-rc.1` and recreate the
+stack. The migration to schema 26 runs at the first start. Going back to v1.14.1
+means restoring that backup. Preserve private configuration, proxy settings,
+mounts, cookies and the database volume, and protect the media separately; the
+database dump does not contain music files.
+
 ## 1.14.1 — 2026-12-14
 
 Free workers get new work within seconds, also with a queue of thousands of jobs.

@@ -1,7 +1,7 @@
 # YTMDL for Apple
 
 Native SwiftUI listening client for iPhone, iPad, Mac and Apple TV. The current
-preview is **0.6.3, build 46** and requires OS 27 and Xcode 27. It is a client of the
+preview is **0.7.0, build 48** and requires OS 27 and Xcode 27. It is a client of the
 existing YTMDL API, not a second downloader or a replacement database.
 It is not in the App Store: [INSTALL.md](INSTALL.md) explains the downloads (unsigned
 `.ipa` for sideloading, un-notarized `.dmg`), and how releases are made.
@@ -64,7 +64,7 @@ The app does not disable certificate verification or enable arbitrary ATS loads.
 - Mobile playlist/favorites headers combine artwork, title, duration and large
   play/shuffle buttons. Playlist download/edit/add/reload/delete live in one menu.
   The iOS app embeds `YTMDLWidgets.appex`; its bundle identifier must remain a child
-  of the app identifier when changing signing settings. Both use the same version, currently 0.6.3 (46).
+  of the app identifier when changing signing settings. Both use the same version, currently 0.7.0 (48).
   Home and Lock Screen widgets link to app views without starting audio or sharing
   authentication. No App Group capability is required.
 - iPad/Mac sidebar navigation and adaptive album grids.
@@ -212,7 +212,9 @@ After connecting the TV to your server, it requests an eight-character code
 and QR code. On an already signed-in device open native **Settings → Anderes
 Gerät anmelden**, or web **Profile & Security → Apple TV & Geräte anmelden**.
 The QR links to `/profile?device_code=…` on the same server. It never approves
-automatically. First inspect the device name, then explicitly confirm.
+automatically. The web page shows only the first half of the code and asks for
+the last four characters from the TV; then it shows the device name, request
+time and source address, and you confirm or deny ("Ablehnen") explicitly.
 
 Only approve a code requested on your own device. Confirmation grants an
 ordinary session with your account's permissions, including administrator
@@ -233,12 +235,13 @@ is fetched through the app's ephemeral URLSession (no URL cache) and kept as
 decoded, display-sized images in an in-memory cache for the session
 (`ArtworkImageCache`). No shared cookie jar or persistent private artwork cache
 is used; only the genre → album-ID mapping for genre tiles is remembered per
-account and server.
+account and server. Names of artists, albums and tracks are kept in a local copy
+of the library (SECURITY-DESIGN.md, "Local copy of the library").
 
 ## Verification
 
 ```sh
-swift test --package-path apple --scratch-path /tmp/ytmdl-apple-tests
+swift test --package-path apple --scratch-path /tmp/ytmdl-apple-tests --no-parallel
 xcodebuild -project apple/YTMDL.xcodeproj -scheme YTMDL-macOS CODE_SIGNING_ALLOWED=NO build
 xcodebuild -project apple/YTMDL.xcodeproj -scheme YTMDL-iOS -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 xcodebuild -project apple/YTMDL.xcodeproj -scheme YTMDL-tvOS -destination 'generic/platform=tvOS Simulator' CODE_SIGNING_ALLOWED=NO build
@@ -280,6 +283,34 @@ For an App Store build, supply final layered TV icons, signing/provisioning, pri
 policy, support contact, screenshots, accurate metadata and a reviewer account
 using authorized sample music. Verify interruption, AirPlay, background audio,
 accessibility, format support and remote focus on physical devices.
+
+### Measuring with a large library
+
+The app is built for 250,000 tracks, 30,000 albums and 2,500 artists. Measure lists
+and search at that size, before and after a change that touches them, on the same
+Mac, and put both tables into the pull request:
+
+```sh
+python3 apple/Scripts/library-server.py              # keep it running in its own terminal
+python3 apple/Scripts/measure.py --device "iPhone 17"
+python3 apple/Scripts/measure.py --mac
+```
+
+The first script needs Go and podman or docker. It builds the server of this checkout,
+fills a PostgreSQL in a container with the synthetic library of the backend tests
+(`docs/development.md`, "Measuring response times"), gives every release with tracks a
+cover and answers on port 59590, and on port 59591 as if it were 60 ms away. The first
+start takes about two minutes, later ones a few seconds; `--reset` starts over.
+Everything is on loopback, providers and background work are off. Title files do not
+exist, so nothing plays.
+
+The second script builds the Debug app with optimisation under an identifier of its
+own, starts it with `--measure` and prints median and slowest of five runs (three
+where the table says so). It knows the steps of an iPhone and of the Mac, not the
+split view of an iPad. A time runs from the tap to the first rows being on screen,
+including the time the search waits while you type. Memory is what the system charges
+to the app. Times of a simulator are only good for comparison: they say nothing about
+a phone.
 
 ## Native playlists (preview build 21)
 

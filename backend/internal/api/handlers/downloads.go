@@ -124,13 +124,15 @@ func (h *Handlers) DownloadTrack(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// enqueue creates the job and answers with it.
+// enqueue creates the job for the signed-in user and answers with it. The
+// creator always comes from the session; no request field can set it.
 func (h *Handlers) enqueue(w http.ResponseWriter, r *http.Request, req jobs.Request) {
+	req.CreatedBy = requestCreator(r)
 	job, err := h.deps.Jobs.Enqueue(r.Context(), req)
 	if err != nil {
 		response.Error(w, r, err)
 		return
 	}
 	w.Header().Set("Location", "/api/v1/jobs/"+job.ID)
-	response.Data(w, http.StatusAccepted, job)
+	response.Data(w, http.StatusAccepted, h.jobViewOf(r.Context(), job))
 }

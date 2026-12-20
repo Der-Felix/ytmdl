@@ -9,6 +9,7 @@ import (
 func TestMigration0013UpgradePreservesMetadata(t *testing.T) {
 	db := dbtest.Open(t)
 	ctx := context.Background()
+	dbtest.UndoLibraryIndex(t, db.DB)
 	// Reconstruct schema 12 inside this isolated schema and seed an existing artist.
 	if _, err := db.ExecContext(ctx, `ALTER TABLE artists DROP COLUMN genres_json, DROP COLUMN genres_manual;
  DELETE FROM schema_migrations WHERE version = 13;

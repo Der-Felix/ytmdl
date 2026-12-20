@@ -63,10 +63,16 @@ pending grants. Completed sessions use the existing PostgreSQL session storage.
 Preview and confirmation require authentication and CSRF. Short-code queries
 use POST bodies; no raw device secrets occur in paths or query strings.
 Confirmation is explicit, shows the requesting device name and warns against
-approving unsolicited codes. Preview/confirm attempts are limited to ten per
-account per five minutes. Grant creation is limited to ten per client IP per
-five minutes. Admission, approval and consumption are atomic. Pending grants
-are capped at 128; each admission-key map is capped at 1024 and expiry-pruned.
+approving unsolicited codes. The web page asks for the last four characters of
+a code that came from a link before it asks the server, and offers a separate
+deny action that removes the grant; the device then gets the same answer as for
+an expired code. Preview, confirm and deny each allow ten attempts per account
+per five minutes. Grant creation is limited to ten per source per five minutes
+(the client address resolved with the trusted-proxy setting, IPv6 per /64).
+Admission, approval and consumption are atomic. Pending grants are capped at
+128, at five per source and at 16 per IPv6 /48, counted from the grants themselves; they are never
+evicted, and a refused start gets 429 with `Retry-After`. Each admission-key map
+is capped at 1024, dropping expired then oldest records.
 Polling uses a five-second minimum and backs off on excess requests.
 
 The granting session and enabled user are rechecked at exchange. Codes cannot
@@ -190,3 +196,16 @@ origin/account. Pending events are bounded and partitioned by the same identity;
 fixtures never persist or send listening events. Disable recording/synchronization
 or explicitly clear local history to discard pending events. Device handoff is an
 explicit user action; receiving a handoff never automatically starts playback.
+
+## Local copy of the library (build 47)
+
+With a server that reports `library.changes`, iPhone, iPad and Mac keep the names, sort keys,
+genres, durations and ids of every artist, release and track in an SQLite file under
+Application Support, one directory per server origin and account. It is excluded from backup
+and has the protection class "until first user authentication", like the offline library, so
+that a sync can go on while the device is locked. It holds no credentials, stream addresses,
+favorites, playlists or history. Signing out deletes it, also at the next start when the app
+ended before that was through, and another account replaces it. An
+expired session keeps it, but nothing of it is shown until somebody signs in again to the same
+account. On the Mac, the file lies in the app's sandbox container; like the offline library it
+is not encrypted by the app itself.

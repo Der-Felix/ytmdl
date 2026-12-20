@@ -112,19 +112,29 @@ networks:
 
     try:
         run("up", "-d")
-        wait(lambda: request("/health?scope=essential")[1].get("data", {}).get("version") == version)
+        wait(lambda: request("/health?scope=essential")[1].get("data", {}).get("status") == "ok")
+        # Without a session health names no version; the binary in the
+        # running container does.
+        assert run("exec", "-T", "backend", "/app/musicdl", "-version").strip() == version, "Unexpected backend version"
         print("PASS: " + args.engine + " official package starts and reports the expected version", flush=True)
         status, storage = request("/auth/status")
         assert status == 200
+        # The first administrator needs the token the backend wrote to its log.
+        setup_token = install.setup_token(run("logs", "--no-color", "backend"))
+        assert setup_token, "The backend logged no setup token"
+        status, refused = request("/auth/setup", "POST", {"username": "qualification-admin", "password": "qualification-password-123"})
+        assert status == 403 and refused["error"]["code"] == "SETUP_TOKEN_INVALID", "Setup without a token was not refused"
+        print("PASS: setup is refused without the setup token from the backend log", flush=True)
         if args.browser:
             state = {"base": base, "project": str(project), "compose": compose, "engine": args.engine,
-                     "prefix": prefix, "version": version}
+                     "prefix": prefix, "version": version, "setup_token": setup_token}
             target = Path(args.browser)
             target.write_text(json.dumps(state))
             target.chmod(0o600)
             print("PASS: official package starts with " + args.engine + "; browser fixture ready", flush=True)
             return
-        status, _ = request("/auth/setup", "POST", {"username": "qualification-admin", "password": "qualification-password-123"})
+        status, _ = request("/auth/setup", "POST", {"username": "qualification-admin", "password": "qualification-password-123",
+                                                     "setup_token": setup_token})
         assert status == 201, "Administrator setup failed"
         status, storage = request("/storage/status")
         assert status == 200
@@ -152,6 +162,7 @@ networks:
         run("up", "-d", "--force-recreate", "backend", "frontend")
         wait(lambda: request("/health?scope=essential")[0] == 200)
         assert request("/auth/me")[0] == 200, "Session did not persist"
+        assert install.setup_token(run("logs", "--no-color", "backend")) is None, "A set-up instance logged a setup token"
         print("PASS: " + args.engine + " official Compose, fixture search/acquisition, database restore and recreation", flush=True)
     finally:
         if not args.browser:
