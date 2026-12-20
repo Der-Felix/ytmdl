@@ -3,7 +3,9 @@ package repository_test
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
+	"os"
 	"slices"
 	"sync"
 	"testing"
@@ -16,34 +18,37 @@ import (
 	"ytdm/backend/internal/music"
 )
 
+// TestLibraryFold checks the folded names and their sort keys against
+// testdata/library_fold.json. The Apple app searches its copy of the library
+// with a folding of its own, and its tests read the same file: whoever changes
+// the functions here changes the file, and then the app's tests fail until it
+// follows.
 func TestLibraryFold(t *testing.T) {
 	db := dbtest.Open(t)
-	for in, want := range map[string]string{
-		"Beyoncé":          "beyonce",
-		"Beyonce\u0301":    "beyonce",
-		"MOTÖRHEAD":        "motorhead",
-		"Straße":           "strasse",
-		"Rock´n´Roll":      "rock'n'roll",
-		"Rock`n`Roll":      "rock'n'roll",
-		"´":                "'",
-		"\u0301":           "",
-		"Sigur Rós":        "sigur ros",
-		"Mø & Ægir":        "mo & aegir",
-		"Don’t  “Stop”":    `don't "stop"`,
-		"a\tb\nc":          "a b c",
-		"  trimmed ":       "trimmed",
-		"Кино":             "кино",
-		"坂本龍一":             "坂本龍一",
-		"ＦＵＬＬ":             "full",
-		"":                 "",
-		"100% _pure_ \\o/": "100% _pure_ \\o/",
-	} {
-		var got string
-		if err := db.QueryRow(`SELECT library_fold($1)`, in).Scan(&got); err != nil {
+	data, err := os.ReadFile("testdata/library_fold.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Name      string `json:"name"`
+		Fold      string `json:"fold"`
+		ArtistKey string `json:"artist_key"`
+		TitleKey  string `json:"title_key"`
+	}
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	if len(cases) < 100 {
+		t.Fatalf("only %d cases", len(cases))
+	}
+	for _, want := range cases {
+		got := want
+		if err := db.QueryRow(`SELECT library_fold($1), library_artist_key(library_fold($1)), library_title_key(library_fold($1))`, want.Name).
+			Scan(&got.Fold, &got.ArtistKey, &got.TitleKey); err != nil {
 			t.Fatal(err)
 		}
 		if got != want {
-			t.Errorf("%q became %q, want %q", in, got, want)
+			t.Errorf("%q became %q, want %q", want.Name, got, want)
 		}
 	}
 }

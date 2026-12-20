@@ -74,6 +74,55 @@ import Testing
                 + "\(listing.rows.count) rows in \(took), \(compared) compared")
         }
     }
+    /// The search while typing, against `GET /library/search` with 25 hits a group.
+    private struct Hits: Decodable, Sendable {
+        struct More: Decodable, Sendable { let artists: Bool, releases: Bool, tracks: Bool }
+        let artists: [Row]?, releases: [Row]?, tracks: [Row]?, hasMore: More
+    }
+    @Test(.enabled(if: server != nil)) func searchesLikeTheServer() async throws {
+        let client = try APIClient(server: ServerAddress(#require(Self.server).absoluteString, allowLocalHTTP: true), persist: false)
+        _ = try await client.login(username: "fixture", password: "fixture-library-only")
+        let directory = Self.directory(); defer { try? FileManager.default.removeItem(at: directory) }
+        let writer = LibraryCopyWriter(directory: directory)
+        let started = ContinuousClock.now
+        try await LibrarySync(writer: writer) { try await client.libraryChanges(cursor: $0, limit: $1) }.run()
+        print("copied in \(ContinuousClock.now - started), \(try await writer.info().bytes / 1_000_000) MB on disk")
+        let file = try #require(await writer.completeFile)
+        let reader = try LibraryReader(url: file, cache: 500)
+        // Parts of names that exist, in every form, and some fixed ones.
+        var texts = ["the", "and", "str", "gro", "strasse", "Straße", "BJÖRK", "bjork", "remix", "(remix)", "1984", "100", "e b", "zzzz", "“", "don’t", "ost ", "%_%", "坂本龍一", "Кино"]
+        let rows = try reader.listing(.init(.tracks, sort: .title)).rows
+        for number in stride(from: 997, to: rows.count, by: 8_111) {
+            guard let track = try reader.tracks([rows[number]]).values.first else { continue }
+            texts.append(track.title)
+            texts.append(String(track.title.dropFirst(2).prefix(5)).uppercased())
+            texts.append(String(track.album.prefix(4)))
+            if let artist = track.albumArtist { texts.append(artist.decomposedStringWithCanonicalMapping) }
+        }
+        var times: [Duration] = [], compared = 0
+        for text in texts where LibraryText.fold(text).unicodeScalars.count > 2 && text.utf8.count <= 200 {
+            let began = ContinuousClock.now
+            let found = try reader.search(text, limit: 25)
+            times.append(ContinuousClock.now - began)
+            let hits: Hits = try await client.get("/library/search", query: [.init(name: "q", value: text), .init(name: "limit", value: "25"), .init(name: "lyrics", value: "false")])
+            #expect(found.artists.map(\.id) == (hits.artists ?? []).map(\.id), "\(text)")
+            #expect(found.releases.map(\.id) == (hits.releases ?? []).map(\.id), "\(text)")
+            #expect(found.tracks.map(\.id) == (hits.tracks ?? []).map(\.id), "\(text)")
+            #expect(found.hasMore == .init(artists: hits.hasMore.artists, releases: hits.hasMore.releases, tracks: hits.hasMore.tracks), "\(text)")
+            compared += 1
+            // The filter of a list is the same text in the order of the list.
+            if compared % 10 == 0 {
+                for base in [LibraryQuery.artists(text: text), .albums(sort: .artist, genre: "", text: text)] {
+                    let listing = try reader.listing(base)
+                    let index: LibraryListIndex = try await client.get(base.indexPath, query: base.queryItems)
+                    #expect(listing.rows.count == index.total && listing.letters == index.letters, "\(text)")
+                }
+            }
+        }
+        times.sort()
+        print("\(compared) searches: median \(times[times.count / 2]), slowest \(times.last!)")
+        #expect(compared > 100)
+    }
     private static func ids(_ reader: LibraryReader, _ list: LibraryQuery.List, _ rows: [Int64]) throws -> [String] {
         switch list {
         case .artists: let found = try reader.artists(rows); return rows.map { found[$0]?.id ?? "" }

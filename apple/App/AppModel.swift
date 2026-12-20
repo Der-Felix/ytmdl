@@ -434,9 +434,10 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         // The order or the account may change between the lists.
         var current: Bool { librarySource?.key == source.key }
         Task {
-            await artistList.show(LibraryQuery(.artists, sort: .name), from: source, model: self)
+            // With the text of a filter while its page is open.
+            await artistList.show(.artists(text: artistList.openText), from: source, model: self)
             guard current else { return }
-            await albumList.show(.albums(sort: albumSort, genre: genre), from: source, model: self)
+            await albumList.show(.albums(sort: albumSort, genre: genre, text: albumList.openText), from: source, model: self)
             guard current else { return }
             let order = LibraryTrackOrder(rawValue: UserDefaults.standard.string(forKey: LibraryTrackOrder.key) ?? "") ?? .recent
             await trackList.show(order.query, from: source, model: self)
@@ -478,9 +479,48 @@ struct AppNotice: Identifiable, Equatable, Sendable {
         albumSort = sort; LibraryPreferences.setSort(sort)
         await filterGenre(genre)
     }
-    func search(_ value: String) async throws -> SearchResults? {
+    /// The search answers from the copy, without a pause while typing.
+    var searchesCopy: Bool { !offlineMode && client != nil && localLibrary.search != nil }
+    /// One letter is enough where nobody has to be asked.
+    var shortestSearch: Int { searchesCopy ? 1 : 2 }
+    /// Hits per group.
+    nonisolated static let searchLimit = 25
+    /// Names from the copy; nil without one.
+    func searchCopy(_ value: String) async throws -> SearchResults? {
+        guard searchesCopy, let reader = localLibrary.search else { return nil }
+        let started = ContinuousClock.now
+        // Short texts are a look into an index and say nothing. A search counts
+        // once: cut short by the next letter, it says only that it takes longer.
+        func measure(complete: Bool) {
+            if !value.isEmpty, !LibraryReader.isShort(value) { localLibrary.searched(in: ContinuousClock.now - started, complete: complete) }
+        }
+        let found: SearchResults
+        do { found = try await Self.search(reader, value) }
+        catch is CancellationError { measure(complete: false); throw CancellationError() }
+        catch let error as SQLiteError { localLibrary.readingFailed(error, of: reader); return nil }
+        measure(complete: true)
+        // Another letter or another copy came meanwhile.
+        try Task.checkCancellation()
+        guard reader === localLibrary.search else { return try await searchCopy(value) }
+        return found
+    }
+    /// Not on the main thread, and cancelled with the task that asks.
+    @concurrent private static func search(_ reader: LibraryReader, _ value: String) async throws -> SearchResults {
+        try Task.checkCancellation()
+        return try reader.search(value, limit: searchLimit)
+    }
+    /// For a page that shows one kind of hits: from the copy at once, from the
+    /// server after a pause while typing. Short texts ask the server, because
+    /// "JJ" should also bring the tracks of an artist of that name.
+    func search(_ value: String, pause: Duration = .zero) async throws -> SearchResults? {
+        if !LibraryReader.isShort(value), let found = try await searchCopy(value), !found.namesNothing { return found }
+        if pause > .zero { try await Task.sleep(for: pause) }
+        return try await searchServer(value)
+    }
+    /// The server's search, which also looks into lyrics.
+    func searchServer(_ value: String) async throws -> SearchResults? {
         guard let client, value.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 else { return nil }
-        let result: SearchResults = try await client.get("/library/search", query: [.init(name: "q", value: value), .init(name: "limit", value: "25")])
+        let result: SearchResults = try await client.get("/library/search", query: [.init(name: "q", value: value), .init(name: "limit", value: String(Self.searchLimit))])
         try Task.checkCancellation()
         guard self.client === client else { throw CancellationError() }
         return result

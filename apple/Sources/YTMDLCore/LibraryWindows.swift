@@ -37,14 +37,22 @@ extension LibraryQuery {
         if let year { items.append(.init(name: "year", value: String(year))) }
         if let releaseType { items.append(.init(name: "release_type", value: releaseType)) }
         if let lyricsState { items.append(.init(name: "lyrics_state", value: lyricsState)) }
+        if !text.isEmpty { items.append(.init(name: "q", value: text)) }
         if inLibrary { items.append(.init(name: "in_library", value: "true")) }
         return items
     }
     /// The albums as the library page shows them. `genre` is the app's value:
     /// empty for all, "__none__" for albums without one.
-    public static func albums(sort: LibraryAlbumSort, genre: String) -> LibraryQuery {
-        LibraryQuery(.releases, sort: LibrarySort(rawValue: sort.rawValue) ?? .recent, descending: sort.order == "desc",
+    public static func albums(sort: LibraryAlbumSort, genre: String, text: String = "") -> LibraryQuery {
+        var query = LibraryQuery(.releases, sort: LibrarySort(rawValue: sort.rawValue) ?? .recent, descending: sort.order == "desc",
                      genre: genre.isEmpty ? nil : genre == "__none__" ? .missing : .named(genre))
+        query.text = text
+        return query
+    }
+    public static func artists(text: String = "") -> LibraryQuery {
+        var query = LibraryQuery(.artists, sort: .name)
+        query.text = text
+        return query
     }
 }
 

@@ -446,7 +446,12 @@ class Handler(BaseHTTPRequestHandler):
             artist = ARTIST_NAMES.get(path.split('/')[-2], '')
             return self.response([t | {'play_count':9-i, 'last_played_at':'2026-11-20T10:00:00Z'} for i,t in enumerate(t for t in TRACKS if artist in t['artists'])])
         if path.endswith('/library/search'):
-            result = {'artists':ARTISTS[:2],'releases':RELEASES[:2],'tracks':TRACKS[:2]}
+            # By name, like the real server and the copy on the device.
+            text = query.get('q', [''])[0].strip()
+            named = lambda items, name: [i for i in items if text and matches(name(i), text)]
+            result = {'artists': named(ARTISTS, lambda a: a['name']),
+                      'releases': named(RELEASES, lambda r: ' '.join([r['title'], *r['artists']])),
+                      'tracks': named(TRACKS, lambda t: ' '.join([t['title'], t['album'], *t['artists']]))}
             if not self.old: result['lyrics'] = lyrics_hits(query.get('q', [''])[0])
             return self.response(result)
         if '/library/releases/' in path:

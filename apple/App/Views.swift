@@ -2125,10 +2125,16 @@ struct SearchView: View {
         .navigationTitle("Suche")
         .measured("search-" + query, when: results != nil)
         .task(id: query) {
-            results = nil; failure = nil; busy = query.count >= 2
+            failure = nil
             do {
+                // With a copy, the hits follow every letter in place.
+                if let found = try await model.searchCopy(query) {
+                    results = query.isEmpty ? nil : found
+                    guard found.namesNothing, query.count >= 2 else { busy = false; return }
+                }
+                results = nil; busy = query.count >= 2
                 try await Task.sleep(for: .milliseconds(300))
-                let result = try await model.search(query)
+                let result = try await model.searchServer(query)
                 try Task.checkCancellation(); results = result; busy = false
             } catch is CancellationError { }
             catch { if !Task.isCancelled { failure = "Die Suche konnte nicht geladen werden. Bitte Verbindung prüfen und erneut suchen."; busy = false } }

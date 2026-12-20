@@ -171,11 +171,13 @@ private final class ChangesProtocol: URLProtocol, @unchecked Sendable {
         let library = LocalLibrary(root: root, constrained: { false })
         library.update(client: try client(), userID: "u", available: true)
         await wait(library) { library.phase == .ready }
+        var told = 0
+        library.onNewContent = { told += 1 }
         let revision = library.revision
         ChangesProtocol.set { $0.failsAfterAPage = true }
         library.sync()
         await wait(library) { if case .failed = library.phase { true } else { false } }
-        #expect(library.revision == revision + 1 && library.info?.tracks == 3)
+        #expect(library.revision == revision + 1 && told == 1 && library.info?.tracks == 3)
     }
     @Test func aServerWithoutTheFeatureLeavesNoCopyOfAnotherAccount() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
