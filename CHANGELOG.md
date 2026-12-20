@@ -1,5 +1,46 @@
 # Changelog
 
+## 1.15.0 — 2026-12-19
+
+Stable release of what v1.15.0-rc.1 to v1.15.0-rc.3 brought: hardening of sign-in, roles, HTTP answers, containers and the build; a library of 250,000 tracks that opens, sorts and searches without waiting; and the web app on phones, tablets and with large text, with one set of words for downloads, albums and lyrics. The code is that of v1.15.0-rc.3; only the version number changed.
+
+### Changes
+
+- **Hardening (v1.15.0-rc.1):** the first administrator needs the setup token from the server log (`ytmdlctl setup-token`). Plain users change only their own download jobs and may have at most 50 waiting ones (*Wartende Aufträge pro Benutzer*). Device sign-ins are limited per source and are confirmed with the last four characters of the code. The web app and the API are served with an enforced Content Security Policy, HSTS can be switched on, and `/api/v1/health` names version and checks only with a session. The shipped Compose files run every container read-only, without capabilities they do not need and with `no-new-privileges`. Go 1.26.12 and golang.org/x/net 0.64.0 fix 19 known vulnerabilities; govulncheck and Dependabot run regularly.
+- **Large libraries (v1.15.0-rc.2):** lists, sorting and search read index tables, so 250,000 tracks, 30,000 albums and 2,500 artists open and search without waiting. Small covers are kept on the server. Case, accents, a leading “The” and, for artists, an article such as “Die” no longer count in the order.
+- **Web app (v1.15.0-rc.3):** phones, narrow track lists, tablets and 125 percent text size keep every control reachable; the library search is readable; *Für dich* is grouped. The interface says *Download*, *Auftrag*, *Titel*, *Album* and *Songtext* consistently. The backend image installs Alpine's security updates when it is built.
+
+The details of each step are in the sections of the three release candidates below.
+
+### Before you update from v1.14.1
+
+- The update migrates the database from schema 25 to schema 29 at the first start. Keep a verified backup: going back to v1.14.1 needs it. The first start takes longer than usual while the index tables are filled (about 15 seconds with 250,000 tracks on the test machine); do not stop the container meanwhile.
+- An instance without an account needs the setup token from the server log for its first administrator. Scripts that call `POST /api/v1/auth/setup` must send it as `setup_token`.
+- Jobs that plain users queued before the update have no owner, so only administrators can change them.
+- Behind a reverse proxy, `MUSICDL_TRUSTED_PROXIES` (two-image layout: `NGINX_TRUSTED_PROXIES`) must name that proxy.
+- Monitors that read `version` from `/api/v1/health` without signing in get only `status` and `checks.database`; container health checks keep working.
+- If you take the new Compose files and `MUSICDL_STAGING_DIR` or `YTDM_TEMP_DIR` points below `/tmp`, move it below `/data` first; `/tmp` becomes a 256 MiB tmpfs.
+- Lists and search results come in a new order, also in existing clients.
+
+The complete notes are under *Before you update* of v1.15.0-rc.1 and v1.15.0-rc.2.
+
+### Upgrade from v1.14.1 or a release candidate
+
+Use the checksum-verified v1.15.0 CLI and Compose files from this release. Preserve
+private configuration, proxy settings, mounts, cookies and the database volume.
+Run `ytmdlctl update --channel stable --target 1.15.0 --dry-run` before
+`ytmdlctl update --channel stable --target 1.15.0`; an installation on the
+development channel names the stable channel for this step. With the single image,
+take a database backup, set the image tag to `1.15.0` (or keep `latest`, `1.15` or
+`1`) and recreate the stack. Coming from v1.15.0-rc.2 or v1.15.0-rc.3 the database
+is already at schema 29 and no migration runs; from v1.15.0-rc.1 the step to
+schema 29 needs a verified backup. The release qualifies
+v0.28.1, v1.0.0, v1.1.1, v1.2.0, v1.3.0, v1.4.0, v1.4.1, v1.5.0, v1.6.0,
+v1.6.1, v1.7.0, v1.7.1, v1.7.2, v1.8.0, v1.9.0, v1.10.0, v1.10.1, v1.11.0, v1.11.1,
+v1.11.2, v1.11.3, v1.11.4, v1.12.0, v1.12.1, v1.12.2, v1.13.0, v1.13.1, v1.14.0 and v1.14.1
+sources with Docker and rootless Podman. Protect the media separately; the database
+dump does not contain music files.
+
 ## 1.15.0-rc.3 — 2026-12-19
 
 Third release candidate for the development channel: the web app on phones, tablets and with large text, and one set of words for downloads, albums and lyrics. The server's code and the database are unchanged; the backend image gets Alpine's security updates.
