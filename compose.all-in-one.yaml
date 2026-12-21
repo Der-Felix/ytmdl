@@ -19,7 +19,7 @@ name: ${YTMDL_PROJECT_NAME:-ytmdl}
 
 services:
   db:
-    image: docker.io/library/postgres:18-alpine@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873
+    image: docker.io/library/postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     container_name: ${YTMDL_PROJECT_NAME:-ytmdl}-db
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-ytmdl}
