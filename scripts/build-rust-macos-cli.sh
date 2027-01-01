@@ -18,7 +18,7 @@ for arch in arm64 amd64; do
     --target-dir rust/cli/target --target "$target"
   file="$out/ytmdlctl-darwin-$arch"
   install -m 755 "rust/cli/target/$target/release/ytmdlctl" "$file"
-  lipo -verify_arch "$cpu" "$file"
+  lipo "$file" -verify_arch "$cpu"
   if [ "$(uname -m)" = "$cpu" ]; then
     "$file" version | grep -Fx "ytmdlctl version: $YTMDLCTL_VERSION"
   fi
