@@ -75,16 +75,16 @@ def check_jobs(port, go, sql, admin, reader):
     if port != go:
         import time
 
-        sql(
-            "SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype='advisory' AND classid=192701 AND objid=1"
-        )
+        # Match require_listener and wait for the old session to actually exit.
+        # With no timeout pg_terminate_backend only reports signal delivery.
+        listener = """SELECT pid FROM pg_locks WHERE locktype='advisory'
+            AND database=(SELECT oid FROM pg_database WHERE datname=current_database())
+            AND classid=192701 AND objid=1 AND objsubid=2 AND mode='ShareLock' AND granted"""
+        old_pid = int(sql(listener))
+        assert sql(f"SELECT pg_terminate_backend({old_pid}, 5000)") == b"t"
         for _ in range(100):
-            if (
-                sql(
-                    "SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND classid=192701 AND objid=1"
-                ).strip()
-                == b"1"
-            ):
+            current = sql(listener)
+            if current and int(current) != old_pid:
                 break
             time.sleep(0.05)
         else:
