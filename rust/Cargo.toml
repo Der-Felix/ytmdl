@@ -1,0 +1,13 @@
+[package]
+name = "ytmdl-server"
+version = "2.0.0-dev.1"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "time"] }
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "postgres"] }
+uuid = { version = "1", features = ["v4"] }

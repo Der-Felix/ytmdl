@@ -1,0 +1,14 @@
+{
+  "schema": "rust-anything/app-cases@1",
+  "name": "app",
+  "run": [
+    "./rust/tests/original.sh"
+  ],
+  "timeout_secs": 12,
+  "http": {},
+  "recorded": [
+    "anonymous",
+    "essential",
+    "status"
+  ]
+}
