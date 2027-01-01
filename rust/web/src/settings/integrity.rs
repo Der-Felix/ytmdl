@@ -131,7 +131,7 @@ pub fn Integrity() -> Html {
                             </div>
                             if status == "running" {
                                 <p class="muted">{format!("Prüfe Dateien... {} / {}", number(scanned), if total > 0.0 { number(total) } else { "?".into() })}</p>
-                                { progress("Fortschritt des Audits", (total > 0.0).then(|| scanned / total * 100.0)) }
+                                { progress("Fortschritt des Audits", if total > 0.0 { Some(scanned / total * 100.0) } else { None }) }
                             }
                             if !audit.is_null() {
                                 <dl class="st-figures">

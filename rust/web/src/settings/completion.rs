@@ -293,7 +293,7 @@ pub fn CompleteReleases() -> Html {
                         View::Scanning => html! {
                             <>
                                 <p class="muted">{"Prüft Alben … "}{if total > 0.0 { format!("{} / {}", number(done), number(total)) } else { "Wird ermittelt".into() }}</p>
-                                { progress("Fortschritt der Prüfung", (total > 0.0).then(|| done / total * 100.0)) }
+                                { progress("Fortschritt der Prüfung", if total > 0.0 { Some(done / total * 100.0) } else { None }) }
                             </>
                         },
                         View::Failed => {
