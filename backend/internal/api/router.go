@@ -145,6 +145,7 @@ func NewRouter(opts RouterOptions) (http.Handler, error) {
 			authed.Route("/subscriptions", func(subs chi.Router) {
 				subs.Get("/", h.ListSubscriptions)
 				subs.Get("/export", h.ExportSubscriptions)
+				subs.Get("/runtime/snapshot", h.SubscriptionRuntime)
 				subs.Get("/{id}", h.GetSubscription)
 
 				// Subscriptions are shared by every account and decide what the
@@ -166,6 +167,8 @@ func NewRouter(opts RouterOptions) (http.Handler, error) {
 			authed.Route("/jobs", func(jobs chi.Router) {
 				jobs.Get("/", h.ListJobs)
 				jobs.Get("/summary", h.JobQueueSummary)
+				jobs.Get("/runtime/snapshot", h.JobRuntime)
+				jobs.Get("/runtime/admission", h.JobAdmission)
 				jobs.Get("/{id}", h.GetJob)
 
 				// Every job is readable by every account. Changes pass
@@ -245,6 +248,7 @@ func NewRouter(opts RouterOptions) (http.Handler, error) {
 
 			authed.Route("/library", func(library chi.Router) {
 				library.Get("/stats", h.LibraryStats)
+				library.Get("/runtime/scan-health", h.LibraryScanHealth)
 				library.Get("/genres", h.LibraryGenres)
 				library.Get("/duplicates", h.DuplicateGroups)
 				library.Get("/radio", h.LocalRadio)

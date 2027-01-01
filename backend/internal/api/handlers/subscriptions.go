@@ -87,18 +87,7 @@ func (h *Handlers) Subscribe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var (
-		defaultAutoDownload bool
-		defaultPriority     jobs.Priority
-		defaultFilter       music.ReleaseFilter
-	)
-	if h.deps.Settings != nil {
-		defaultAutoDownload, defaultPriority, defaultFilter = h.deps.Settings.GetSubscriptionDefaults()
-	} else {
-		defaultAutoDownload = false
-		defaultPriority = jobs.PriorityLow
-		defaultFilter = music.DefaultReleaseFilter()
-	}
+	defaultAutoDownload, defaultPriority, defaultFilter := h.subscriptionDefaults()
 
 	req := subscriptions.NewSubscription{
 		Provider:           body.Provider,
@@ -298,4 +287,31 @@ func (h *Handlers) MatchSubscriptionNames(w http.ResponseWriter, r *http.Request
 		return
 	}
 	response.Data(w, http.StatusOK, result)
+}
+
+// SubscriptionRuntime is an authenticated bridge until the scheduler moves to Rust.
+func (h *Handlers) SubscriptionRuntime(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if h.deps.Subscriptions == nil {
+		response.Fail(w, r, apperr.CodeInternal, "Subscriptions are not available.")
+		return
+	}
+	global, active := h.deps.Subscriptions.RuntimeSnapshot()
+	data := map[string]any{"include_appearances": global, "active": active}
+	data["metadata_names"] = h.deps.Subscriptions.MetadataNames()
+	auto, priority, filter := h.subscriptionDefaults()
+	data["defaults"] = map[string]any{"auto_download": auto, "download_priority": priority, "release_filter": filter}
+	if id := r.URL.Query().Get("id"); id != "" {
+		if result := h.deps.Subscriptions.LastResult(id); result != nil {
+			data["last_result"] = result
+		}
+	}
+	response.OK(w, r, data)
+}
+
+func (h *Handlers) subscriptionDefaults() (bool, jobs.Priority, music.ReleaseFilter) {
+	if h.deps.Settings != nil {
+		return h.deps.Settings.GetSubscriptionDefaults()
+	}
+	return false, jobs.PriorityLow, music.DefaultReleaseFilter()
 }

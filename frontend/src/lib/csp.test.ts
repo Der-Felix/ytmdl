@@ -44,7 +44,7 @@ describe('Content-Security-Policy', () => {
     const policy = documentPolicy()
     expect(policy).not.toContain("'unsafe-inline'")
     expect(policy).not.toContain("'unsafe-eval'")
-    expect(directive(policy, 'script-src')).toEqual(["'self'"])
+    expect(directive(policy, 'script-src')).toEqual(["'self'", "'wasm-unsafe-eval'"])
     // Some installations are reached over plain HTTP in the LAN.
     expect(policy).not.toContain('upgrade-insecure-requests')
   })

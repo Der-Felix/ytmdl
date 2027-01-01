@@ -306,3 +306,15 @@ func (h *Handlers) DeleteJobHistory(w http.ResponseWriter, r *http.Request) {
 		"deleted_items": deletedItems,
 	})
 }
+
+// JobRuntime keeps the worker state local to the dispatcher during migration.
+func (h *Handlers) JobRuntime(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	response.OK(w, r, h.deps.Jobs.RuntimeSnapshot(r.Context()))
+}
+
+// JobAdmission supplies the current dispatcher configuration for the Rust writer.
+func (h *Handlers) JobAdmission(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	response.OK(w, r, h.deps.Jobs.Admission())
+}

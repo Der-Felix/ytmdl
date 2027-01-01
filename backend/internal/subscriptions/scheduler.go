@@ -22,7 +22,8 @@ const defaultBatchSize = 25
 
 // SchedulerOptions configures the periodic sync.
 type SchedulerOptions struct {
-	Service *Service
+	FollowDue func(context.Context, func(string)) error
+	Service   *Service
 	// Interval is how often due subscriptions are looked for.
 	Interval time.Duration
 	// BatchSize bounds one tick.
@@ -35,6 +36,7 @@ type SchedulerOptions struct {
 // It contains no synchronisation logic of its own: it selects what is due and
 // hands each subscription to the same Service.Sync a manual "check now" uses.
 type Scheduler struct {
+	followDue func(context.Context, func(string)) error
 	service   *Service
 	interval  time.Duration
 	batchSize int
@@ -64,7 +66,8 @@ func NewScheduler(opts SchedulerOptions) (*Scheduler, error) {
 		logger = slog.Default()
 	}
 	return &Scheduler{
-		service: opts.Service, interval: interval,
+		followDue: opts.FollowDue,
+		service:   opts.Service, interval: interval,
 		batchSize: batchSize, logger: logger,
 	}, nil
 }
@@ -108,6 +111,25 @@ func (s *Scheduler) Stop() {
 
 // run is the periodic loop.
 func (s *Scheduler) run(ctx context.Context) {
+	if s.followDue != nil {
+		for ctx.Err() == nil {
+			_ = s.followDue(ctx, func(id string) {
+				if _, err := s.service.Sync(ctx, id); err != nil && ctx.Err() == nil {
+					s.logger.Warn("scheduled sync did not finish", logging.KeyErrorCode, string(apperr.CodeOf(err)))
+				}
+			})
+			if ctx.Err() != nil {
+				return
+			}
+			s.logger.Warn("scheduled sync listener disconnected, reconnecting")
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(time.Second):
+			}
+		}
+		return
+	}
 	ticker := time.NewTicker(s.interval)
 	defer ticker.Stop()
 

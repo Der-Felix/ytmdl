@@ -168,7 +168,7 @@ func (r *Subscriptions) List(ctx context.Context, filter subscriptions.ListFilte
 		FROM artist_subscriptions
 		WHERE ($1::text = '' OR provider = $1)
 		  AND ($2::text = '' OR artist_source_id = $2)
-		ORDER BY artist_name, provider LIMIT $3 OFFSET $4`,
+		ORDER BY artist_name, provider, id LIMIT $3 OFFSET $4`,
 		filter.Provider, filter.ArtistSourceID,
 		clampLimit(filter.Limit, 100, 500), clampOffset(filter.Offset))
 	if err != nil {
@@ -183,7 +183,7 @@ func (r *Subscriptions) List(ctx context.Context, filter subscriptions.ListFilte
 func (r *Subscriptions) ListAll(ctx context.Context) ([]subscriptions.Subscription, error) {
 	rows, err := r.db.QueryContext(ctx, `SELECT `+subscriptionColumns+`
 		FROM artist_subscriptions
-		ORDER BY artist_name, provider`)
+		ORDER BY artist_name, provider, id`)
 	if err != nil {
 		return nil, wrapDB("list all subscriptions", err)
 	}

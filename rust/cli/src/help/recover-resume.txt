@@ -1,0 +1,4 @@
+Usage of recover resume:
+  -y	automatically confirm prompt
+  -yes
+    	automatically confirm prompt

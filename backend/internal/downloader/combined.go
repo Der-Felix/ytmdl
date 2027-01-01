@@ -130,14 +130,7 @@ func (b *transferBudget) classify(parent context.Context, err error) error {
 // and any attached picture; the cover the library wants is embedded later by
 // the ordinary tagging step.
 func (d *YTDLPDownloader) extractAudio(ctx context.Context, source, target string) error {
-	return d.ffmpeg.Run(ctx, apperr.CodeDownloadFailed,
-		"-i", source,
-		"-vn",
-		"-map", "0:a:0",
-		"-c:a", "copy",
-		"-map_metadata", "-1",
-		target,
-	)
+	return d.remux(ctx, source, target)
 }
 
 // combinedExtension decides the container the extracted audio is written to.

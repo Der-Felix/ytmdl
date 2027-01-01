@@ -1,0 +1,1 @@
+NOT EXISTS(SELECT 1 FROM excluded_artists xa WHERE xa.artist_id=t.artist_id) AND NOT EXISTS(SELECT 1 FROM excluded_recordings xr WHERE xr.artist_id=COALESCE(t.artist_id,'') AND xr.title_key=lower(btrim(t.title)))

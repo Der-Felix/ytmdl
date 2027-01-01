@@ -1,0 +1,25 @@
+Usage of reconcile-artists:
+  -apply
+    	execute proved duplicate reconciliation
+  -backup-dir string
+    	custom backup destination directory (defaults to backups/)
+  -base-url string
+    	frontend base URL
+  -db-url string
+    	direct PostgreSQL connection URL (optional, bypasses container engine)
+  -dry-run
+    	perform read-only simulation without writing changes
+  -engine string
+    	container engine to use (docker or podman)
+  -f string
+    	compose file to use (shorthand)
+  -file string
+    	compose file to use
+  -project-dir string
+    	project root directory
+  -v	show detailed candidate artist information (shorthand)
+  -verbose
+    	show detailed candidate artist information
+  -y	automatically confirm prompt without asking (shorthand)
+  -yes
+    	automatically confirm prompt without asking

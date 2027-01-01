@@ -1,0 +1,59 @@
+# A fresh local v2 installation, separate from the v1 volumes.
+name: ytmdl-v2
+services:
+  db:
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    environment:
+      YTMDL_V2_DB_PASSWORD: ${YTMDL_V2_DB_PASSWORD:?set a random hex password}
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        export POSTGRES_PASSWORD="$$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+        exec docker-entrypoint.sh postgres
+    volumes:
+      - database:/var/lib/postgresql
+      - ./rust/docker/init.sh:/docker-entrypoint-initdb.d/01-ytmdl.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "ytmdl", "-d", "ytmdl"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  server:
+    image: ${YTMDL_V2_IMAGE:-ytmdl-rust:local}
+    build:
+      context: .
+      dockerfile: Containerfile.rust
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${YTMDL_V2_PORT:-18080}:8080"
+    environment:
+      MUSICDL_DATABASE_URL: postgresql://ytmdl:${YTMDL_V2_DB_PASSWORD:?set a random hex password}@db/ytmdl?sslmode=disable
+      YTMDL_RUST_MIGRATE: "1"
+      YTMDL_SETUP_TOKEN_FILE: /data/setup-token
+      MUSICDL_UPDATE_CHECKS_ENABLED: "false"
+      MUSICDL_SUBSCRIPTIONS_ENABLED: "${YTMDL_V2_SUBSCRIPTIONS:-true}"
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        umask 077
+        if [ ! -s /data/setup-token ]; then
+          head -c 20 /dev/urandom | od -An -tx1 | tr -d ' \n' > /data/setup-token.tmp
+          mv /data/setup-token.tmp /data/setup-token
+        fi
+        exec ytmdl-server serve
+    stop_grace_period: 2m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - state:/data
+      - library:/music
+      - staging:/staging
+volumes:
+  database:
+  state:
+  library:
+  staging:

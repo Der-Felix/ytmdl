@@ -1,0 +1,166 @@
+name: Rust v2 release candidate
+
+# Tests the Rust server, CLI and web application and builds the v2 release
+# files for Linux amd64 and arm64 as workflow artifacts. Manual start only,
+# read-only token: nothing is pushed to a registry, tagged or released. The Go
+# release in release.yml stays the published one until v2 is accepted.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    # Pinned for the same reason as in ci.yml.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@f111f3307d8850f501ac008e886eec1fd1932a34 # v5.3.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - uses: oven-sh/setup-bun@4bc047ad259df6fc24a6c9b0f9a0cb08cf17fbe5 # v2.0.1
+      # The suites start their own socket-only clusters and need the server
+      # programs and pg_config, not only the client tools.
+      - name: Install audio and PostgreSQL 18 tools
+        timeout-minutes: 8
+        run: |
+          apt_bounded() {
+            sudo apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=2 "$@"
+          }
+          apt_bounded update -qq
+          apt_bounded install -y -qq --no-install-recommends postgresql-18 postgresql-client-18 ffmpeg libchromaprint-tools
+          echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
+      - name: Install the Rust toolchain and test tools
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
+          rustup default stable
+          cargo install wasm-bindgen-cli --version 0.2.132 --locked
+          # Replays the recorded HTTP cases against Go and Rust.
+          npm install --global rust-anything@6.5.0
+      - name: Prepare the isolated browsers
+        working-directory: scripts/browser
+        run: |
+          bun install --frozen-lockfile
+          bunx playwright install --with-deps chromium firefox webkit
+      - name: Server, migrations and comparison with Go
+        run: rust/tests/local.sh
+      - name: CLI and comparison with Go
+        run: rust/tests/cli.sh
+      - name: Web application in the browser
+        run: rust/tests/web.sh
+
+  audit:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      # Vulnerabilities fail the job; unmaintained crates are only listed.
+      - name: Check all three lockfiles against the RustSec database
+        run: |
+          cargo install cargo-audit --version 0.22.2 --locked
+          for lockfile in rust/Cargo.lock rust/cli/Cargo.lock rust/web/Cargo.lock; do
+            cargo audit --file "$lockfile"
+          done
+
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Native runners: the smoke test runs the real code, not an emulation.
+        include:
+          - arch: amd64
+            runner: ubuntu-26.04
+            trivy: 64bit
+            trivy_sha256: c6e65abddb348e25f10549df887045629cf28cc72453cd1c63acb717316b3f3f
+          - arch: arm64
+            runner: ubuntu-26.04-arm
+            trivy: ARM64
+            trivy_sha256: a1ee9f6ffb7d112b64ff726a2a0717c21175c1114361391f4a132956751a13b3
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Build the image archive and the CLI
+        run: |
+          scripts/build-rust-release.sh "$ARCH"
+          # The musl binary has to run on a glibc host as well.
+          "dist/rust/ytmdlctl-linux-$ARCH" version
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' rust/Cargo.toml | head -n 1)"
+          echo "YTMDL_V2_IMAGE=ytmdl-rust:${version}-${ARCH}" >> "$GITHUB_ENV"
+      - name: Smoke-test the archived image with a disposable database
+        run: |
+          docker image rm "$YTMDL_V2_IMAGE"
+          docker load --input dist/rust/ytmdl-rust-*-"linux-$ARCH.tar.gz"
+          python3 rust/tests/container.py
+      - name: Scan and inventory the image
+        env:
+          TRIVY_PLATFORM: ${{ matrix.trivy }}
+          TRIVY_SHA256: ${{ matrix.trivy_sha256 }}
+        run: |
+          curl -fsSL --connect-timeout 15 --max-time 120 --retry 2 \
+            "https://github.com/aquasecurity/trivy/releases/download/v0.75.0/trivy_0.75.0_Linux-${TRIVY_PLATFORM}.tar.gz" \
+            -o "$RUNNER_TEMP/trivy.tar.gz"
+          echo "$TRIVY_SHA256  $RUNNER_TEMP/trivy.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/trivy.tar.gz" -C "$RUNNER_TEMP" trivy
+          python3 scripts/scan-release-images.py --trivy "$RUNNER_TEMP/trivy" \
+            --rust "$YTMDL_V2_IMAGE" --platform "linux/$ARCH" --output dist/rust
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rust-v2-${{ matrix.arch }}
+          path: dist/rust/
+          if-no-files-found: error
+          retention-days: 3
+
+  macos-cli:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - run: |
+          rustup toolchain install stable --profile minimal --target aarch64-apple-darwin,x86_64-apple-darwin
+          scripts/build-rust-macos-cli.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rust-v2-macos
+          path: dist/rust-macos/
+          if-no-files-found: error
+          retention-days: 3
+
+  # Only exists when every gate passed: this artifact is the release candidate.
+  bundle:
+    needs: [tests, audit, package, macos-cli]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: rust-v2-*
+          path: parts
+      - name: Verify Linux and macOS binaries and write the common checksums
+        run: scripts/bundle-rust-candidate.sh parts bundle
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rust-v2-release-candidate
+          path: bundle/
+          if-no-files-found: error
+          retention-days: 14

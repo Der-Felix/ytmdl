@@ -1,0 +1,11 @@
+Usage: ytmdlctl recover <action> [flags]
+
+Manage recovery operations for failed or interrupted schema migrations.
+
+Actions:
+  status   Inspect current deployment state, schema, backups, and suggested action
+  resume   Complete target version deployment when DB schema was successfully migrated
+  restore  Destructively restore Schema 8 database from pre-migration backup
+
+Flags for 'resume' and 'restore':
+  -y, --yes    Automatically confirm prompt without asking

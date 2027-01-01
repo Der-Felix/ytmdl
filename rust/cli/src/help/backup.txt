@@ -1,0 +1,9 @@
+Usage of backup:
+  -backup-dir string
+    	custom backup destination directory
+  -engine string
+    	container engine to use (docker or podman)
+  -f string
+    	compose file to use (shorthand)
+  -file string
+    	compose file to use

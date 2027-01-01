@@ -1,0 +1,1 @@
+cand AS (SELECT f.track_id AS id,0::float8 AS weight FROM favorite_tracks f WHERE f.user_id=$1 ORDER BY encode(sha256(convert_to(jsonb_build_array($2::text,f.track_id)::text,'UTF8')),'hex') LIMIT 2000)

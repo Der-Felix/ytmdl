@@ -990,6 +990,12 @@ func (m *Manager) Resume(ctx context.Context, id string) (*Job, error) {
 	if err != nil {
 		return nil, err
 	}
+	m.resumed(ctx, job)
+	return job, nil
+}
+
+func (m *Manager) resumed(ctx context.Context, job *Job) {
+	id := job.ID
 	pausedVal := false
 	m.broker.Publish(Event{
 		Type: EventJobResumed, JobID: id, Status: job.Status, Label: job.Label, Paused: &pausedVal,
@@ -1007,7 +1013,6 @@ func (m *Manager) Resume(ctx context.Context, id string) (*Job, error) {
 	}
 
 	m.signal()
-	return job, nil
 }
 
 // RetryFailed requeues all failed items of a job.
@@ -1157,22 +1162,13 @@ func (m *Manager) GetQueueSummary(ctx context.Context) (*QueueSummary, error) {
 		nextJobs = []NextUpJob{}
 	}
 
-	activeWorkers := make([]ActiveWorkerPreview, 0)
-	if m.workers != nil {
-		activeWorkers = m.workers.List()
-	}
-
-	storageHealthy := true
-	if m.library != nil && m.library.Guard() != nil && !m.allowOfflineStaging.Load() {
-		storageHealthy = m.library.Guard().CheckHealth(ctx, false).Status == storage.HealthHealthy
-	}
-
-	isPaused := m.QueuePaused()
+	runtime := m.RuntimeSnapshot(ctx)
+	activeWorkers, storageHealthy, isPaused := runtime.Workers, runtime.Healthy, runtime.Paused
 	var etaSec *int64
 	var confidence, etaText string
 	var throughput float64
 
-	pauses := m.providerPauseViews(ctx)
+	pauses := runtime.Pauses
 
 	if isPaused {
 		confidence = "paused"
@@ -1193,7 +1189,7 @@ func (m *Manager) GetQueueSummary(ctx context.Context) (*QueueSummary, error) {
 		if len(pauses) > 0 && storageHealthy && counts.RunnableItems > 0 {
 			etaSec, throughput = nil, 0
 			confidence = "provider_paused"
-			etaText = providerPauseETAText(pauses[0], m.displayLocation(), m.now())
+			etaText = runtime.PauseText
 		}
 	}
 
@@ -1234,3 +1230,33 @@ func (m *Manager) displayLocation() *time.Location {
 }
 
 func ptr[T any](value T) *T { return &value }
+
+// QueueRuntime exposes only state held by the scheduler process.
+type QueueRuntime struct {
+	Workers      []ActiveWorkerPreview `json:"current"`
+	Healthy      bool                  `json:"storage_healthy"`
+	Paused       bool                  `json:"paused"`
+	Pauses       []ProviderPause       `json:"provider_pauses"`
+	PauseText    string                `json:"pause_text"`
+	BlockedCodes []string              `json:"blocked_codes"`
+}
+
+func (m *Manager) RuntimeSnapshot(ctx context.Context) QueueRuntime {
+	activeWorkers := make([]ActiveWorkerPreview, 0)
+	if m.workers != nil {
+		activeWorkers = m.workers.List()
+	}
+
+	storageHealthy := true
+	if m.library != nil && m.library.Guard() != nil && !m.allowOfflineStaging.Load() {
+		storageHealthy = m.library.Guard().CheckHealth(ctx, false).Status == storage.HealthHealthy
+	}
+
+	isPaused := m.QueuePaused()
+	pauses := m.providerPauseViews(ctx)
+	text := ""
+	if len(pauses) > 0 {
+		text = providerPauseETAText(pauses[0], m.displayLocation(), m.now())
+	}
+	return QueueRuntime{Workers: activeWorkers, Healthy: storageHealthy, Paused: isPaused, Pauses: pauses, PauseText: text, BlockedCodes: BlockedFailureFilter().Codes}
+}

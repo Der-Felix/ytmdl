@@ -333,8 +333,13 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 	if err := s.store.Delete(ctx, id); err != nil {
 		return err
 	}
-	s.lastResults.Delete(id)
+	s.ForgetReport(id)
 	return nil
+}
+
+// ForgetReport evicts the cached sync result after a committed deletion.
+func (s *Service) ForgetReport(id string) {
+	s.lastResults.Delete(id)
 }
 
 // Export produces a portable versioned snapshot of all artist subscriptions.
@@ -1122,4 +1127,26 @@ func (s *Service) publish(event jobs.Event) {
 		return
 	}
 	s.broker.Publish(event)
+}
+
+// RuntimeSnapshot supplies transient scheduler state to the local Rust reader.
+// The reader loads the persistent rows directly from PostgreSQL.
+func (s *Service) RuntimeSnapshot() (bool, []string) {
+	active := make([]string, 0)
+	s.active.Range(func(key, _ any) bool {
+		active = append(active, key.(string))
+		return true
+	})
+	return s.globalAppearances(), active
+}
+
+// MetadataNames lists configured catalogues without probing remote providers.
+func (s *Service) MetadataNames() []string {
+	names := []string{}
+	if s.registry != nil {
+		for _, p := range s.registry.MetadataChain("") {
+			names = append(names, p.Name())
+		}
+	}
+	return names
 }

@@ -403,6 +403,7 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 	})
 
 	discographyService, err := discography.NewService(discography.Options{
+		RustBinary:          os.Getenv("YTMDL_RUST_GROUPER"),
 		Registry:            registry,
 		DurationToleranceMS: cfg.Matching.DurationToleranceMS,
 		Logger:              logger,
@@ -596,7 +597,12 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 	// about the feature.
 	var scheduler *subscriptions.Scheduler
 	if cfg.Subscriptions.Enabled {
+		var followDue func(context.Context, func(string)) error
+		if os.Getenv("YTMDL_RUST_SUBSCRIPTION_SCHEDULER") == "1" {
+			followDue = subscriptionsRepo.FollowDue
+		}
 		scheduler, err = subscriptions.NewScheduler(subscriptions.SchedulerOptions{
+			FollowDue: followDue,
 			Service:   subscriptionService,
 			Interval:  cfg.Subscriptions.CheckInterval,
 			BatchSize: cfg.Subscriptions.BatchSize,
@@ -656,17 +662,24 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 		return nil, err
 	}
 
-	libraryService.StartTrashMaintenance()
+	if os.Getenv("YTMDL_RUST_TRASH_MAINTENANCE") != "1" {
+		libraryService.StartTrashMaintenance()
+	}
 	// The lyrics search index follows the sidecars in the background.
-	libraryService.StartLyricsIndex()
+	if os.Getenv("YTMDL_RUST_LYRICS_INDEX") != "1" {
+		libraryService.StartLyricsIndex()
+	}
 	// Files written under an older naming scheme are moved to the current one
 	// in the background. It runs once per scheme and is a no-op afterwards.
-	libraryService.StartNamingMigration(libsvc.NamingMigrationOptions{
-		Enabled:       cfg.Library.AutoRename,
-		Settings:      settingsRepo,
-		StartDelay:    15 * time.Second,
-		RetryInterval: 10 * time.Minute,
-	})
+	if os.Getenv("YTMDL_RUST_NAMING") != "1" {
+		libraryService.StartNamingMigration(libsvc.NamingMigrationOptions{
+			Enabled:       cfg.Library.AutoRename,
+			Settings:      settingsRepo,
+			StartDelay:    15 * time.Second,
+			RetryInterval: 10 * time.Minute,
+		})
+	}
+
 	// Identity keys stored under an older identity scheme are carried over
 	// the same way. It is started once the wiring cannot fail any more.
 	identityMigration, err := identitymigration.New(identitymigration.Options{
@@ -767,11 +780,22 @@ func build(ctx context.Context, cfg config.Config, logger *slog.Logger) (*applic
 		return nil, err
 	}
 
-	identityMigration.Start(ctx)
+	if os.Getenv("YTMDL_RUST_JOB_CONTROLS") == "1" {
+		manager.FollowControls(func(ctx context.Context, reconnect bool, changed func(jobs.ControlChange)) error {
+			return jobsRepo.ListenControls(ctx, reconnect, changed, subscriptionService.ForgetReport, settingsService.Reload)
+		})
+	}
+	if os.Getenv("YTMDL_RUST_IDENTITIES") != "1" {
+		identityMigration.Start(ctx)
+	}
 	coverService.Start()
-	changeService := changes.New(catalogRepo, logger)
-	changeService.Start()
-	if genreBackfill != nil {
+	// Keep startup bookkeeping before any Go writes, even when Rust owns retention.
+	var changeService *changes.Service
+	if os.Getenv("YTMDL_RUST_SYNC_MAINTENANCE") != "1" {
+		changeService = changes.New(catalogRepo, logger)
+		changeService.Start()
+	}
+	if genreBackfill != nil && os.Getenv("YTMDL_RUST_GENRES") != "1" {
 		genreBackfill.Start(ctx)
 	}
 

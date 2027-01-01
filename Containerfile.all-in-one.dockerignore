@@ -37,3 +37,6 @@ backend/musicdl
 frontend/dist
 frontend/dist-ssr
 frontend/coverage
+
+# Local Rust build artifacts
+rust/target

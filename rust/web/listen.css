@@ -1,0 +1,245 @@
+/* Listening start page, mixes and one mix. Breakpoints follow the width of
+   the section, not of the window, because the navigation takes a share. */
+.listen > * + * { margin-top: 2rem }
+.listen > .listen-back + *, .listen > .error + section { margin-top: 1rem }
+.listen section { container-type: inline-size; min-width: 0 }
+.listen h1 { display: flex; align-items: center; gap: .6rem; overflow-wrap: anywhere }
+.listen h1 .listen-icon { width: 1.75rem; height: 1.75rem; color: var(--accent) }
+.listen ul { list-style: none; margin: 0; padding: 0 }
+.listen button, .listen-button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem }
+.listen-button { border: 1px solid var(--line); border-radius: .6rem; padding: .55rem 1rem; background: #242d30; color: var(--text); font-weight: 550 }
+.listen-button:hover { text-decoration: none; background: #344044 }
+.listen-button.primary { color: #0c3025; background: var(--accent) }
+.listen-button.primary:hover { background: #a8f4d6 }
+.listen-icon { width: 1.15rem; height: 1.15rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+.listen-icon:is(.i-play, .i-pause) { fill: currentColor }
+.listen-icon.i-more { stroke-width: 3 }
+.listen-icon.i-busy { animation: listen-spin .9s linear infinite }
+.listen-small { font-size: .8rem; font-variant-numeric: tabular-nums }
+.listen-title, .listen-line { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.listen-title { font-weight: 600; color: var(--text) }
+.listen-line { font-size: .85rem }
+.listen-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.listen-head p { margin-top: .35rem }
+.listen-head p span { color: var(--text) }
+.listen-section-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.75rem; margin-bottom: .5rem }
+.listen-section-head a { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.75rem; font-size: .9rem; font-weight: 550 }
+
+.listen-cover { position: relative; display: grid; place-items: center; aspect-ratio: 1; overflow: hidden; border-radius: .7rem; background: linear-gradient(135deg, #2a3538, #1c2426); color: #62757a }
+.listen-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
+.listen-cover .listen-icon { width: 34%; height: 34%; stroke-width: 1.5 }
+
+.listen-empty { display: grid; justify-items: center; gap: .6rem; padding: clamp(2.5rem, 8vw, 5rem) 1.25rem; text-align: center; background: radial-gradient(ellipse at 50% 0, #1d3a32 0, transparent 65%), var(--panel) }
+.listen-empty .muted { max-width: 34rem; text-wrap: pretty }
+.listen-empty .listen-button { margin-top: .75rem }
+.listen-empty-title { font-weight: 650; font-size: 1.05rem }
+.listen-badge { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 1rem; color: var(--accent); background: #234138; margin-bottom: .4rem }
+.listen-badge .listen-icon { width: 1.6rem; height: 1.6rem }
+.listen-failure { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; border-color: #6b3735 }
+.listen-failure .muted { overflow-wrap: anywhere }
+
+.listen-resume { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.25rem; background: linear-gradient(100deg, #1d332d, var(--panel) 60%) }
+.listen-resume > .listen-cover { width: 5.5rem; flex: none }
+.listen-resume-text { flex: 1 1 12rem; min-width: 0 }
+.listen-resume .listen-title { font-size: 1.1rem }
+.listen-resume > .listen-button { flex: 0 1 auto }
+.listen-progress { display: flex; align-items: center; gap: .75rem; max-width: 26rem; margin-top: .4rem }
+.listen-progress progress { flex: 1; min-width: 0; height: .25rem; appearance: none; border: 0; border-radius: 1rem; overflow: hidden; background: #ffffff1c }
+.listen-progress progress::-webkit-progress-bar { background: #ffffff1c }
+.listen-progress progress::-webkit-progress-value { background: var(--accent) }
+.listen-progress progress::-moz-progress-bar { background: var(--accent) }
+.listen-progress span { white-space: nowrap }
+
+/* The rows on the start page show what fits in one line. */
+.listen-mix-grid, .listen-mix-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem }
+.listen-mix-row > :nth-child(n+3) { display: none }
+.listen-release-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem }
+.listen .listen-release-row > :nth-child(n+4) { display: none }
+@container (min-width: 42rem) {
+  .listen-mix-grid, .listen-mix-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem }
+  .listen-mix-row > :nth-child(3) { display: flex }
+  .listen-release-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.25rem }
+  .listen .listen-release-row > :nth-child(4) { display: block }
+}
+@container (min-width: 62rem) {
+  .listen-mix-grid, .listen-mix-row { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+  .listen-mix-row > :nth-child(4) { display: flex }
+  .listen-release-row { grid-template-columns: repeat(6, minmax(0, 1fr)) }
+  .listen .listen-release-row > :nth-child(n+5) { display: block }
+}
+
+.listen-mix { position: relative; display: flex; flex-direction: column; padding: .6rem; transition: border-color .15s, background .15s }
+.listen-mix:hover { border-color: #4b6660; background: #1e2628 }
+.listen-mix-cover { display: block; color: var(--text) }
+.listen-mix-cover:hover { text-decoration: none }
+/* The whole card opens the mix; the play button sits above. */
+.listen-mix-cover::after { content: ""; position: absolute; inset: 0; border-radius: 1rem }
+.listen-mix-cover:focus-visible { outline: 0 }
+.listen-mix-cover:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px }
+.listen-collage { display: grid; aspect-ratio: 1; overflow: hidden; border-radius: .7rem; place-items: stretch; background: linear-gradient(140deg, #29594b, #1b2a2b) }
+.listen-collage.many { grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)) }
+.listen-collage .listen-cover { border-radius: 0; aspect-ratio: auto }
+.listen-collage > .listen-icon { width: 32%; height: 32%; place-self: center; color: var(--accent); stroke-width: 1.3 }
+.listen-mix-name { position: absolute; inset: .6rem .6rem auto; aspect-ratio: 1; display: flex; flex-direction: column; justify-content: flex-end; padding: .8rem; border-radius: .7rem; background: linear-gradient(to top, #0b1413f2 0, #0b1413b8 32%, #1d5a4744 62%, transparent 88%) }
+.listen-mix-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent); font-size: .7rem; font-weight: 650; letter-spacing: .06em; text-transform: uppercase }
+.listen-mix-name strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; font-size: clamp(.95rem, 2cqi + .35rem, 1.3rem); line-height: 1.2; letter-spacing: -.02em }
+.listen-mix > p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: .7rem .3rem .4rem; font-size: .85rem; line-height: 1.4 }
+.listen-mix-foot { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: auto; padding-left: .3rem }
+.listen .listen-round { position: relative; z-index: 1; width: 2.75rem; height: 2.75rem; padding: 0; flex: none; border-radius: 50%; box-shadow: 0 .25rem .9rem #0006 }
+.listen-round:disabled { opacity: 1 }
+
+.listen-release { position: relative; min-width: 0 }
+.listen-release > a { display: block; border-radius: .7rem }
+.listen-release .listen-cover { margin-bottom: .5rem }
+.listen-release > div { position: absolute; inset: 0 0 auto; aspect-ratio: 1; pointer-events: none }
+.listen .listen-release .listen-round { position: absolute; right: .4rem; bottom: .4rem; pointer-events: auto }
+@media (hover: hover) and (pointer: fine) {
+  .listen-release .listen-round { opacity: 0; transform: translateY(.25rem); transition: opacity .14s, transform .14s }
+  .listen-release:is(:hover, :focus-within) .listen-round, .listen-release .listen-round[aria-busy=true] { opacity: 1; transform: none }
+}
+
+.listen-history.card { padding: .4rem }
+.listen-history { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: .5rem }
+.listen-history li { position: relative; display: flex; align-items: center; gap: .8rem; min-width: 0; padding: .4rem .2rem .4rem .5rem; border-radius: .7rem }
+.listen-history li:hover { background: #ffffff0b }
+.listen-thumb { position: relative; width: 2.9rem; flex: none }
+.listen-thumb .listen-cover { border-radius: .5rem }
+.listen-thumb > .listen-icon { position: absolute; inset: 0; margin: auto; opacity: 0; filter: drop-shadow(0 1px 4px #000) }
+.listen-history li:is(:hover, :focus-within) .listen-thumb > .listen-cover { filter: brightness(.45) }
+.listen-history li:is(:hover, :focus-within) .listen-thumb > .listen-icon { opacity: 1 }
+.listen-row-text { flex: 1; min-width: 0 }
+.listen .listen-stretch { display: block; width: 100%; min-height: 0; padding: 0; border: 0; background: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-weight: 600 }
+.listen-stretch::after { content: ""; position: absolute; inset: 0; border-radius: .7rem }
+.listen-stretch:focus-visible { outline: 0 }
+.listen-stretch:focus-visible::after { outline: 2px solid var(--accent) }
+.listen-history .listen-line a { position: relative; color: inherit }
+.listen-when { flex: none }
+.listen .listen-more { position: relative; width: 2.75rem; height: 2.75rem; padding: 0; flex: none; border-color: transparent; background: none; color: var(--muted) }
+.listen .listen-more:hover { background: #ffffff14; color: var(--text) }
+@container (max-width: 21rem) { .listen-when { display: none } }
+@container (min-width: 52rem) { .listen-history { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+
+.listen-back { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; color: var(--muted); font-weight: 550 }
+.listen-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem 1.75rem; padding: clamp(1rem, 3vw, 1.75rem); background: linear-gradient(120deg, #1f4338, var(--panel) 65%) }
+.listen-hero-cover { width: clamp(9rem, 22vw, 14rem); flex: none }
+.listen-hero-cover .listen-collage { box-shadow: 0 1rem 2.5rem #0007 }
+.listen-hero-text { flex: 1 1 18rem; min-width: 0 }
+.listen-hero-text > * + * { margin-top: .4rem }
+.listen-label { color: var(--accent); font-size: .78rem; font-weight: 650; letter-spacing: .07em; text-transform: uppercase }
+.listen-actions { display: flex; flex-wrap: wrap; gap: .6rem; padding-top: .7rem }
+
+.listen-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-height: 3.6rem; margin-bottom: .3rem }
+.listen-toolbar label { display: flex; align-items: center; gap: .6rem; font-size: .9rem }
+.listen-toolbar select { min-height: 2.75rem }
+.listen-selection { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; width: 100%; padding: .3rem .8rem; border: 1px solid #3a6456; border-radius: .8rem; background: #1b2f29 }
+.listen-selection strong { margin-right: .4rem }
+.listen table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .92rem }
+.listen thead tr { border-bottom: 1px solid var(--line) }
+.listen th { padding: .2rem .6rem; text-align: left; color: var(--muted); font-size: .78rem; font-weight: 600 }
+.listen td { padding: .2rem .6rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted) }
+.listen td a { color: inherit }
+.listen td a:hover { color: var(--text) }
+.listen tbody tr { border-bottom: 1px solid #ffffff0a }
+.listen tbody tr:hover { background: #ffffff0b }
+.listen tbody tr.on { background: #88e4bf1a }
+.listen tbody button { border-color: transparent; background: none }
+.listen input[type=checkbox] { width: 1.1rem; height: 1.1rem; padding: 0; vertical-align: middle }
+.listen .listen-sort { padding: 0; border: 0; background: none; font-size: inherit; font-weight: inherit; gap: .3rem }
+.listen-sort .listen-icon { width: .8rem; height: .8rem; opacity: 0 }
+.listen-sort:is(:hover, :focus-visible) .listen-icon { opacity: .6 }
+.listen-sort.on { color: var(--text) }
+.listen-sort.on .listen-icon { opacity: 1; color: var(--accent) }
+.listen .t-select { text-align: center; text-overflow: clip }
+.listen .t-play { padding-inline: 0; text-align: center }
+.listen .t-play button { width: 2.75rem; padding: 0; font-variant-numeric: tabular-nums }
+.listen td.t-play .listen-icon { display: none; color: var(--accent) }
+.listen tr:is(:hover, :focus-within, .current) td.t-play span { display: none }
+.listen tr:is(:hover, :focus-within, .current) td.t-play .listen-icon { display: block }
+.listen .t-format, .listen .t-lyrics { display: none; width: 6.8rem; font-size: .78rem }
+.listen .t-lyrics span { padding: .15rem .5rem; border-radius: 1rem; background: #234138; color: var(--accent) }
+.listen .t-time { text-align: right; font-variant-numeric: tabular-nums }
+.listen th.t-time button { width: 100%; flex-direction: row-reverse; justify-content: flex-start }
+.listen .t-actions { padding-inline: 0 .2rem; text-align: right }
+.listen td.t-name button { display: block; width: 100%; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; color: var(--text); font-weight: 600 }
+.listen-heart.on { color: var(--accent) !important }
+.listen-heart.on .listen-icon { fill: currentColor }
+/* The current track. */
+.listen tr.current td.t-name button { color: var(--accent) }
+/* Column headers sort wide tables, the select does it in narrow ones. */
+@container (min-width: 46rem) {
+  .listen-toolbar label, .listen-toolbar > .listen-more { display: none }
+  .listen .t-select { width: 2.6rem }
+  .listen .t-play { width: 3.6rem }
+  .listen .t-artist { width: 20% }
+  .listen .t-album { width: 22% }
+  .listen .t-time { width: 5rem }
+  .listen .t-actions { width: 6.6rem }
+}
+@container (min-width: 80rem) { .listen .t-format, .listen .t-lyrics { display: table-cell } }
+@container (max-width: 45.99rem) {
+  .listen-toolbar > :is(.listen-reset, h2) { display: none }
+  .listen table, .listen tbody { display: block }
+  .listen thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .listen thead :is(button, input) { visibility: hidden }
+  .listen tbody tr { position: relative; display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) auto auto; align-items: center; padding-block: .25rem }
+  .listen tbody td { width: auto; padding: 0 }
+  .listen .t-play, .listen .t-album { display: none }
+  .listen .t-select { grid-area: 1 / 1 / 3 / 2 }
+  .listen .t-name { grid-area: 1 / 2 / 2 / 3; align-self: end }
+  .listen td.t-name button { min-height: 1.7rem }
+  /* The title plays from anywhere in the row; the other controls sit above. */
+  .listen td.t-name button::after { content: ""; position: absolute; inset: 0 }
+  .listen tbody :is(.t-select input, .t-artist a) { position: relative }
+  .listen .t-artist { grid-area: 2 / 2 / 3 / 3; align-self: start; padding-bottom: .35rem; font-size: .85rem }
+  .listen .t-time { grid-area: 1 / 3 / 3 / 4; padding-inline: .6rem .1rem; font-size: .8rem }
+  .listen .t-actions { grid-area: 1 / 4 / 3 / 5 }
+}
+
+.listen-dialog { width: min(28rem, calc(100vw - 2rem)); max-width: none; max-height: calc(100dvh - 2rem); margin: auto; padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: 1rem; background: #1d2527; color: var(--text); box-shadow: 0 1.5rem 5rem #000a }
+.listen-dialog::backdrop { background: #060a0bb3 }
+.listen-dialog > div { display: grid; gap: 1rem; padding: 1.3rem }
+.listen-dialog header p { margin-top: .3rem; font-size: .9rem; overflow-wrap: anywhere }
+.listen-dialog form { display: grid; gap: 1rem }
+.listen-dialog form > label { display: grid; gap: .35rem; font-size: .9rem }
+.listen-dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .6rem }
+.listen-dialog input:not([type=checkbox]) { width: 100%; min-height: 2.75rem }
+.listen-field { display: grid; gap: .3rem }
+.listen-field label { display: flex; align-items: center; gap: .6rem; min-height: 1.8rem; font-size: .9rem }
+.listen-playlists { display: grid; gap: .4rem; max-height: 18rem; overflow: auto; padding: 3px; margin: -3px }
+.listen .listen-playlists button { justify-content: space-between; text-align: left }
+.listen-playlists span { min-width: 0 }
+.listen-playlists strong, .listen-playlists small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.listen-dialog .listen-new-playlist { grid-template-columns: minmax(0, 1fr) auto; gap: .6rem; padding-top: 1rem; border-top: 1px solid var(--line) }
+.listen-dialog.listen-menu { width: 288px; margin: 0 }
+.listen-menu::backdrop { background: none }
+.listen-menu > div { display: block; padding: .4rem }
+.listen-menu p { padding: .4rem .7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem }
+.listen .listen-menu :is(button, a) { display: flex; justify-content: flex-start; align-items: center; gap: .8rem; width: 100%; min-height: 2.75rem; padding: .3rem .7rem; text-align: left; white-space: nowrap; border: 0; border-radius: .6rem; background: none; color: var(--text); font-weight: 500 }
+.listen .listen-menu :is(button, a):is(:hover, :focus-visible) { background: #ffffff14; text-decoration: none; outline-offset: -2px }
+.listen-menu .listen-icon { color: var(--muted) }
+@media (max-width: 800px) {
+  /* A sheet at the thumb; it overrides the position set for the pointer. */
+  .listen-dialog.listen-menu { inset: auto 0 0 !important; width: 100%; border-width: 1px 0 0; border-radius: 1.2rem 1.2rem 0 0; padding-bottom: env(safe-area-inset-bottom) }
+  .listen-menu::backdrop { background: #060a0b99 }
+  .listen .listen-menu :is(button, a) { min-height: 3.1rem }
+  .listen-resume > .listen-button { flex: 1 1 100% }
+  .listen-hero { flex-direction: column; align-items: flex-start }
+  .listen-hero-text { flex: none; width: 100% }
+  .listen-actions > * { flex: 1 1 8rem }
+}
+
+/* Sticks to the lower edge of the scrolling area, so it never hides behind the player. */
+.listen-toast { position: sticky; bottom: 1rem; z-index: 5; width: fit-content; max-width: 100%; margin-inline: auto; overflow-wrap: anywhere; pointer-events: none }
+.listen-toast.show { padding: .7rem 1.1rem; border: 1px solid #3a6456; border-radius: .8rem; background: #1b2f29; box-shadow: 0 .6rem 2rem #0008 }
+
+.listen-skeleton > i { border-radius: .8rem; background: #ffffff0f; animation: listen-pulse 1.4s ease-in-out infinite alternate }
+.listen-skeleton:is(.listen-mix-row, .listen-mix-grid) > i { aspect-ratio: 4 / 5.3 }
+.listen-skeleton.listen-release-row > i { aspect-ratio: 4 / 5 }
+.listen-skeleton.listen-history { gap: .5rem }
+.listen-skeleton.listen-history > i { height: 3.7rem }
+.listen-detail-wait { display: grid; gap: .5rem }
+.listen-detail-wait > i { height: 3.2rem }
+.listen-detail-wait > i:first-child { height: 16rem; margin-bottom: 1rem }
+@keyframes listen-pulse { to { opacity: .45 } }
+@keyframes listen-spin { to { transform: rotate(1turn) } }
+@media (prefers-reduced-motion: reduce) { .listen-skeleton > i, .listen-icon.i-busy { animation: none } }

@@ -1,0 +1,3 @@
+Usage: ytmdlctl version
+
+Display ytmdlctl version, build metadata, and runtime platform.
