@@ -268,7 +268,8 @@ def main(binary):
             )
             subprocess.run([binary, "migrate-local"], env=env, **quiet)
             jar = {}
-            alone = dict(env, YTMDL_RUST_STANDALONE="1", YTMDL_RUST_WORKER="1")
+            # The worker requires an executable, but these fixtures must never download media.
+            alone = dict(env, YTMDL_RUST_STANDALONE="1", YTMDL_RUST_WORKER="1", MUSICDL_YTDLP="/usr/bin/false")
             with running(binary, alone, jar) as client:
                 account = dict(username="tester", password=secrets.token_urlsafe(24))
                 status, body = client.send(
