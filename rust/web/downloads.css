@@ -28,17 +28,17 @@
 @keyframes dl-spin { to { transform:rotate(360deg) } }
 @keyframes dl-pulse { 50% { opacity:.45 } }
 
-.dl-btn { display:inline-flex; align-items:center; justify-content:center; gap:.45rem; min-height:2.5rem; padding:.5rem .95rem; border:1px solid var(--line); border-radius:.6rem; background:#242d30; color:var(--text); font-weight:550; white-space:nowrap }
+.dl-btn { display:inline-flex; align-items:center; justify-content:center; gap:.45rem; min-height:2.5rem; padding:.5rem .95rem; border:1px solid var(--line); border-radius:.6rem; background:#282833; color:var(--text); font-weight:550; white-space:nowrap }
 .dl-btn.small { min-height:2.1rem; padding:.3rem .7rem; font-size:.87rem }
 .dl-btn.icon { width:2.5rem; padding:0 }
 .dl-btn.icon.small { width:2.1rem }
 .dl-btn.ghost { background:transparent; border-color:transparent }
-.dl-btn.primary { color:#0c3025; background:var(--accent); border-color:transparent }
+.dl-btn.primary { color:#300f1e; background:var(--accent); border-color:transparent }
 .dl-btn.danger { color:var(--danger); border-color:#6b3735; background:#351f23 }
 .dl-btn.good { color:var(--accent); border-color:#3b6e5b; background:#234138 }
 .dl-btn[aria-pressed=true], .dl-btn[aria-current=page] { color:var(--accent); background:#234138 }
-a.dl-btn:hover { text-decoration:none; background:#344044 }
-a.dl-btn.primary:hover { background:#a8f4d6 }
+a.dl-btn:hover { text-decoration:none; background:#363642 }
+a.dl-btn.primary:hover { background:#ffb2cb }
 
 .dl-badge { display:inline-flex; align-items:center; gap:.3rem; flex:none; max-width:100%; padding:.1rem .5rem; border:1px solid var(--line); border-radius:.45rem; background:var(--dl-soft); color:var(--muted); font-size:.77rem; font-weight:600; line-height:1.5; letter-spacing:0 }
 .dl-badge.good { color:var(--accent); border-color:#3b6e5b }

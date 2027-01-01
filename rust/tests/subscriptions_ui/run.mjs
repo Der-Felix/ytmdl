@@ -110,6 +110,11 @@ const toggleAll = (page, text) => page.evaluate((text) => {
 /** Sets a filter or the sort order and waits for the expected first row. */
 const change = (page, control, value, names) => page.evaluate(([control, value, first]) => {
   const t = window.__t
+  if (control === 'Nach Zustand filtern') {
+    const button = document.querySelector(`#main [data-mode="${value}"]`)
+    return t.measure(() => button.click(), () =>
+      button.getAttribute('aria-pressed') === 'true' && t.artists()[0]?.textContent.trim() === first)
+  }
   const element = document.querySelector(`#main [aria-label="${control}"]`)
   return t.measure(() => t.fill(element, value), () => t.artists()[0]?.textContent.trim() === first)
 }, [control, value, names[0]])

@@ -21,8 +21,8 @@
 .player-title:enabled:hover { background:transparent; text-decoration:underline }
 
 .player-transport { display:flex; align-items:center; justify-content:center; gap:.4rem }
-.player-transport .player-play, .player-transport .player-play:enabled:hover { width:2.75rem; height:2.75rem; background:var(--accent); color:#0c3025 }
-.player-transport .player-play:enabled:hover { background:#a8f4d6 }
+.player-transport .player-play, .player-transport .player-play:enabled:hover { width:2.75rem; height:2.75rem; background:var(--accent); color:#300f1e }
+.player-transport .player-play:enabled:hover { background:#ffb2cb }
 .player-play .player-icon { fill:currentColor }
 .player-play.loading { animation:player-pulse 1s ease-in-out infinite alternate }
 @keyframes player-pulse { to { opacity:.5 } }
@@ -41,7 +41,7 @@
 
 .player-notices { position:fixed; z-index:60; right:1rem; bottom:7rem; display:grid; gap:.5rem; max-width:min(26rem,calc(100vw - 2rem)) }
 .player-notices > div { display:grid; gap:.5rem }
-.player-notice { display:flex; align-items:center; justify-content:space-between; gap:.8rem; padding:.7rem .9rem; border:1px solid var(--line); border-radius:.7rem; background:#242d30; box-shadow:0 .6rem 2rem #0006 }
+.player-notice { display:flex; align-items:center; justify-content:space-between; gap:.8rem; padding:.7rem .9rem; border:1px solid var(--line); border-radius:.7rem; background:#282833; box-shadow:0 .6rem 2rem #0006 }
 .player-notice.error { background:#351f23; border-color:#6b3735 }
 .player-notice span { min-width:0; overflow-wrap:anywhere }
 .player-notice button { flex:none; padding:.35rem .7rem; color:var(--text) }
@@ -62,7 +62,7 @@
 .player-name p { flex-basis:100% }
 .player-keys { display:grid; grid-template-columns:auto 1fr; gap:.5rem 1.2rem; margin:0 }
 .player-keys dd { margin:0; color:var(--muted) }
-.player-keys kbd { padding:.1rem .45rem; border:1px solid var(--line); border-radius:.35rem; background:#111719; font-size:.85rem }
+.player-keys kbd { padding:.1rem .45rem; border:1px solid var(--line); border-radius:.35rem; background:#111117; font-size:.85rem }
 
 .player-queue { display:flex; flex-direction:column; gap:.7rem; min-height:0; height:100% }
 .player-queue .row { gap:.4rem .6rem; font-size:.88rem }

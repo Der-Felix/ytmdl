@@ -140,3 +140,65 @@
 /* iOS zooms into smaller fields. */
 @media (max-width: 800px) { .subs :is(.sub-input, .sub-select) { font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { .sub-btn.busy .sub-icon { animation: none; } }
+
+.subs h1 { font-size:clamp(1.7rem,2.6vw,2.25rem); letter-spacing:-.04em }
+.sub-head p { font-size:14px }
+.subs .sub-btn.main { font-weight:650 }
+.sub-modes { display:flex; gap:1.5rem; border-bottom:1px solid var(--line); overflow:auto }
+.sub-modes button {
+  display:flex; align-items:center; gap:7px; padding:10px 1px; border:0; border-radius:0;
+  background:none; color:var(--muted); font-weight:600; white-space:nowrap;
+}
+.sub-modes button:enabled:hover { background:none; color:var(--text) }
+.sub-modes button[aria-pressed=true] { color:var(--accent); box-shadow:inset 0 -2px currentColor }
+.sub-modes button:focus-visible { outline-offset:-2px }
+.sub-modes span { font-size:11px; font-variant-numeric:tabular-nums; background:#ffffff0e; padding:2px 7px; border-radius:1rem }
+.sub-modes [aria-pressed=true] span { background:#ff91b518 }
+.sub-filters { padding:0; border:0; background:none; display:grid; grid-template-columns:minmax(170px,2fr) repeat(4,minmax(0,1fr)) }
+.sub-search { max-width:none }
+.sub-filters .sub-select { width:100%; min-width:0; text-overflow:ellipsis }
+.subs .sub-options, .sub-compact { display:none }
+.sub-table { border-radius:14px }
+.sub-table th { background:#20202a; font-size:12px; font-weight:600 }
+.sub-row.paused { opacity:1 }
+.sub-row.paused .sub-artist a { color:#d5d3df }
+.sub-row .sub-artist a { font-size:13px; font-weight:600 }
+.sub-cover { width:34px; height:34px; background:#48304a; color:#ffb6d2; font-weight:680; font-size:14px }
+.sub-cover[data-color="1"] { background:#263c49; color:#9fdafa }
+.sub-cover[data-color="2"] { background:#37304c; color:#cdb6ff }
+.sub-cover[data-color="3"] { background:#25413d; color:#9fe0c8 }
+.sub-cover[data-color="4"] { background:#473328; color:#ffc994 }
+.sub-badge:not(.code) { font-size:11px }
+.sub-badge.code { border:none; font:600 10px/1.7 system-ui,sans-serif; letter-spacing:.04em; padding:0 }
+.sub-badge.ok { background:#17342d; color:#89e6b1 }
+.subs .sub-btn.sub-pause { color:var(--accent) }
+@container subs (max-width:1120px) {
+  .sub-filters { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  .sub-search { grid-column:span 2 }
+  .sub-filters .sub-select:first-of-type { grid-column:span 2 }
+  .sub-filters .sub-select:nth-last-child(3) { grid-column:span 2 }
+}
+@container subs (max-width:815px) {
+  .sub-filters { grid-template-columns:minmax(0,1fr) auto }
+  .sub-search { grid-column:auto }
+  .subs .sub-options { display:flex; min-height:38px }
+  .sub-filters:not(.expanded) select { display:none }
+  .sub-filters.expanded .sub-select:first-of-type, .sub-filters.expanded select { grid-column:1/-1; height:42px }
+  .subs:not(.detailed) .sub-table table { min-width:0 }
+  .subs:not(.detailed) .sub-table :is(.c-status,.c-auto,.c-date) { display:none }
+  .subs:not(.detailed) .sub-compact { display:block; font-size:11px; color:var(--muted); overflow:hidden; text-overflow:ellipsis }
+  .subs:not(.detailed) .sub-artist:has(p) .sub-compact { display:none }
+}
+@container subs (max-width:520px) {
+  .sub-modes { gap:12px; justify-content:space-between }
+  .sub-modes button { gap:4px; font-size:12px }
+  .sub-modes span { padding:2px 5px }
+  .sub-actions { display:grid; width:100%; grid-template-columns:1fr 1fr }
+  .sub-actions .sub-btn { font-size:12px; padding:0 6px; min-height:38px }
+  .subs:not(.detailed) .sub-table .c-actions { width:98px; padding:0 6px 0 0 }
+  .subs:not(.detailed) .c-actions button:not(.sub-pause) { display:none }
+  .subs:not(.detailed) .sub-table .c-tick { width:34px; padding-left:10px }
+  .subs:not(.detailed) .sub-table .c-artist { padding-inline:5px }
+  .subs:not(.detailed) .sub-artist { gap:7px }
+  .subs:not(.detailed) .sub-pause { min-height:40px }
+}

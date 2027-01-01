@@ -6,8 +6,34 @@ YTMDL lets you build, automate, and stream a personal music library from a moder
 
 [![Latest Release](https://img.shields.io/github/v/release/Der-Felix/ytmdl?label=release)](https://github.com/Der-Felix/ytmdl/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
-[![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-green)](https://der-felix.github.io/ytmdl/)
-[![Container](https://img.shields.io/badge/container-GHCR-blue)](https://github.com/Der-Felix/ytmdl/pkgs/container/ytmdl-backend)
+
+## Install YTMDL 2.0.0
+
+The standalone server and host CLI use Rust. The redesigned web player runs in WebAssembly. Use a fresh directory and Docker Compose. Download `SHA256SUMS`, `local-compose.tar.gz` and the Linux image matching your Docker architecture from the [official release](https://github.com/Der-Felix/ytmdl/releases/tag/v2.0.0). On Apple Silicon choose arm64. Verify both archives before extracting them.
+
+```sh
+set -e
+arch=arm64 # use amd64 on x86-64
+image="ytmdl-rust-2.0.0-linux-$arch.tar.gz"
+for file in local-compose.tar.gz "$image"; do
+  awk -v file="$file" '$2 == file { print }' SHA256SUMS | shasum -a 256 -c -
+done
+docker load --input "$image"
+tar -xzf local-compose.tar.gz
+umask 077
+config=$(mktemp "$HOME/.ytmdl-v2.XXXXXXXX")
+printf 'YTMDL_V2_DB_PASSWORD=%s\nYTMDL_V2_IMAGE=ytmdl-rust:2.0.0-%s\n' "$(openssl rand -hex 32)" "$arch" > "$config"
+printf 'Save this configuration path for restarts: %s\n' "$config"
+docker compose --env-file "$config" -f compose.rust.yaml up --no-build -d
+```
+
+Open <http://127.0.0.1:18080/> and transfer the private setup token from `/data/setup-token` inside the server container to the setup form. See the [Compose guide](rust/docker/README.md) for a clipboard example. Keep the environment file private and reuse it for restarts. To build from source see [Rust setup](rust/README.md).
+
+**Moving from v1** requires an offline import into a new database and a separate copy of the media. Preserve the old installation and verify the copy before switching. The v1 installer, updater and split containers are incompatible with v2.
+
+## Legacy v1 reference
+
+The screenshots, installation and update instructions below describe the previous Go and React distribution.
 
 ![YTMDL listening page with personal mixes and the mini player](docs/public/screenshots/listen.png)
 
@@ -34,7 +60,7 @@ YTMDL is an independent, self-hosted web application designed to help you build 
 
 ---
 
-## Quick Start
+## Quick Start (v1 only)
 
 The recommended way to deploy YTMDL is using official prebuilt container images from the GitHub Container Registry. No local compilation or build dependencies are required.
 
@@ -146,7 +172,7 @@ that is not notarized; Apple TV is built from source. See
 [apple/INSTALL.md](apple/INSTALL.md). Device-code sign-in requires the backend routes
 described in its setup guide.
 
-## Container Distribution
+## Container Distribution (v1 only)
 
 Official container images are published to the GitHub Container Registry (GHCR) with multi-architecture support for `linux/amd64` and `linux/arm64`.
 
@@ -161,7 +187,7 @@ For building from source or running a development environment, see [docs/develop
 
 ---
 
-## Updating
+## Updating (v1 only)
 
 Administrators can check for new releases directly from **Settings → System & Updates**.
 

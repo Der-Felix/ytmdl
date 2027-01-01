@@ -1,8 +1,8 @@
 :root {
   color-scheme: dark;
-  --bg: #101416; --panel: #191f21; --line: #30393c; --text: #f3f6f5; --muted: #a4b2b6;
-  --accent: #88e4bf; --danger: #ff9894;
-  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --bg: #101016; --panel: #191921; --line: #34343f; --text: #f6f5fa; --muted: #b0aebb;
+  --accent: #ff91b5; --danger: #ff9894;
+  font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   background: var(--bg); color: var(--text);
   -webkit-font-smoothing: antialiased;
 }
@@ -16,13 +16,13 @@ h3 { font-size: 1.05rem }
 a { color: var(--accent); text-decoration: none }
 a:hover { text-decoration: underline }
 a, button, input, select, textarea { -webkit-tap-highlight-color: transparent; touch-action: manipulation }
-input, button, select, textarea { font: inherit; color: inherit; max-width: 100%; min-width: 0; border: 1px solid var(--line); background: #111719; border-radius: .6rem; padding: .55rem .85rem; accent-color: var(--accent) }
-button { background: #242d30; font-weight: 550; cursor: pointer; transition: background .12s, border-color .12s }
-button:enabled:hover { background: #344044; border-color: #506264 }
+input, button, select, textarea { font: inherit; color: inherit; max-width: 100%; min-width: 0; border: 1px solid var(--line); background: #111117; border-radius: .6rem; padding: .55rem .85rem; accent-color: var(--accent) }
+button { background: #282833; font-weight: 550; cursor: pointer; transition: background .12s, border-color .12s }
+button:enabled:hover { background: #363642; border-color: #666477 }
 button:disabled { opacity: .5; cursor: default }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
-button.primary, .primary { color: #0c3025; background: var(--accent); border-color: transparent; font-weight: 680 }
-button.primary:enabled:hover { background: #a8f4d6 }
+button.primary, .primary { color: #300f1e; background: var(--accent); border-color: transparent; font-weight: 680 }
+button.primary:enabled:hover { background: #ffb2cb }
 .muted { color: var(--muted) }
 .danger, .error { color: var(--danger) }
 .error { background: #351f23; border: 1px solid #6b3735; border-radius: .65rem; padding: .8rem 1rem; overflow-wrap: anywhere }
@@ -31,7 +31,7 @@ button.primary:enabled:hover { background: #a8f4d6 }
 .page { width:100%; max-width: 1480px; margin-inline:auto; padding:clamp(1rem,3vw,2.8rem) }
 .page > * + * { margin-top:1.25rem }
 .card { min-width:0; border:1px solid var(--line); border-radius:1rem; padding:1.2rem; background: var(--panel) }
-.entry { min-height:100dvh; display:grid; place-items:center; padding: 1rem; background:radial-gradient(ellipse at 50% 20%,#19352f 0,transparent 58%) }
+.entry { min-height:100dvh; display:grid; place-items:center; padding: 1rem; background:radial-gradient(ellipse at 50% 20%,#432039 0,transparent 58%) }
 .signin { width:min(26rem,100%); display:grid; gap:1.1rem; padding:clamp(1.25rem,4vw,2.4rem); box-shadow:0 1.2rem 5rem #0004 }
 .signin label { display:grid; gap:.35rem; font-size:.94rem }
 .signin input { font-size:1.06rem }
@@ -40,18 +40,18 @@ button.primary:enabled:hover { background: #a8f4d6 }
 .brand img { width:2.1rem; height:2.1rem; object-fit:contain }
 .shell { height:100dvh; display:grid; grid-template-columns: 15.5rem minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; overflow:hidden }
 .shell > :nth-child(n+3) { grid-column:1/-1 }
-.rail { background:#151b1d; border-right:1px solid var(--line); padding:1.65rem 1rem 1rem; display:flex; flex-direction:column; gap:1rem; overflow:auto }
+.rail { background:#14141c; border-right:1px solid var(--line); padding:1.65rem 1rem 1rem; display:flex; flex-direction:column; gap:1rem; overflow:auto }
 .rail .brand { padding-inline:.65rem }
 .rail a { text-decoration:none }
 .rail nav { display:flex; flex-direction:column; gap:.12rem }
-.nav-group { text-transform:uppercase; font-weight:650; letter-spacing:.12em; font-size:.71rem; padding:1rem .85rem .4rem; color:#83979c }
-.rail nav a { display:flex; align-items:center; gap:.85rem; color:#bfcbce; padding:.57rem .8rem; font-weight:520; border-radius:.6rem }
+.nav-group { text-transform:uppercase; font-weight:650; letter-spacing:.12em; font-size:.71rem; padding:1rem .85rem .4rem; color:#a19ead }
+.rail nav a { display:flex; align-items:center; gap:.85rem; color:#c6c4d2; padding:.57rem .8rem; font-weight:500; border-radius:.6rem }
 .rail nav a:hover, .identity button:hover { color:var(--text); background:#ffffff0b }
-.rail nav [aria-current=page] { color:var(--accent); background:#234138 }
+.rail nav [aria-current=page] { color:var(--accent); background:#39202f }
 .identity { border-top:1px solid var(--line); margin-top:auto; padding:.8rem .35rem 0 .85rem; display:flex; align-items:center; justify-content:space-between; gap:.5rem }
 .identity a { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--text); font-weight:600 }
 .identity button { display:flex; border:0; padding:.7rem; background:transparent; color:var(--muted) }
-#main { min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-color:#435456 transparent; scrollbar-width:thin }
+#main { min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-color:#555262 transparent; scrollbar-width:thin }
 .home-link { display:inline-block; margin:1rem }
 @media(max-width:800px) {
   .shell { display:flex; flex-direction:column }
@@ -66,3 +66,17 @@ button.primary:enabled:hover { background: #a8f4d6 }
   input, select, textarea { font-size:16px }
 }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; scroll-behavior:auto !important } }
+
+/* A quiet surface behind the library, with the logo color for active controls. */
+#main { background:radial-gradient(ellipse 75% 22rem at 12% -10rem,#59203f55,transparent),var(--bg) }
+.rail .brand { letter-spacing:-.03em; gap:.55rem }
+.rail nav [aria-current=page] { font-weight:650; box-shadow:inset 3px 0 var(--accent) }
+.rail nav a svg { flex:none }
+.identity a:hover { color:var(--accent) }
+input::placeholder, textarea::placeholder { color:#9896a5 }
+:is(input,select,textarea):focus-visible { outline-offset:1px }
+@media(max-width:800px) {
+  .rail nav [aria-current=page] { box-shadow:inset 0 -2px var(--accent) }
+  .rail nav { padding-bottom:.25rem; scroll-padding-inline:.25rem }
+  .rail nav a { min-height:2.75rem }
+}

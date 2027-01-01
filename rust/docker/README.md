@@ -42,9 +42,9 @@ writer toggles twenty entries at a time. The test checks the final state
 and reports read latency and resident memory. Use longer durations for
 extended observation. All data is synthetic.
 
-## Candidate archives
+## Release archives
 
-The manual Rust workflow prepares Linux images and host CLIs, unsigned
+The Rust release workflow prepares Linux images and host CLIs, unsigned
 macOS host CLIs and a local Compose archive. The checksums detect damaged
 files. They do not authenticate the publisher. Use only a trusted build.
 On Linux, run `sha256sum -c SHA256SUMS` before extracting the Compose

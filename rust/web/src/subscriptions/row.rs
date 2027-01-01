@@ -168,9 +168,10 @@ fn Row(p: &RowProps) -> Html {
             }
             <td class="c-artist">
                 <div class="sub-artist">
-                    <Cover key={s.artist_image_url.clone().unwrap_or_default()} src={s.artist_image_url.clone()} />
+                    <Cover name={s.artist_name.clone()} key={s.artist_image_url.clone().unwrap_or_default()} src={s.artist_image_url.clone()} />
                     <div>
                         <a {href} title={s.artist_name.clone()}>{&s.artist_name}</a>
+                        <span class="sub-compact">{format!("{} · {}", s.provider, if !s.enabled { "Pausiert" } else { status })}</span>
                         { for s.last_error.as_ref().filter(|e| !e.is_empty()).map(|e| error(e, None)) }
                         { for p.failure.as_ref().map(|e| error(e, Some("alert"))) }
                     </div>
@@ -181,7 +182,7 @@ fn Row(p: &RowProps) -> Html {
                 <div class="sub-badges">
                     if s.syncing { {badge("accent", "Wird geprüft")} } else { {badge(tone, status)} }
                     if !s.enabled { {badge("", "Pausiert")} }
-                    if s.auto_download { {badge("", "Automatische Downloads")} }
+
                 </div>
             </td>
             <td class="c-auto">
@@ -211,7 +212,7 @@ fn Row(p: &RowProps) -> Html {
                             {icon(REFRESH)}<span class="sub-wide">{"Jetzt prüfen"}</span>
                         </button>
                         <button type="button" class="sub-btn small ghost" aria-label={format!("Filter und Priorität für {}", s.artist_name)} title="Filter & Priorität" onclick={op(|_| Op::Edit)}>{icon(SETTINGS)}</button>
-                        <button type="button" class="sub-btn small ghost" title={pause} onclick={op(|s| Op::Update(json!({"enabled": !s.enabled})))}>{pause}</button>
+                        <button type="button" class="sub-btn small ghost sub-pause" title={pause} onclick={op(|s| Op::Update(json!({"enabled": !s.enabled})))}>{pause}</button>
                         <button type="button" class="sub-btn small ghost" aria-label={format!("{} entfernen", s.artist_name)} title="Abonnement entfernen" onclick={confirm(true)}>{icon(TRASH)}</button>
                     }
                 </td>

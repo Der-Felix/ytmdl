@@ -1980,7 +1980,7 @@ dependencies = [
 
 [[package]]
 name = "ytmdlctl"
-version = "2.0.0-dev.1"
+version = "2.0.0"
 dependencies = [
  "chrono",
  "getrandom 0.4.4",

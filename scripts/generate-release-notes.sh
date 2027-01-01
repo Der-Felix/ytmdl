@@ -220,6 +220,11 @@ NOTES="$(printf "%s\n\n%s\n\n## %s\n\n${UPDATE_TEXT}\n\n%s\n" \
   "${UPDATE_HEADING}" \
   "${MIGRATION}")"
 
+# v2 ships a separate stack. Its changelog contains the offline import instructions.
+if [[ "$VERSION" == 2.* ]]; then
+  NOTES="$(printf '# YTMDL v%s\n\n%s\n' "$VERSION" "$CLEAN_BODY")"
+fi
+
 if [ -n "$PREV_TAG" ]; then
   COMPARE_URL="https://github.com/${REPO}/compare/${PREV_TAG}...v${VERSION}"
   NOTES="$(printf "%s\n\n**Full Changelog:** [%s...v%s](%s)\n" \

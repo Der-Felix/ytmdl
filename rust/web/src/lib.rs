@@ -250,6 +250,26 @@ fn shell(props: &PageProps) -> Html {
         })
     };
     let route = section(&props.path);
+    use_effect_with(route.to_owned(), |_| {
+        let center_active = || {
+            // Keep the current destination visible in the horizontal mobile rail.
+            if let Some(doc) = window().document()
+                && let Ok(Some(link)) = doc.query_selector(".rail nav [aria-current=page]")
+                && let Some(nav) = link.parent_element()
+                && nav.scroll_width() > nav.client_width()
+            {
+                let center = link.get_bounding_client_rect().x()
+                    + link.get_bounding_client_rect().width() / 2.;
+                let offset = center
+                    - nav.get_bounding_client_rect().x()
+                    - f64::from(nav.client_width()) / 2.;
+                nav.set_scroll_left(nav.scroll_left() + offset.round() as i32);
+            }
+        };
+        center_active();
+        let listener = EventListener::new(&window(), "resize", move |_| center_active());
+        move || drop(listener)
+    });
     let username = props.user["display_name"]
         .as_str()
         .filter(|v| !v.is_empty())

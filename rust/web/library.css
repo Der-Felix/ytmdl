@@ -16,15 +16,15 @@
 .lib fieldset { border: 0; margin: 0; padding: 0; min-width: 0 }
 .lib-center { text-align: center; padding: 1.25rem .5rem }
 
-.lib-b { flex: none; max-width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.5rem; padding: .4rem .95rem; border: 1px solid var(--line); border-radius: .6rem; background: #242d30; color: var(--text); font-weight: 550; cursor: pointer }
+.lib-b { flex: none; max-width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.5rem; padding: .4rem .95rem; border: 1px solid var(--line); border-radius: .6rem; background: #282833; color: var(--text); font-weight: 550; cursor: pointer }
 .lib-b:hover { text-decoration: none }
-.lib a.lib-b:hover, .lib label.lib-b:hover { background: #344044 }
+.lib a.lib-b:hover, .lib label.lib-b:hover { background: #363642 }
 .lib label.lib-b:focus-within { outline: 2px solid var(--accent); outline-offset: 3px }
 .lib .lib-b.small { min-height: 2.1rem; padding: .25rem .75rem; font-size: .92rem }
 .lib .lib-b.quiet { background: transparent; border-color: transparent; color: var(--muted) }
 .lib .lib-b.quiet:enabled:hover { background: var(--soft); color: var(--text) }
 .lib .lib-b.icon { width: 2.25rem; min-height: 2.25rem; height: 2.25rem; padding: 0; flex: none }
-.lib .lib-b.primary { background: var(--accent); border-color: transparent; color: #0c3025 }
+.lib .lib-b.primary { background: var(--accent); border-color: transparent; color: #300f1e }
 .lib .lib-b.danger { color: var(--danger); border-color: #6b3735; background: #351f23 }
 .lib .lib-b.danger:enabled:hover { background: #4a272b }
 .lib .lib-b.on { color: var(--accent); background: #234138; border-color: #3b6b5a }
@@ -136,7 +136,7 @@ div.lib-hit { padding: 0 .35rem 0 0 }
 .lib-letters button { flex: 1; min-height: 0; padding: 0; border: 0; border-radius: .3rem; background: transparent; color: var(--muted); font-size: .7rem; line-height: 1; font-weight: 600 }
 .lib .lib-letters button:enabled:hover, .lib-letters [aria-current] { color: var(--accent); background: transparent }
 .lib-letters button:disabled { opacity: .3 }
-.lib-letter-bubble { position: absolute; right: 2.2rem; top: 40%; display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 1rem; background: var(--accent); color: #0c3025; font-size: 2rem; font-weight: 750; pointer-events: none }
+.lib-letter-bubble { position: absolute; right: 2.2rem; top: 40%; display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 1rem; background: var(--accent); color: #300f1e; font-size: 2rem; font-weight: 750; pointer-events: none }
 
 .lib-card { height: 100%; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); transition: border-color .12s }
 .lib-card:hover { border-color: #506264 }
@@ -151,8 +151,8 @@ div.lib-hit { padding: 0 .35rem 0 0 }
 .lib-art .lib-cover { width: 100%; border-radius: .6rem }
 .lib-art .lib-cover.round { border-radius: 50% }
 .lib-art .lib-cover > span .lib-icon { width: 2.2rem; height: 2.2rem }
-.lib-play { position: absolute; right: .5rem; bottom: .5rem; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: #0c3025; box-shadow: 0 .3rem 1rem #0008 }
-.lib .lib-play:enabled:hover { background: #a8f4d6 }
+.lib-play { position: absolute; right: .5rem; bottom: .5rem; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: #300f1e; box-shadow: 0 .3rem 1rem #0008 }
+.lib .lib-play:enabled:hover { background: #ffb2cb }
 .artist .lib-play { right: -.3rem; bottom: -.1rem }
 @media (hover:hover) {
   .lib-play { opacity: 0; transition: opacity .12s }

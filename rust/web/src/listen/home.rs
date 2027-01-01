@@ -51,7 +51,15 @@ pub fn home() -> Html {
         session.is_none() && mixes.is_empty() && history.is_empty() && releases.is_empty();
     html! {
         <>
-            <header class="listen-head">
+            <header class="listen-head home-intro">
+                <svg class="soundwave" aria-hidden="true" viewBox="0 0 360 100" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+                    {for (0..60).map(|i| {
+                        let t = f64::from(i);
+                        let amplitude = 3. + (t*0.16).sin().abs() * (16. + 24.*(t*0.39).cos().abs());
+                        let x = (i*6+3).to_string();
+                        html! {<line x1={x.clone()} x2={x} y1={(50.-amplitude).to_string()} y2={(50.+amplitude).to_string()} />}
+                    })}
+                </svg>
                 <h1>{ "Hören" }</h1>
                 <p class="muted">{ "Weiterhören, deine Mixe und was neu in der Mediathek ist." }</p>
             </header>

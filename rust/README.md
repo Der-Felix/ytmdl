@@ -1,10 +1,9 @@
-# Local Rust migration
+# YTMDL 2.0.0
 
 The Rust server has two launch modes. `ytmdl-server serve` owns the HTTP API,
 scheduler, queue, media sessions and library. It runs without a Go process.
 Launching without a subcommand starts the development bridge to Go. The
-original server and React UI remain available for comparison. The production
-release pipeline is unchanged. Apple clients are outside this migration.
+original server and React UI remain available for comparison. The v2 release uses the standalone server. Apple clients are outside this migration.
 
 ## Build and run locally
 

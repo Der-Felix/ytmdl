@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.0 — 2027-01-02
+
+### Changes
+
+- YTMDL 2.0.0 brings a standalone Rust server, a Rust host CLI and a Rust/WebAssembly web player. The redesigned subscription page renders a window of rows for large collections. Switch between active and paused artists, search and apply batch actions, or open extra filters on narrow screens.
+
+- **Breaking installation change.** Start a separate PostgreSQL 18 stack using the [v2 setup guide](https://github.com/Der-Felix/ytmdl/blob/v2.0.0/README.md#install-ytmdl-200). Keep your v1 database, media and configuration intact. The v1 installer and automatic updater cannot perform this migration. For existing accounts, playlists, subscriptions and jobs, see the [offline import instructions](https://github.com/Der-Felix/ytmdl/blob/v2.0.0/rust/README.md). Media files need a separate copy.
+
+- Assets include Linux amd64 and arm64 container archives, Compose files, host CLIs for Linux and macOS (unsigned), checksums, scan results and software bills of materials. Apple apps are outside this release.
+
 ## 1.15.0 — 2026-12-19
 
 Stable release of what v1.15.0-rc.1 to v1.15.0-rc.3 brought: hardening of sign-in, roles, HTTP answers, containers and the build; a library of 250,000 tracks that opens, sorts and searches without waiting; and the web app on phones, tablets and with large text, with one set of words for downloads, albums and lyrics. The code is that of v1.15.0-rc.3; only the version number changed.

@@ -3,7 +3,8 @@ name: Release & Container Publishing
 on:
   push:
     tags:
-      - 'v*'
+      - 'v0.*'
+      - 'v1.*'
   workflow_dispatch:
     inputs:
       verify_only:
@@ -91,6 +92,7 @@ jobs:
           VERIFY_ONLY: ${{ inputs.verify_only }}
           REHEARSE: ${{ inputs.rehearse }}
         run: |
+          grep -Eq '^[01]\.' .release-version || { echo 'Use rust-release.yml for v2' >&2; exit 1; }
           # Image tags of this run. Candidates are pushed by release and
           # rehearsal runs only; the promote tag is what qualified candidates
           # become: the version for a release, a throwaway name for a rehearsal.

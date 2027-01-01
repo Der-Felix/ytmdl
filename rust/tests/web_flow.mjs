@@ -50,6 +50,16 @@ try {
     for(const width of [390,1000,1280,1440]){
       await page.setViewportSize({width,height:800})
       await page.waitForTimeout(100)
+      if(width===390){
+        const toggle=page.locator('.sub-options')
+        const status=page.locator('.sub-filters select').first()
+        assert.ok(await status.isHidden())
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+        await toggle.click()
+        await status.waitFor({state:'visible'})
+        await toggle.click()
+        await status.waitFor({state:'hidden'})
+      }
       assert.ok(await rows.first().evaluate(e=>e.getBoundingClientRect().width>=80),'artist link clipped at '+width)
     }
     await rows.first().waitFor()

@@ -64,6 +64,8 @@ pub fn checkbox(label: &'static str, checked: bool, on: Callback<bool>) -> Html 
 
 #[derive(Properties, PartialEq)]
 pub struct CoverProps {
+    #[prop_or_default]
+    pub name: String,
     pub src: Option<String>,
 }
 /// An artist picture. Give it the source as key, so a new one is tried again.
@@ -75,11 +77,13 @@ pub fn Cover(p: &CoverProps) -> Html {
         move |_: Event| failed.set(true)
     };
     html! {
-        <span class="sub-cover">
+        <span class="sub-cover" aria-hidden="true" data-color={(p.name.bytes().fold(0u8, u8::wrapping_add) % 5).to_string()}>
             if let Some(src) = p.src.clone().filter(|s| !s.is_empty() && !*failed) {
                 <img {src} alt="" loading="lazy" decoding="async" {onerror} />
             } else {
-                {icon(USER)}
+                if let Some(first) = p.name.trim().chars().next() {
+                    {first.to_uppercase().to_string()}
+                } else { {icon(USER)} }
             }
         </span>
     }

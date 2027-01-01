@@ -1,10 +1,10 @@
-name: Rust v2 release candidate
+name: Rust v2 release
 
-# Tests the Rust server, CLI and web application and builds the v2 release
-# files for Linux amd64 and arm64 as workflow artifacts. Manual start only,
-# read-only token: nothing is pushed to a registry, tagged or released. The Go
-# release in release.yml stays the published one until v2 is accepted.
 on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    tags: ['v2.0.0']
   workflow_dispatch:
 
 permissions:
@@ -23,6 +23,13 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+      - name: Check release metadata
+        run: |
+          scripts/validate-release-metadata.sh
+          version=$(cat .release-version)
+          for manifest in rust/{,cli/,web/}Cargo.toml; do
+            grep -Fx "version = \"$version\"" "$manifest"
+          done
       - uses: actions/setup-go@f111f3307d8850f501ac008e886eec1fd1932a34 # v5.3.0
         with:
           go-version-file: backend/go.mod
@@ -164,3 +171,29 @@ jobs:
           path: bundle/
           if-no-files-found: error
           retention-days: 14
+
+  publish:
+    needs: bundle
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v2.0.0'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: rust-v2-release-candidate
+          path: bundle
+      - name: Publish verified artifacts from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          test "v$(cat .release-version)" = "$GITHUB_REF_NAME"
+          (cd bundle && sha256sum -c SHA256SUMS)
+          scripts/generate-release-notes.sh --output notes.md
+          scripts/generate-release-notes.sh --validate notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "YTMDL 2.0.0 · Rust" --notes-file notes.md bundle/*

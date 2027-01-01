@@ -268,6 +268,7 @@ pub fn subscriptions(props: &crate::PageProps) -> Html {
         failures: Rc::default(),
     });
     let query = use_state(Query::default);
+    let expanded = use_state_eq(|| false);
     let open = use_state(|| Open::None);
     let busy = use_state_eq(|| false);
     let notice = use_state_eq(|| None::<String>);
@@ -456,6 +457,18 @@ pub fn subscriptions(props: &crate::PageProps) -> Html {
     });
 
     let total = state.subs.len();
+    let running = use_memo(state.subs.clone(), |subs| {
+        subs.iter().filter(|s| s.enabled).count()
+    });
+    let modes = [
+        ("all", "Alle", total),
+        ("enabled", "Aktiv", *running),
+        ("disabled", "Pausiert", total - *running),
+    ];
+    let filtered = query.status != "all"
+        || query.auto != "all"
+        || query.provider != "all"
+        || query.sort != "name_asc";
     let count = state.selected.len();
     let ready = state.phase == Phase::Ready;
     let import = || html! { <button type="button" class="sub-btn" onclick={show(Open::Import)}>{icon(UPLOAD)}{"Importieren"}</button> };
@@ -480,7 +493,15 @@ pub fn subscriptions(props: &crate::PageProps) -> Html {
             html! { <>if admin { {import()} }<a class="sub-btn main" href="/discover">{"Künstler entdecken"}</a></> },
         ),
         Phase::Ready => html! { <>
-            <div class="sub-filters">
+            <div class="sub-modes" role="group" aria-label="Abos nach Zustand">
+                {for modes.into_iter().map(|(value,label,number)| html! {
+                    <button type="button" data-mode={value} aria-pressed={(query.enabled == value).to_string()}
+                        onclick={set(|q,v| q.enabled=v).reform(move |_| value.to_owned())}>
+                        {label}<span>{number}</span>
+                    </button>
+                })}
+            </div>
+            <div class={classes!("sub-filters", (*expanded).then_some("expanded"))}>
                 <div class="sub-search">
                     {icon(SEARCH)}
                     <input class="sub-input" aria-label="Künstler suchen" placeholder="Künstler suchen..." value={query.search.clone()} {oninput} />
@@ -488,10 +509,12 @@ pub fn subscriptions(props: &crate::PageProps) -> Html {
                         <button type="button" aria-label="Suche leeren" onclick={set(|q, _| q.search.clear()).reform(|_| String::new())}>{icon(CLOSE)}</button>
                     }
                 </div>
+                <button type="button" class="sub-btn sub-options" aria-expanded={expanded.to_string()}
+                    onclick={{let expanded = expanded.clone(); move |_| expanded.set(!*expanded)}}>
+                    {icon(SETTINGS)}{if filtered {"Filter aktiv"} else {"Filter & Details"}}
+                </button>
                 <Select label="Nach Status filtern" value={query.status.clone()} onchange={set(|q, v| q.status = v)}
                     options={options(&[("all", "Status: Alle"), ("success", "Status: Erfolgreich"), ("partial", "Status: Teilweise"), ("failed", "Status: Fehlgeschlagen"), ("pending", "Status: Noch nicht geprüft")])} />
-                <Select label="Nach Zustand filtern" value={query.enabled.clone()} onchange={set(|q, v| q.enabled = v)}
-                    options={options(&[("all", "Zustand: Alle"), ("enabled", "Zustand: Aktiv"), ("disabled", "Zustand: Pausiert")])} />
                 <Select label="Nach automatischen Downloads filtern" value={query.auto.clone()} onchange={set(|q, v| q.auto = v)}
                     options={options(&[("all", "Automatische Downloads: Alle"), ("on", "Automatische Downloads: Aktiviert"), ("off", "Automatische Downloads: Deaktiviert")])} />
                 if providers.len() > 1 {
@@ -547,12 +570,12 @@ pub fn subscriptions(props: &crate::PageProps) -> Html {
         Open::None => Html::default(),
     };
     html! {
-        <div class="page subs">
+        <div class={classes!("page", "subs", (*expanded).then_some("detailed"))}>
             <header class="sub-head">
                 <div>
                     <h1>{"Abonnements"}</h1>
                     <p class="sub-muted">
-                        {if ready { format!("{} {} auf neue Veröffentlichungen geprüft.", artists(total), if total == 1 { "wird" } else { "werden" }) } else { "Künstler, die auf neue Veröffentlichungen geprüft werden.".into() }}
+                        {if ready { format!("{} in deiner Sammlung", artists(total)) } else { "Künstler, die auf neue Veröffentlichungen geprüft werden.".into() }}
                         if !admin { {" Abonnements verwaltet ein Administrator."} }
                     </p>
                 </div>
