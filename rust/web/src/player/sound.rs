@@ -39,8 +39,8 @@ fn slider(p: &SliderProps) -> Html {
     html! {
         <label class="player-slider">
             <span>{&p.label}</span><output>{&p.shown}</output>
-            <input type="range" aria-label={p.label.clone()} min={p.min.to_string()} max={p.max.to_string()} step={p.step.to_string()}
-                value={p.value.to_string()} aria-valuetext={p.shown.clone()} oninput={p.oninput.reform(|e: InputEvent| number(&e))} />
+            <crate::range::Range label={p.label.clone()} min={p.min} max={p.max} step={p.step}
+                value={p.value} text={p.shown.clone()} oninput={p.oninput.reform(|e: InputEvent| number(&e))} />
         </label>
     }
 }
@@ -117,8 +117,8 @@ pub fn equalizer() -> Html {
                     {for FREQUENCIES.iter().zip(sound.graphic_bands).enumerate().map(|(i, (hz, gain))| html! {
                         <label>
                             <output>{signed(gain)}</output>
-                            <input type="range" min="-12" max="12" step="0.5" value={gain.to_string()}
-                                aria-label={format!("Band {}", hertz(*hz))} aria-valuetext={format!("{} dB", signed(gain))}
+                            <crate::range::Range min={-12.0} max={12.0} step={0.5} value={gain}
+                                label={format!("Band {}", hertz(*hz))} text={format!("{} dB", signed(gain))}
                                 oninput={move |e: InputEvent| tune(|s| {
                                     s.graphic_bands[i] = number(&e);
                                     s.selected_preset_id = "custom".into();

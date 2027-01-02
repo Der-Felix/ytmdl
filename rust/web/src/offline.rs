@@ -497,8 +497,8 @@ pub fn offline(props: &PageProps) -> Html {
                     <p class="muted">{artists(track)}</p>
                 </div>
             </div>
-            <input type="range" aria-label="Offline-Wiedergabeposition" aria-valuetext={format!("{} von {}", clock(*time), clock(length))}
-                min="0" max={max.to_string()} step="0.1" value={time.min(max).to_string()} oninput={seek}/>
+            <crate::range::Range label="Offline-Wiedergabeposition" text={format!("{} von {}", clock(*time), clock(length))}
+                max={max} step={0.1} value={time.min(max)} oninput={seek}/>
             <div class="offline-times muted"><span>{clock(*time)}</span><span>{clock(length)}</span></div>
             <div class="row">
                 <button type="button" aria-label="Offline vorheriger Titel" onclick={previous}>{icon(BACK)}</button>
@@ -506,7 +506,7 @@ pub fn offline(props: &PageProps) -> Html {
                     onclick={act(|| Action::Toggle)}>{icon(if player.playing {PAUSE} else {PLAY})}</button>
                 <button type="button" aria-label="Offline nächster Titel" onclick={next.reform(|_: MouseEvent| ())}>{icon(FORWARD)}</button>
                 <label class="offline-volume muted">{"Lautstärke"}
-                    <input type="range" aria-label="Offline-Lautstärke" min="0" max="1" step="0.01" value={volume.to_string()} oninput={onvolume}/>
+                    <crate::range::Range label="Offline-Lautstärke" max={1.0} step={0.01} value={*volume} oninput={onvolume}/>
                 </label>
             </div>
             if let Some(e) = &player.error {<p class="error" role="alert">{e}</p>}

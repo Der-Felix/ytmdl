@@ -649,7 +649,7 @@ fn comparison(p: &ComparisonProps) -> Html {
             <div class="lib-tools lib-decide"><button type="button" class="lib-b" disabled={busy} title="Pfeil links" onclick={pick(false)}>{icon("x")}{"Bisherige behalten"}</button>
                 <button type="button" class="lib-b quiet" disabled={busy || round.history.is_empty()} title="Letzte Auswahl zurücknehmen" onclick={undo}>{icon("undo")}{"Zurück"}</button>
                 <button type="button" class="lib-b primary" disabled={busy} title="Pfeil rechts" onclick={pick(true)}>{icon("heart")}{"Diese bevorzugen"}</button></div>
-            <label class="lib-cue">{format!("Hörprobe ab {}", if cue_at > 0.0 {duration(cue_at * 1000.0)} else {"0:00".into()})}<input type="range" aria-label="Startpunkt der Hörprobe" min="0" max={cue_max.to_string()} step="1" value={cue_at.to_string()} oninput={set_cue}/></label>
+            <label class="lib-cue">{format!("Hörprobe ab {}", if cue_at > 0.0 {duration(cue_at * 1000.0)} else {"0:00".into()})}<crate::range::Range label="Startpunkt der Hörprobe" max={cue_max} step={1.0} value={cue_at} oninput={set_cue}/></label>
             <p class="muted">{"Hörproben pausieren den Player. Deine Warteschlange bleibt erhalten. Pfeiltasten funktionieren, wenn die neue Karte fokussiert ist."}</p>
             <div class="lib-tools lib-decide"><button type="button" class="lib-b quiet" disabled={busy} onclick={let (save, at) = (save.clone(), round.winner); click(move || save.emit((at, "distinct")))}>{"Alle Versionen behalten"}</button>
                 <button type="button" class="lib-b quiet" disabled={busy} onclick={next_group}>{"Später prüfen"}</button></div>

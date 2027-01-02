@@ -55,9 +55,9 @@ pub fn seek_bar() -> Html {
     html! {
         <div class="player-seek">
             <span>{clock(shown)}</span>
-            <input type="range" min="0" max={format!("{:.1}", if duration > 0. { duration } else { 1. })} step="0.1"
-                value={format!("{shown:.1}")} disabled={duration <= 0.} aria-label="Fortschritt"
-                aria-valuetext={format!("{} von {}", clock(shown), length(duration))} {oninput} {onchange} />
+            <crate::range::Range max={if duration > 0. { (duration * 10.).round().max(1.) / 10. } else { 1. }} step={0.1}
+                value={shown} disabled={duration <= 0.} label="Fortschritt"
+                text={format!("{} von {}", clock(shown), length(duration))} {oninput} {onchange} />
             <span>{length(duration)}</span>
         </div>
     }
@@ -71,8 +71,8 @@ pub fn volume() -> Html {
         <div class="player-volume">
             <IconButton icon={if heard == 0. { "muted" } else { "volume" }} pressed={muted}
                 label="Stummschalten" onclick={|()| control(Key::Mute)} />
-            <input type="range" min="0" max="1" step="0.01" value={format!("{heard:.2}")} aria-label="Lautstärke"
-                aria-valuetext={format!("{:.0} %", heard * 100.)}
+            <crate::range::Range max={1.0} step={0.01} value={heard} label="Lautstärke"
+                text={format!("{:.0} %", heard * 100.)}
                 oninput={|e: InputEvent| act(|s| s.tune(|s| { s.volume = number(&e); s.muted = false; }))} />
         </div>
     }

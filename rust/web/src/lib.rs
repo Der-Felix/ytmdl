@@ -14,6 +14,7 @@ mod listen;
 mod login;
 pub mod offline;
 pub mod player;
+mod range;
 mod settings;
 mod subscriptions;
 

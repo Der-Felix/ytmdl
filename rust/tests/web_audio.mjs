@@ -150,10 +150,19 @@ try {
     const gain = value => page.waitForFunction(v => Math.abs(window.__audio.master.gain.value - v) < 0.01, value)
     await start('mp3')
     await gain(0)
-    await slider('Lautstärke').fill('0.3')
+    const volume = slider('Lautstärke')
+    const rail = value => page.waitForFunction(v =>
+      document.querySelector('.player-volume input')?.style.getPropertyValue('--fraction') === v, value)
+    await volume.fill('0.3')
+    await rail('0.3')
+    await volume.press('ArrowRight')
+    await rail('0.31')
+    await volume.press('ArrowLeft')
+    await rail('0.3')
     await gain(0.3)
     await button('Stummschalten').click()
     await gain(0)
+    await rail('0')
   })
   await step('speed, natural end, next track and history', async () => {
     // The following track must start by itself. Check playback speed
