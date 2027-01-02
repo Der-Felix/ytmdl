@@ -38,13 +38,20 @@ jobs:
       # The suites start their own socket-only clusters and need the server
       # programs and pg_config, not only the client tools.
       - name: Install audio and PostgreSQL 18 tools
-        timeout-minutes: 8
+        timeout-minutes: 16
         run: |
-          apt_bounded() {
-            sudo apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=2 "$@"
+          # Bound network operations separately. Never interrupt dpkg to retry a download.
+          apt_download() {
+            local options=(-o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=1)
+            sudo timeout -k 10s 180s apt-get "${options[@]}" "$@" || {
+              echo "::warning::APT transfer failed or stalled, retrying over IPv4"
+              sudo timeout -k 10s 180s apt-get "${options[@]}" -o Acquire::ForceIPv4=true "$@"
+            }
           }
-          apt_bounded update -qq
-          apt_bounded install -y -qq --no-install-recommends postgresql-18 postgresql-client-18 ffmpeg libchromaprint-tools pulseaudio pulseaudio-utils
+          packages=(postgresql-18 postgresql-client-18 ffmpeg libchromaprint-tools pulseaudio pulseaudio-utils)
+          apt_download update --error-on=any
+          apt_download install --download-only -y --no-install-recommends "${packages[@]}"
+          sudo apt-get install --no-download -y --no-install-recommends "${packages[@]}"
           echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
       - name: Install the Rust toolchain and test tools
         run: |
