@@ -9,7 +9,12 @@ import sys
 source = Path(sys.argv[1])
 public = Path("../../frontend/public")
 out = Path("dist")
-css = [Path("base.css"), *sorted(p for p in Path(".").glob("*.css") if p.name != "base.css")]
+# Keep the cascade deterministic and local editor copies out of the bundle.
+css = [Path(name) for name in (
+    "base.css", "account.css", "collections.css", "downloads.css", "library.css",
+    "listen.css", "offline.css", "player.css", "settings.css", "subscriptions.css",
+    "glass.css",
+)]
 (source / "app.css").write_text("\n".join(p.read_text() for p in css))
 digest = sha256()
 for path in [Path("index.html"), *sorted(source.iterdir()), *sorted(public.iterdir())]:

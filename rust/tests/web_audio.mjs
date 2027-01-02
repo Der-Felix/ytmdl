@@ -188,11 +188,25 @@ try {
     await only('mp3', 0.5)
     await page.getByRole('link', { name: 'Player öffnen', exact: true }).last().click()
     await page.getByLabel('Geschwindigkeit').selectOption('2')
+    // A media backend may keep advancing without regular timeupdate events.
+    // Suppress them for this play only, leaving the real clock and audio intact.
+    const history = page.waitForResponse(response => {
+      const request = response.request()
+      return response.url().endsWith('/history') && request.method() === 'POST'
+        && request.postDataJSON().track_id === 'silent-mp3' && response.ok()
+    }, { timeout: 12000 }).catch(() => null)
+    await page.evaluate(() => {
+      const deck = window.__audio.elements.find(e => !e.paused && !e.ended)
+      const suppress = event => event.stopImmediatePropagation()
+      deck.addEventListener('timeupdate', suppress, true)
+      deck.addEventListener('ended', () => deck.removeEventListener('timeupdate', suppress, true), { once: true })
+    })
     const fast = await only('mp3', 5)
     assert.equal(fast.rate, 2)
     await only('flac')
     assert.equal((await playing())[0].rate, 2)
     await page.getByLabel('Geschwindigkeit').selectOption('1')
+    assert.ok(await history, 'no successful MP3 history response')
   })
   await step('sound sliders have accessible names', async () => {
     await page.getByRole('tab', { name: 'Audio', exact: true }).click()

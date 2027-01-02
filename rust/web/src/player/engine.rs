@@ -201,6 +201,15 @@ impl Engine {
     pub fn ended(&self) -> bool {
         self.deck().ended()
     }
+    /// A delayed media event must not make a seek or a stall look like playback.
+    pub fn advancing_past(&self, position: f64) -> bool {
+        let deck = self.deck();
+        !deck.paused()
+            && !deck.ended()
+            && !deck.seeking()
+            && deck.ready_state() >= web_sys::HtmlMediaElement::HAVE_FUTURE_DATA
+            && deck.current_time() > position
+    }
     /// Position and duration, once the deck stands where it should start.
     pub fn progress(&mut self) -> Option<(f64, f64)> {
         let (time, duration) = (self.deck().current_time(), self.deck().duration());
