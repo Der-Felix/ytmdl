@@ -162,7 +162,7 @@ fn handoff_panel() -> Html {
     let name = use_state(|| "Mein Gerät".to_owned());
     let message = use_state(String::new);
     let task = use_task();
-    let length = arr(&ctx.player, "queue_ids").len();
+    let length = ctx.player["queue_length"].as_u64().unwrap_or_default();
     let answer = fetched.answer();
     let waiting = answer.as_ref().map_or(&Value::Null, |a| &a["data"]);
     let send = {

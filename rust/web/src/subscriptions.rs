@@ -51,6 +51,7 @@ enum Action {
     LoadFailed(String),
     Syncing(String, bool),
     Patch(Sub),
+    Enabled(Rc<HashSet<String>>, bool),
     Toggle(String),
     Select(HashSet<String>),
     Failure(String, Option<String>),
@@ -85,6 +86,13 @@ impl Reducible for State {
                     subs[at] = Rc::new(sub);
                     if renamed {
                         rank(subs);
+                    }
+                }
+            }
+            Action::Enabled(ids, enabled) => {
+                for sub in Rc::make_mut(&mut next.subs) {
+                    if sub.enabled != enabled && ids.contains(&sub.id) {
+                        Rc::make_mut(sub).enabled = enabled;
                     }
                 }
             }
@@ -369,11 +377,14 @@ pub fn subscriptions(props: &crate::PageProps) -> Html {
         move |_: MouseEvent| dispatch.dispatch(Action::Select(HashSet::new()))
     };
     let bulk = |action: Bulk| {
+        let dispatch = state.dispatcher();
         let (busy, notice, open) = (busy.setter(), notice.setter(), open.setter());
         let (reload, selected) = (reload.clone(), state.selected.clone());
         move |_: MouseEvent| {
             let (busy, notice, open) = (busy.clone(), notice.clone(), open.clone());
             let reload = reload.clone();
+            let selected = selected.clone();
+            let dispatch = dispatch.clone();
             let ids: Vec<String> = selected.iter().cloned().collect();
             busy.set(true);
             notice.set(None);
@@ -383,11 +394,13 @@ pub fn subscriptions(props: &crate::PageProps) -> Html {
                         let mut errors = Vec::new();
                         for ids in ids.chunks(BATCH) {
                             let body = json!({"ids": ids, "patch": {"enabled": enabled}});
-                            errors.extend(
-                                api::request("PATCH", "/subscriptions/batch", Some(body))
-                                    .await
-                                    .err(),
-                            );
+                            match api::request("PATCH", "/subscriptions/batch", Some(body)).await {
+                                Ok(data) if data["updated"] == ids.len() => {}
+                                Ok(_) => {
+                                    errors.push("Nicht alle Änderungen wurden bestätigt.".into())
+                                }
+                                Err(message) => errors.push(message),
+                            }
                         }
                         errors
                     }
@@ -402,7 +415,14 @@ pub fn subscriptions(props: &crate::PageProps) -> Html {
                     open.set(Open::None);
                 }
                 busy.set(false);
-                reload.emit(());
+                // Only change confirmed rows. Reconcile partial failures and other operations.
+                if let Bulk::Enable(enabled) = action
+                    && errors.is_empty()
+                {
+                    dispatch.dispatch(Action::Enabled(selected, enabled));
+                } else {
+                    reload.emit(());
+                }
             });
         }
     };

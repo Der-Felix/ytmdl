@@ -168,7 +168,7 @@ async function measureRun(browser, fixture) {
   m.scrolled_dom_elements = scroll.elements
   m.interaction_requests = apiRequests(fixture).length - loaded.length
 
-  // Every row shows "Fortsetzen" only after the pause was saved and read back.
+  // Every row shows "Fortsetzen" only after the server confirmed the pause.
   await toggleAll(page, '1000 von 1000 ')
   const beforeBulk = apiRequests(fixture).length
   m.bulk_pause_ms = await page.evaluate(() => window.__t.measure(
@@ -176,6 +176,7 @@ async function measureRun(browser, fixture) {
     () => document.querySelector('#main button[title=Fortsetzen]') && !document.querySelector('#main button[title=Pausieren]')))
   assert(state.subscriptions.every((s) => !s.enabled), 'bulk pause missed subscriptions')
   m.bulk_pause_requests = apiRequests(fixture).length - beforeBulk
+  assert.equal(m.bulk_pause_requests, 1, "batch pause should not reload the list")
 
   await page.finish()
   return { metrics: m, pages, listConcurrency: state.maxActiveLists }

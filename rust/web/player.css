@@ -21,8 +21,8 @@
 .player-title:enabled:hover { background:transparent; text-decoration:underline }
 
 .player-transport { display:flex; align-items:center; justify-content:center; gap:.4rem }
-.player-transport .player-play, .player-transport .player-play:enabled:hover { width:2.75rem; height:2.75rem; background:var(--accent); color:#300f1e }
-.player-transport .player-play:enabled:hover { background:#ffb2cb }
+.player-transport .player-play, .player-transport .player-play:enabled:hover { width:2.75rem; height:2.75rem; background:var(--brand); color:white }
+.player-transport .player-play:enabled:hover { filter:brightness(1.1) }
 .player-play .player-icon { fill:currentColor }
 .player-play.loading { animation:player-pulse 1s ease-in-out infinite alternate }
 @keyframes player-pulse { to { opacity:.5 } }
@@ -34,9 +34,9 @@
 .player-volume { display:flex; align-items:center }
 .player-volume input { width:6rem }
 
-.player-bar { flex:none; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr); align-items:center; gap:1rem; padding:.5rem 1.2rem max(.5rem,env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--panel) }
+.player-bar { flex:none; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.8fr) minmax(0,1fr); align-items:center; gap:1rem; padding:.65rem 1.2rem max(.65rem,env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--panel) }
 .player-now { display:flex; align-items:center; gap:.8rem; min-width:0 }
-.player-now .player-cover { width:3.4rem }
+.player-now .player-cover { width:3.15rem }
 .player-side { display:flex; align-items:center; justify-content:flex-end; gap:.3rem }
 
 .player-notices { position:fixed; z-index:60; right:1rem; bottom:7rem; display:grid; gap:.5rem; max-width:min(26rem,calc(100vw - 2rem)) }
@@ -78,7 +78,7 @@
 .player-line:hover { background:#ffffff0a }
 .player-line .player-cover { width:2.5rem }
 .player-line .player-button { width:2rem; height:2.5rem; border-radius:.5rem }
-.player-entry.current .player-line { background:#234138 }
+.player-entry.current .player-line { background:#392038 }
 .player-entry.quiet .player-cover, .player-entry.quiet .player-names { opacity:.65 }
 .player-entry.dragged { opacity:.45 }
 .player-entry.before { border-top-color:var(--accent) }
@@ -124,7 +124,15 @@
 .player-bands label { display:grid; justify-items:center; gap:.4rem; color:var(--muted) }
 .player-bands input { writing-mode:vertical-lr; direction:rtl; width:1.5rem; height:11rem; padding:0; border:0; background:transparent }
 
-@media (max-width:900px) {
+/* Mode controls live in the full player. Leave the bar for transport and seeking. */
+.player-bar .player-mode { display:none }
+.player-bar .player-transport { gap:.12rem }
+.player-middle { display:flex; align-items:center; gap:1rem; min-width:0 }
+.player-middle .player-seek { min-width:0; gap:.45rem }
+.player-bar .player-side { gap:.35rem }
+.player-bar .player-volume input { width:clamp(4rem,7vw,7.5rem) }
+.player-bar .player-play { box-shadow:0 2px 14px #c00b7624 }
+@media (max-width:1040px) {
   .player-bar { grid-template-columns:minmax(0,1fr) auto auto; padding-inline:.7rem; gap:.2rem .5rem }
   .player-middle { display:contents }
   .player-bar .player-seek { grid-column:1/-1; grid-row:2 }
@@ -134,7 +142,7 @@
 }
 @media (max-width:600px) {
   .player-now .player-cover { width:2.7rem }
-  .player-bar .player-mode, .player-bar .player-heart { display:none }
+  .player-bar .player-heart { display:none }
   .player-transport { gap:0 }
   .player-length { display:none }
   .player-notices { bottom:8.5rem }

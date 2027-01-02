@@ -151,7 +151,7 @@ fn resume(track: &Value, index: usize, total: usize, position: Option<f64>) -> H
                         </div>
                     }
                 </div>
-                if !s(track, "id").is_empty() && crate::player::snapshot()["track_id"] == track["id"] {
+                if !s(track, "id").is_empty() && crate::player::now_playing()["track_id"] == track["id"] {
                     <button class="listen-button primary" type="button" onclick={|_|crate::player::toggle()}>
                         {if position.is_some() {"Fortsetzen"}else{"Pause"}}
                     </button>

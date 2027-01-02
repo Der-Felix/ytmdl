@@ -418,7 +418,7 @@ fn play_list(list: List, row: usize, toast: Callback<(bool, String)>) {
     let Some(first) = loaded.first().map(|t| t["id"].clone()) else {
         return;
     };
-    if crate::player::snapshot()["track_id"] == first {
+    if crate::player::now_playing()["track_id"] == first {
         start(&loaded, 0);
         return;
     }

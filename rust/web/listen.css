@@ -9,8 +9,8 @@
 .listen button, .listen-button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem }
 .listen-button { border: 1px solid var(--line); border-radius: .6rem; padding: .55rem 1rem; background: #282833; color: var(--text); font-weight: 550 }
 .listen-button:hover { text-decoration: none; background: #363642 }
-.listen-button.primary { color: #300f1e; background: var(--accent) }
-.listen-button.primary:hover { background: #ffb2cb }
+.listen-button.primary { color: white; background: var(--brand) }
+.listen-button.primary:hover { background: var(--brand); filter:brightness(1.08) }
 .listen-icon { width: 1.15rem; height: 1.15rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
 .listen-icon:is(.i-play, .i-pause) { fill: currentColor }
 .listen-icon.i-more { stroke-width: 3 }
@@ -33,7 +33,7 @@
 .listen-empty .muted { max-width: 34rem; text-wrap: pretty }
 .listen-empty .listen-button { margin-top: .75rem }
 .listen-empty-title { font-weight: 650; font-size: 1.05rem }
-.listen-badge { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 1rem; color: var(--accent); background: #234138; margin-bottom: .4rem }
+.listen-badge { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 1rem; color: var(--accent); background: #392038; margin-bottom: .4rem }
 .listen-badge .listen-icon { width: 1.6rem; height: 1.6rem }
 .listen-failure { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; border-color: #6b3735 }
 .listen-failure .muted { overflow-wrap: anywhere }
@@ -156,7 +156,7 @@
 .listen tr:is(:hover, :focus-within, .current) td.t-play span { display: none }
 .listen tr:is(:hover, :focus-within, .current) td.t-play .listen-icon { display: block }
 .listen .t-format, .listen .t-lyrics { display: none; width: 6.8rem; font-size: .78rem }
-.listen .t-lyrics span { padding: .15rem .5rem; border-radius: 1rem; background: #234138; color: var(--accent) }
+.listen .t-lyrics span { padding: .15rem .5rem; border-radius: 1rem; background: #392038; color: var(--accent) }
 .listen .t-time { text-align: right; font-variant-numeric: tabular-nums }
 .listen th.t-time button { width: 100%; flex-direction: row-reverse; justify-content: flex-start }
 .listen .t-actions { padding-inline: 0 .2rem; text-align: right }

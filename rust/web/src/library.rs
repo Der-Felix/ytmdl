@@ -42,12 +42,12 @@ pub fn library(props: &crate::PageProps) -> Html {
     let menu = use_state(|| None::<MenuRequest>);
     let playlist = use_state(|| None::<Vec<Item>>);
     let toast = use_state(|| None::<(bool, String)>);
-    let player = use_state_eq(|| Rc::new(crate::player::snapshot()));
+    let player = use_state_eq(|| Rc::new(crate::player::now_playing()));
     {
         let (player, favorites, marked) = (player.clone(), favorites.clone(), marked.clone());
         use_effect_with((), move |_| {
             let listener = EventListener::new(&win(), "player-change", move |_| {
-                player.set(Rc::new(crate::player::snapshot()))
+                player.set(Rc::new(crate::player::now_playing()))
             });
             wasm_bindgen_futures::spawn_local(async move {
                 if let Ok(ids) = api::get("/favorites/ids").await {

@@ -656,17 +656,23 @@ fn on_fade_end(fade: u32) {
 /// Replaces the queue and plays it from `index`. Call it for a click of the user.
 pub fn play(list: Vec<Value>, index: usize) {
     let list: Vec<Track> = list.into_iter().map(Rc::new).collect();
-    leave(|s| s.start(&list, index, None));
+    play_tracks(&list, index);
+}
+pub(crate) fn play_tracks(list: &[Track], index: usize) {
+    leave(|s| s.start(list, index, None));
 }
 /// Start at a random track while preserving the original order for unshuffle.
 pub fn play_shuffled(list: Vec<Value>) {
-    if list.is_empty() {
+    let tracks: Vec<Track> = list.into_iter().map(Rc::new).collect();
+    shuffle_tracks(&tracks);
+}
+pub(crate) fn shuffle_tracks(tracks: &[Track]) {
+    if tracks.is_empty() {
         return;
     }
-    let tracks: Vec<Track> = list.into_iter().map(Rc::new).collect();
     let index = (js_sys::Math::random() * tracks.len() as f64) as usize;
     leave(|s| {
-        s.start(&tracks, index, None);
+        s.start(tracks, index, None);
         s.set_shuffle(true, js_sys::Math::random);
     });
 }
@@ -719,6 +725,17 @@ pub fn toggle() {
 pub fn resume(queue: Vec<Value>, index: usize, position_seconds: f64, repeat_mode: String) {
     let list: Vec<Track> = queue.into_iter().map(Rc::new).collect();
     act(|s| s.resume(&list, index, position_seconds, Repeat::parse(&repeat_mode)));
+}
+/// Frequent UI updates only need the current track, not a copy of every queue ID.
+pub(crate) fn now_playing() -> Value {
+    read(|s| {
+        json!({
+            "track_id": s.current().map(|t| id(t)).unwrap_or_default(),
+            "playing": s.active(),
+            "queue_length": s.queue.len(),
+            "context": s.context,
+        })
+    })
 }
 /// What plays now, in the form a playback handoff needs.
 pub fn snapshot() -> Value {

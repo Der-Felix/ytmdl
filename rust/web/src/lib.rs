@@ -250,48 +250,56 @@ fn shell(props: &PageProps) -> Html {
         })
     };
     let route = section(&props.path);
-    use_effect_with(route.to_owned(), |_| {
-        let center_active = || {
-            // Keep the current destination visible in the horizontal mobile rail.
-            if let Some(doc) = window().document()
-                && let Ok(Some(link)) = doc.query_selector(".rail nav [aria-current=page]")
-                && let Some(nav) = link.parent_element()
-                && nav.scroll_width() > nav.client_width()
-            {
-                let center = link.get_bounding_client_rect().x()
-                    + link.get_bounding_client_rect().width() / 2.;
-                let offset = center
-                    - nav.get_bounding_client_rect().x()
-                    - f64::from(nav.client_width()) / 2.;
-                nav.set_scroll_left(nav.scroll_left() + offset.round() as i32);
+    let menu = use_state_eq(|| false);
+    let menu_button = use_node_ref();
+    let toggle = {
+        let menu = menu.clone();
+        let button = menu_button.clone();
+        Callback::from(move |_| {
+            // WebKit does not focus a button on pointer activation. Keep Escape
+            // and the next Tab inside the newly opened navigation.
+            if !*menu && let Some(el) = button.cast::<web_sys::HtmlElement>() {
+                let _ = el.focus();
             }
-        };
-        center_active();
-        let listener = EventListener::new(&window(), "resize", move |_| center_active());
-        move || drop(listener)
-    });
+            menu.set(!*menu)
+        })
+    };
+    let close = {
+        let menu = menu.clone();
+        Callback::from(move |_: MouseEvent| menu.set(false))
+    };
+    let escape = {
+        let menu = menu.clone();
+        let button = menu_button.clone();
+        Callback::from(move |e: KeyboardEvent| {
+            if *menu && e.key() == "Escape" {
+                menu.set(false);
+                if let Some(button) = button.cast::<web_sys::HtmlElement>() {
+                    let _ = button.focus();
+                }
+            }
+        })
+    };
+    {
+        let menu = menu.clone();
+        use_effect_with(route.to_owned(), move |_| menu.set(false));
+    }
     let username = props.user["display_name"]
         .as_str()
         .filter(|v| !v.is_empty())
         .or_else(|| props.user["username"].as_str())
         .unwrap_or("Profil");
-    let links = nav()
-        .enumerate()
+    let links = |tools: bool| {
+        nav().enumerate()
+        .filter(move |(i, _)| matches!(i, 5 | 6 | 10 | 11) == tools && *i != 12)
         .filter(|(_, (to, _))| props.admin || !matches!(*to, "/users" | "/settings/server"))
-        .map(|(i, (to, label))| {
-            let group = match i {
-                0 => Some("Musik"),
-                7 => Some("Verwalten"),
-                10 => Some("System"),
-                _ => None,
-            };
-            html! {<>
-            if let Some(g)=group{<span class="nav-group">{g}</span>}
-            <a href={to} aria-current={active(route,to).then_some("page")}>
-                {icon(i)}{label}
+        .map(move |(i, (to, label))| html! {<>
+            if i == 7 { <span class="nav-group">{"Verwalten"}</span> }
+            <a href={to} title={label} aria-label={label} aria-current={active(route,to).then_some("page")}>
+                {icon(i)}<span>{label}</span>
             </a>
-            </>}
-        });
+        </>})
+    };
     let screen = match route.split('/').nth(1).unwrap_or_default() {
         "subscriptions" => html! {<subscriptions::Subscriptions ..props.clone()/>},
         "users" if props.admin => html! {<account::Account ..props.clone()/>},
@@ -310,10 +318,19 @@ fn shell(props: &PageProps) -> Html {
         }
     };
     html! {<div class="shell">
-        <aside class="rail">
-            <a href="/" class="brand"><img src="/logo-mark.png" alt=""/>{"YTMDL"}</a>
-            <nav aria-label="Hauptmenü">{for links}</nav>
-            <div class="identity"><a href="/profile">{username}</a><button type="button" title="Abmelden" aria-label="Abmelden" onclick={logout}>{icon(13)}</button></div>
+        <aside class="rail" onkeydown={escape}>
+            <a href="/" class="brand" onclick={close.clone()}><img src="/logo-mark.png" alt=""/>{"YTMDL"}</a>
+            <button type="button" class="rail-toggle" ref={menu_button} aria-controls="navigation" aria-expanded={menu.to_string()} onclick={toggle}>
+                {if *menu { "Schließen" } else { "Menü" }}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <path d={if *menu {"M6 6L18 18M6 18L18 6"} else {"M3 5H21M3 12H21M3 19H21"}}/>
+                </svg>
+            </button>
+            <nav id="navigation" class={classes!((*menu).then_some("open"))} aria-label="Hauptmenü" onclick={close}>
+                <div class="rail-main">{for links(false)}</div>
+                <div class="rail-tools">{for links(true)}</div>
+                <div class="identity"><a href="/profile" title="Profil" aria-current={active(route,"/profile").then_some("page")}>{icon(12)}<span>{username}</span></a><button type="button" title="Abmelden" aria-label="Abmelden" onclick={logout}>{icon(13)}</button></div>
+            </nav>
         </aside>
         <main id="main" tabindex="-1">
             if !error.is_empty(){<div class="error" role="alert">{(*error).clone()}</div>}

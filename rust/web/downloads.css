@@ -33,12 +33,12 @@
 .dl-btn.icon { width:2.5rem; padding:0 }
 .dl-btn.icon.small { width:2.1rem }
 .dl-btn.ghost { background:transparent; border-color:transparent }
-.dl-btn.primary { color:#300f1e; background:var(--accent); border-color:transparent }
+.dl-btn.primary { color:white; background:var(--brand); border-color:transparent }
 .dl-btn.danger { color:var(--danger); border-color:#6b3735; background:#351f23 }
 .dl-btn.good { color:var(--accent); border-color:#3b6e5b; background:#234138 }
-.dl-btn[aria-pressed=true], .dl-btn[aria-current=page] { color:var(--accent); background:#234138 }
+.dl-btn[aria-pressed=true], .dl-btn[aria-current=page] { color:var(--accent); background:#392038 }
 a.dl-btn:hover { text-decoration:none; background:#363642 }
-a.dl-btn.primary:hover { background:#ffb2cb }
+a.dl-btn.primary:hover { background:var(--brand); filter:brightness(1.08) }
 
 .dl-badge { display:inline-flex; align-items:center; gap:.3rem; flex:none; max-width:100%; padding:.1rem .5rem; border:1px solid var(--line); border-radius:.45rem; background:var(--dl-soft); color:var(--muted); font-size:.77rem; font-weight:600; line-height:1.5; letter-spacing:0 }
 .dl-badge.good { color:var(--accent); border-color:#3b6e5b }

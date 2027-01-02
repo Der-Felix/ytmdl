@@ -439,15 +439,12 @@ pub fn parse_lrc(raw: &str) -> Vec<(String, String)> {
 /// Play the tracks from `index` on.
 pub fn play(tracks: &[Item], index: usize) {
     if !tracks.is_empty() {
-        crate::player::play(
-            tracks.iter().map(|t| (**t).clone()).collect(),
-            index.min(tracks.len() - 1),
-        );
+        crate::player::play_tracks(tracks, index);
     }
 }
 /// Starts at a title, or goes on with it when it is the current one.
 pub fn start(tracks: &[Item], index: usize) {
-    let now = crate::player::snapshot();
+    let now = crate::player::now_playing();
     let Some(track) = tracks.get(index) else {
         return;
     };
@@ -463,7 +460,7 @@ pub fn enqueue(tracks: &[Item]) {
     }
 }
 pub fn play_shuffled(tracks: &[Item]) {
-    crate::player::play_shuffled(tracks.iter().map(|t| (**t).clone()).collect());
+    crate::player::shuffle_tracks(tracks);
 }
 pub fn nonce() -> String {
     format!(

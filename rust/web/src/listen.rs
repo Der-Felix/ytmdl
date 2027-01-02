@@ -79,7 +79,7 @@ fn is_current(request: u32) -> bool {
 }
 
 fn playing_now() -> (String, bool) {
-    let now = crate::player::snapshot();
+    let now = crate::player::now_playing();
     (s(&now, "track_id").into(), now["playing"] == true)
 }
 
@@ -215,7 +215,7 @@ pub fn listen(props: &crate::PageProps) -> Html {
             Act::Row(tracks, index) => {
                 supersede();
                 busy.set(None);
-                let now = crate::player::snapshot();
+                let now = crate::player::now_playing();
                 if s(&now, "track_id") != s(&tracks[index], "id") {
                     crate::player::play(tracks, index);
                 } else if now["playing"] != true {

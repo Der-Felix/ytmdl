@@ -282,6 +282,13 @@ async function favorites() {
   // The whole selection reaches the queue, paused.
   await page.covered(list, 0, 'favorites')
   await page.getByRole('button', { name: 'Zur Warteschlange', exact: true }).click()
+  const bar = page.locator('.player-bar')
+  await bar.waitFor()
+  for (const width of [320, 390, 800, 1050, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    assert.ok(await bar.evaluate(el => el.scrollWidth <= el.clientWidth), 'player overflow at ' + width)
+    assert.ok(await bar.locator('.player-play').isVisible())
+  }
   await page.getByRole('button', { name: /^Warteschlange öffnen/ }).click()
   await page.getByText(`Titel (${COUNT})`).waitFor()
   await sweep(page, '.player-scroll ol', COUNT, 'queue from the favorites')

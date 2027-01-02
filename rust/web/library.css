@@ -24,10 +24,10 @@
 .lib .lib-b.quiet { background: transparent; border-color: transparent; color: var(--muted) }
 .lib .lib-b.quiet:enabled:hover { background: var(--soft); color: var(--text) }
 .lib .lib-b.icon { width: 2.25rem; min-height: 2.25rem; height: 2.25rem; padding: 0; flex: none }
-.lib .lib-b.primary { background: var(--accent); border-color: transparent; color: #300f1e }
+.lib .lib-b.primary { background: var(--brand); border-color: transparent; color: white }
 .lib .lib-b.danger { color: var(--danger); border-color: #6b3735; background: #351f23 }
 .lib .lib-b.danger:enabled:hover { background: #4a272b }
-.lib .lib-b.on { color: var(--accent); background: #234138; border-color: #3b6b5a }
+.lib .lib-b.on { color: var(--accent); background: #392038; border-color: #693157 }
 .lib .lib-b.heart.on { background: transparent; border-color: transparent }
 .lib-b.heart.on .lib-icon { fill: currentColor }
 .lib-b.off { opacity: .5; pointer-events: none }
@@ -74,7 +74,7 @@
 .lib-tab small { margin-left: .45rem; color: var(--muted); font-weight: 450 }
 .lib-filter-button { margin-left: auto }
 .lib-chips:empty { display: none }
-.lib-chip { display: inline-flex; align-items: center; gap: .2rem; padding-left: .7rem; border-radius: 1rem; background: #234138; color: var(--accent); font-size: .88rem }
+.lib-chip { display: inline-flex; align-items: center; gap: .2rem; padding-left: .7rem; border-radius: 1rem; background: #392038; color: var(--accent); font-size: .88rem }
 .lib-chip button { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: 0; background: transparent }
 
 .lib-search { position: relative; max-width: 46rem }
@@ -105,7 +105,7 @@ div.lib-hit { padding: 0 .35rem 0 0 }
 .lib-tracks { display: grid; align-items: center; column-gap: .5rem; padding-inline: .35rem; grid-template-columns: 2.25rem 2.25rem minmax(0,1fr) auto auto }
 .lib-row.lib-tracks { border-bottom: 1px solid #ffffff0c; border-radius: .4rem }
 .lib-row.lib-tracks:hover { background: var(--soft) }
-.lib-row[aria-selected=true] { background: #2341388a }
+.lib-row[aria-selected=true] { background: #3920388a }
 .lib-row:focus-visible, .lib-cell:focus-visible { outline-offset: -2px }
 .lib-tracks > .wide, .lib-tracks > .format, .lib-tracks > .lyrics { display: none }
 .lib-tracks > .center { text-align: center }
@@ -136,7 +136,7 @@ div.lib-hit { padding: 0 .35rem 0 0 }
 .lib-letters button { flex: 1; min-height: 0; padding: 0; border: 0; border-radius: .3rem; background: transparent; color: var(--muted); font-size: .7rem; line-height: 1; font-weight: 600 }
 .lib .lib-letters button:enabled:hover, .lib-letters [aria-current] { color: var(--accent); background: transparent }
 .lib-letters button:disabled { opacity: .3 }
-.lib-letter-bubble { position: absolute; right: 2.2rem; top: 40%; display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 1rem; background: var(--accent); color: #300f1e; font-size: 2rem; font-weight: 750; pointer-events: none }
+.lib-letter-bubble { position: absolute; right: 2.2rem; top: 40%; display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 1rem; background: var(--brand); color: white; font-size: 2rem; font-weight: 750; pointer-events: none }
 
 .lib-card { height: 100%; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); transition: border-color .12s }
 .lib-card:hover { border-color: #506264 }
@@ -151,8 +151,8 @@ div.lib-hit { padding: 0 .35rem 0 0 }
 .lib-art .lib-cover { width: 100%; border-radius: .6rem }
 .lib-art .lib-cover.round { border-radius: 50% }
 .lib-art .lib-cover > span .lib-icon { width: 2.2rem; height: 2.2rem }
-.lib-play { position: absolute; right: .5rem; bottom: .5rem; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: #300f1e; box-shadow: 0 .3rem 1rem #0008 }
-.lib .lib-play:enabled:hover { background: #ffb2cb }
+.lib-play { position: absolute; right: .5rem; bottom: .5rem; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; padding: 0; border: 0; border-radius: 50%; background: var(--brand); color: white; box-shadow: 0 .3rem 1rem #0008 }
+.lib .lib-play:enabled:hover { background: var(--brand); filter:brightness(1.08) }
 .artist .lib-play { right: -.3rem; bottom: -.1rem }
 @media (hover:hover) {
   .lib-play { opacity: 0; transition: opacity .12s }
