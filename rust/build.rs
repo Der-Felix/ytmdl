@@ -63,6 +63,9 @@ fn mixes() {
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let read = |name: &str| fs::read_to_string(format!("{dir}/{name}.sql")).unwrap();
     let common = read("common")
+        // The Rust handler loads the shared affinity query once per request.
+        .replace("{{affinity_column}}", "")
+        .replace("{{affinity_join}}", "")
         .replace("{{exclusions}}", &read("../radio/exclusions"))
         .replace("{{filter}}", &read("../radio/filter"));
     for name in [

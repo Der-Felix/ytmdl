@@ -170,7 +170,7 @@ Playlists and favorites are strictly scoped to the authenticated user.
 | `POST` | `/api/v1/history/skips` | User | Record a skip (moved on before the track counted as a play): `{track_id, event_id}`; idempotent per `event_id`. |
 | `DELETE` | `/api/v1/history` | User | Clear the current user's plays and skips. |
 | `GET` | `/api/v1/history/stats` | User | Listening statistics for `period=week`, `month`, `year` or `all`: totals, top tracks, artists, releases and genres, activity per day or month. See [Listening API](features/listening.md). |
-| `GET` | `/api/v1/library/mixes` | User | The current user's personal mixes (`id`, `kind`, `title`, `description`, `group`, `genre`, `artist_id`, `decade`, `daypart`, `track_count`, `cover_track_ids`, `cover_release_ids`, `cover_hashes`); stable for a calendar day; optional `tz`. Kinds and rules: [Listening API](features/listening.md). |
+| `GET` | `/api/v1/library/mixes` | User | The current user's personal mixes (`id`, `kind`, `title`, `description`, `group`, `genre`, `artist_id`, `decade`, `daypart`, `track_count`, `cover_track_ids`, `cover_release_ids`, `cover_hashes`); stable for a calendar day; optional `tz` and `preview=1` for the first four mixes. Kinds and rules: [Listening API](features/listening.md). |
 | `GET` | `/api/v1/library/mixes/{id}` | User | One mix with up to 50 `tracks`; `404 PLAYLIST_NOT_FOUND` when the mix is not offered today. |
 | `GET` | `/api/v1/library/radio` | User | Local radio as a track list: `seed` (track), `artist`, `release` or `genre`, `nonce`, `limit` (1–500), `exclude`. |
 | `GET` | `/api/v1/library/radio/station` | User | A titled radio station in batches (`limit` 1–100) with a no-repeat `cursor`. |

@@ -336,6 +336,7 @@ def check_mixes(port, go, sql, admin):
     admin.send(port, "library/mixes?tz=bad", 400)
     admin.send(port, "library/mixes/missing", 404)
     assert admin.send(port, "library/mixes") == []
+    assert admin.send(port, "library/mixes?preview=1") == []
     sql("""INSERT INTO artists (id,name,provider,source_id,genres_json,created_at,updated_at)
         SELECT 'mix-a'||i,'Artist '||i,'test','mix-a'||i,'["Tone"]',now(),now() FROM generate_series(1,8) i;
         INSERT INTO tracks(id,artist_id,title,identity_key,year,created_at,updated_at)
@@ -348,6 +349,7 @@ def check_mixes(port, go, sql, admin):
     base = "library/mixes"
     expected = admin.send(go, base + "?tz=UTC")
     actual = admin.send(port, base + "?tz=UTC")
+    assert admin.send(port, base + "?tz=UTC&preview=1") == actual[:4]
     assert len(expected) >= 10, len(expected)
     assert actual == expected, (
         [m["kind"] for m in actual],
@@ -358,6 +360,11 @@ def check_mixes(port, go, sql, admin):
         data = admin.send(port, path)
         assert data == admin.send(go, path), mix["kind"]
         assert len(data["tracks"]) == mix["track_count"]
+    # Four qualifying genres fill the shelf without daypart or artist queries.
+    sql("""UPDATE artists SET genres_json='["A","B","C","D","E"]' WHERE id LIKE 'mix-a%'""")
+    preview = admin.send(port, base + "?preview=1&tz=UTC")
+    assert len(preview) == 4 and all(m["kind"] == "genre" for m in preview)
+    assert preview == admin.send(port, base + "?tz=UTC")[:4]
     sql(
         "DELETE FROM files WHERE id LIKE 'mix-f%'; DELETE FROM tracks WHERE id LIKE 'mix-t%'; DELETE FROM artists WHERE id LIKE 'mix-a%'"
     )
