@@ -1,6 +1,6 @@
 # Download Automation & Queue
 
-![YTMDL Downloads und Warteschlange — v0.27-Entwicklungssnapshot](/screenshots/downloads.webp)
+![YTMDL download queue with two active workers](/screenshots/downloads.webp)
 
 The YTMDL download engine coordinates background worker pools to process individual tracks, complete albums, and full discographies without starving shorter jobs.
 
@@ -82,7 +82,7 @@ wartende Aufträge ab.* Resuming or retrying a job that already exists is never 
 Administrators change the limit under **Settings → Downloads** (*Wartende
 Aufträge pro Benutzer*, 0 to 1000, 0 = no limit) or start the server with
 `MUSICDL_MAX_WAITING_JOBS_PER_USER` (see
-[Configuration](/configuration#downloads--matching)); a value saved in the
+[Configuration](/configuration#downloads-matching)); a value saved in the
 settings wins.
 
 ## Understanding Status Labels

@@ -2,7 +2,9 @@
 
 YTMDL features a persistent, in-browser HTML5 audio player designed for seamless music listening directly from your library without external desktop applications.
 
-![YTMDL Web Player](/screenshots/player.webp)
+![YTMDL web player with synchronized lyrics](/screenshots/player.webp)
+
+![Ten-band equalizer with the Bass Boost preset](/screenshots/equalizer.webp)
 
 ## Playback & Streaming Architecture
 
