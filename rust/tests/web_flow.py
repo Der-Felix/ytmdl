@@ -89,6 +89,8 @@ def run(root, env):
         browser_env = dict(env, HOME=os.environ["HOME"], WEB_TEST_SCOPE=SCOPE,
                            CFFIXED_USER_HOME=str(root / "home"),
                            WEB_BROWSER=os.environ.get("WEB_BROWSER", "chromium"))
+        if "PULSE_SERVER" in os.environ:
+            browser_env["PULSE_SERVER"] = os.environ["PULSE_SERVER"]
         sp.run(["node", f"tests/{script}.mjs", str(port)], input=token.read_bytes(),
                env=browser_env, check=True, timeout=150)
         if SCOPE == "audio":

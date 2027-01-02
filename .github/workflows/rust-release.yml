@@ -44,7 +44,7 @@ jobs:
             sudo apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=2 "$@"
           }
           apt_bounded update -qq
-          apt_bounded install -y -qq --no-install-recommends postgresql-18 postgresql-client-18 ffmpeg libchromaprint-tools
+          apt_bounded install -y -qq --no-install-recommends postgresql-18 postgresql-client-18 ffmpeg libchromaprint-tools pulseaudio pulseaudio-utils
           echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
       - name: Install the Rust toolchain and test tools
         run: |
@@ -63,7 +63,17 @@ jobs:
       - name: CLI and comparison with Go
         run: rust/tests/cli.sh
       - name: Web application in the browser
-        run: rust/tests/web.sh
+        run: |
+          # Provide a clock for Firefox Web Audio on runners without sound hardware.
+          # Load only a private Unix socket and a silent sink, never a hardware device.
+          export PULSE_RUNTIME_PATH
+          PULSE_RUNTIME_PATH=$(mktemp -d)
+          pulseaudio -n --daemonize=yes --exit-idle-time=-1 \
+            -L module-native-protocol-unix -L "module-null-sink sink_name=ytmdl_silent"
+          export PULSE_SERVER="unix:$PULSE_RUNTIME_PATH/native"
+          trap 'pactl exit || true' EXIT
+          test "$(pactl get-default-sink)" = ytmdl_silent
+          rust/tests/web.sh
 
   audit:
     runs-on: ubuntu-26.04
