@@ -1,4 +1,4 @@
-# YTMDL 2.0.0
+# YTMDL 2.0.1
 
 The Rust server has two launch modes. `ytmdl-server serve` owns the HTTP API,
 scheduler, queue, media sessions and library. It runs without a Go process.

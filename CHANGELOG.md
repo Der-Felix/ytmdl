@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.0.1 — 2027-01-02
+
+### Changes
+
+- Home now requests the first four personal mixes. The server calculates artist preferences once for the whole selection.
+- Downloads combine live updates and use indexed history counts. Playlist tiles load cover references without downloading entire playlists.
+- A paused player docks in the desktop sidebar or occupies one row on phones. Mobile shortcuts and filters keep more space available for the library.
+- Improved navigation, favorites sorting and cleanup when leaving the player and offline views. The new web suite checks 40 views with synthetic data.
+- The [visual tour](https://github.com/Der-Felix/ytmdl/blob/v2.0.1/README.md#see-it-in-action) includes two silent demos and desktop and mobile screenshots.
+
+### Upgrade
+
+- Back up PostgreSQL and persistent volumes before updating from 2.0.0. Keep your existing configuration and volumes. Custom deployments need `YTMDL_RUST_MIGRATE=1` on the server for this upgrade. The migration to schema 30 adds two indexes on download items. Allow extra startup time for large queues.
+- For v1 installations, follow the [offline import guide](https://github.com/Der-Felix/ytmdl/blob/v2.0.1/rust/README.md) and copy media separately. Apple apps are unchanged.
+
 ## 2.0.0 — 2027-01-02
 
 ### Changes

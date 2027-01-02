@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [dev, main]
   push:
-    tags: ['v2.0.0']
+    tags: ['v2.0.1']
   workflow_dispatch:
 
 permissions:
@@ -191,7 +191,7 @@ jobs:
 
   publish:
     needs: bundle
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v2.0.0'
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v2.0.1'
     runs-on: ubuntu-26.04
     permissions:
       contents: write
@@ -213,4 +213,4 @@ jobs:
           (cd bundle && sha256sum -c SHA256SUMS)
           scripts/generate-release-notes.sh --output notes.md
           scripts/generate-release-notes.sh --validate notes.md
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "YTMDL 2.0.0 · Rust" --notes-file notes.md bundle/*
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "YTMDL 2.0.1 · Rust" --notes-file notes.md bundle/*
