@@ -152,7 +152,7 @@ Playlists and favorites are strictly scoped to the authenticated user.
 
 | Method | Endpoint | Access | Purpose |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/playlists` | User | List the current user's playlists. |
+| `GET` | `/api/v1/playlists` | User | List the current user's playlists. Add `?covers=1` for up to four distinct cover references per playlist in track order, including smart playlists. |
 | `GET` | `/api/v1/playlists/{id}` | User | Get one playlist with its ordered tracks. |
 | `POST` | `/api/v1/playlists` | User | Create a playlist. |
 | `PATCH` | `/api/v1/playlists/{id}` | User | Rename a playlist. |

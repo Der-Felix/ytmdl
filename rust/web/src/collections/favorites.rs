@@ -36,7 +36,7 @@ pub fn favorites_page() -> Html {
                 .filter(|track| !favorites.loaded || favorites.ids.contains(text(track, "id")))
                 .cloned()
                 .collect::<Vec<_>>();
-            Rc::new(sorted(&kept, *sort, *descending))
+            Rc::new(sorted(kept, *sort, *descending))
         },
     );
     let tracks = (*tracks).clone();

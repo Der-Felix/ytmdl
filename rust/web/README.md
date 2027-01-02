@@ -28,7 +28,20 @@ Install the browser harness in the repository root with
 From the Rust directory run `tests/web.sh`. This checks formatting, Clippy,
 unit tests, the optimized WASM build, a fresh local server with a temporary
 PostgreSQL database, and the [1,000-subscription benchmark](../tests/subscriptions_ui/README.md).
-Use the same machine and browser when comparing timings.
+The Chromium run also checks 40 pages and views on a disposable library of
+20,000 tracks, 5,000 favorites and 1,000 subscriptions. It opens each URL
+directly, then navigates through all views three times in a single tab.
+It checks request counts, layout shifts, main-thread blocking and retained
+DOM nodes and listeners. Request counts cover calls through `fetch`, excluding
+ordinary image loads. Use the same machine and browser when comparing timings.
+
+To repeat just this check after building the debug server and release web app,
+run the following from the Rust directory with PostgreSQL 18 tools on PATH.
+The optional output path receives per-page results and memory samples.
+
+```sh
+WEB_TEST_SCOPE=pages WEB_PAGES_OUTPUT=/tmp/ytmdl-pages.json python3 tests/web_flow.py
+```
 
 The list loads subscriptions in pages of 500 and keeps the visible rows
 plus an overscan margin mounted. Sorting, selection and filtering operate

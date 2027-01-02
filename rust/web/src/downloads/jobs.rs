@@ -740,7 +740,11 @@ pub fn jobs_page(props: &JobsPageProps) -> Html {
             } else if let Some(error) = &summary.error {
                 {failure(error, summary.reload())}
             } else {
-                {rows("Auftragsstatus wird geladen", 2)}
+                <div class="dl-stack dl-summary-loading" role="status" aria-busy="true">
+                    <span class="dl-sr">{"Auftragsstatus wird geladen"}</span>
+                    <div class="dl-skeleton" />
+                    <div class="dl-skeleton dl-fold" />
+                </div>
             }
 
             <div class="dl-toolbar">

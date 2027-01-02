@@ -40,6 +40,15 @@ def check_collections(port, go, sql, admin, reader):
     path = "playlists/" + pl["id"]
     assert same("playlists")[0]["id"] == pl["id"]
     assert same(path)["tracks"] == []
+
+    def covers():
+        rows = admin.send(port, "playlists?covers=1")
+        item = next(row for row in rows if row["id"] == pl["id"])
+        assert "tracks" not in item
+        return [track["id"] for track in item["covers"]]
+
+    assert covers() == []
+    assert all(row["id"] != pl["id"] for row in reader.send(port, "playlists?covers=1"))
     reader.send(port, path, 404)
     reader.send(port, path, 404, "DELETE")
     reader.send(port, path + "/tracks", 404, "POST", {"track_id": "c1"})
@@ -60,16 +69,22 @@ def check_collections(port, go, sql, admin, reader):
         port, path + "/tracks/reorder", 400, "PUT", {"track_ids": ["c1", "c1", "c2"]}
     )
     change("/tracks/reorder", "PUT", {"track_ids": ["c3", "c2", "c1"]})
+    sql("UPDATE tracks SET cover_url='shared' WHERE id IN ('c2','c3')")
+    assert covers() == ["c3", "c1"]
+    sql("UPDATE tracks SET cover_url='' WHERE id IN ('c2','c3')")
     change("/tracks/c2", "DELETE")
+    assert covers() == ["c3", "c1"]
     assert [t["id"] for t in same(path)["tracks"]] == ["c3", "c1"]
     admin.send(port, path, 200, "PATCH", {"name": "New"})
     assert same(path)["name"] == "New"
     rules = {"favorites": True, "sort": "title", "limit": 20}
     admin.send(port, path + "/rules", 204, "PUT", {"smart_rules": rules})
+    assert covers() == ["c1", "c2"]
     assert [t["id"] for t in same(path)["tracks"]] == ["c1", "c2"]
     admin.send(port, path + "/tracks", 400, "POST", {"track_id": "c3"})
     same("playlists")
     admin.send(port, path + "/rules", 204, "PUT", {"smart_rules": None})
+    assert covers() == ["c3", "c1"]
     assert [t["id"] for t in same(path)["tracks"]] == ["c3", "c1"]
     admin.send(port, path, 204, "DELETE")
     admin.send(port, path, 404)

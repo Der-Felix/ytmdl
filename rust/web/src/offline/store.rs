@@ -81,8 +81,14 @@ impl Db {
         let request = factory
             .open_with_u32("ytmdl.offline.v1", 1)
             .map_err(|_| failed)?;
-        let target = request.clone();
-        let upgrade = Closure::<dyn FnMut()>::new(move || {
+        // Do not keep the request alive through its own upgrade callback.
+        let upgrade = Closure::<dyn FnMut(web_sys::Event)>::new(|event: web_sys::Event| {
+            let Some(target) = event
+                .target()
+                .and_then(|t| t.dyn_into::<IdbOpenDbRequest>().ok())
+            else {
+                return;
+            };
             if let Ok(db) = target.result() {
                 let db: IdbDatabase = db.unchecked_into();
                 let options = IdbObjectStoreParameters::new();
