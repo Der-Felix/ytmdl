@@ -36,6 +36,13 @@ pub(crate) async fn migrate(options: PgConnectOptions) -> Result<()> {
     {
         return Err("unrecognized schema history");
     }
+    // Building indexes on an existing queue can exceed the HTTP query budget.
+    if done.len() < MIGRATIONS.len() {
+        sqlx::query("SET LOCAL statement_timeout = '10min'")
+            .execute(&mut *tx)
+            .await
+            .map_err(|_| "cannot set migration timeout")?;
+    }
     for &(version, name, sql) in &MIGRATIONS[done.len()..] {
         sqlx::raw_sql(sql).execute(&mut *tx).await.map_err(|_| {
             eprintln!("migration {version} failed");

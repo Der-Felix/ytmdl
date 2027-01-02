@@ -100,13 +100,13 @@ features:
 </div>
 
 <div class="home-quickstart">
-  <div class="home-quickstart-title">⚡ Install YTMDL 2.0.0</div>
-  <div class="home-quickstart-desc">Download <code>SHA256SUMS</code>, <code>local-compose.tar.gz</code> and the image for your architecture from the <a href="https://github.com/Der-Felix/ytmdl/releases/tag/v2.0.0">official release</a> into an empty directory, then run:</div>
+  <div class="home-quickstart-title">⚡ Install YTMDL 2.0.1</div>
+  <div class="home-quickstart-desc">Download <code>SHA256SUMS</code>, <code>local-compose.tar.gz</code> and the image for your architecture from the <a href="https://github.com/Der-Felix/ytmdl/releases/tag/v2.0.1">official release</a> into an empty directory, then run:</div>
 
 ```sh
 set -e
 arch=arm64 # use amd64 on x86-64
-image="ytmdl-rust-2.0.0-linux-$arch.tar.gz"
+image="ytmdl-rust-2.0.1-linux-$arch.tar.gz"
 for file in local-compose.tar.gz "$image"; do
   awk -v file="$file" '$2 == file { print }' SHA256SUMS | shasum -a 256 -c -
 done
@@ -114,7 +114,7 @@ docker load --input "$image"
 tar -xzf local-compose.tar.gz
 umask 077
 config=$(mktemp "$HOME/.ytmdl-v2.XXXXXXXX")
-printf 'YTMDL_V2_DB_PASSWORD=%s\nYTMDL_V2_IMAGE=ytmdl-rust:2.0.0-%s\n' "$(openssl rand -hex 32)" "$arch" > "$config"
+printf 'YTMDL_V2_DB_PASSWORD=%s\nYTMDL_V2_IMAGE=ytmdl-rust:2.0.1-%s\n' "$(openssl rand -hex 32)" "$arch" > "$config"
 printf 'Save this configuration path for restarts: %s\n' "$config"
 docker compose --env-file "$config" -f compose.rust.yaml up --no-build -d
 ```

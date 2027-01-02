@@ -46,14 +46,14 @@ Follow active workers, upcoming jobs and the estimated time left. Progress arriv
 
 <sub>The interface is in German. Every artist, album, cover and lyric shown is invented, and the download queue is simulated.</sub>
 
-## Install YTMDL 2.0.0
+## Install YTMDL 2.0.1
 
-The standalone server and host CLI use Rust. The redesigned web player runs in WebAssembly. Use a fresh directory and Docker Compose. Download `SHA256SUMS`, `local-compose.tar.gz` and the Linux image matching your Docker architecture from the [official release](https://github.com/Der-Felix/ytmdl/releases/tag/v2.0.0). On Apple Silicon choose arm64. Verify both archives before extracting them.
+The standalone server and host CLI use Rust. The redesigned web player runs in WebAssembly. Use a fresh directory and Docker Compose. Download `SHA256SUMS`, `local-compose.tar.gz` and the Linux image matching your Docker architecture from the [official release](https://github.com/Der-Felix/ytmdl/releases/tag/v2.0.1). On Apple Silicon choose arm64. Verify both archives before extracting them.
 
 ```sh
 set -e
 arch=arm64 # use amd64 on x86-64
-image="ytmdl-rust-2.0.0-linux-$arch.tar.gz"
+image="ytmdl-rust-2.0.1-linux-$arch.tar.gz"
 for file in local-compose.tar.gz "$image"; do
   awk -v file="$file" '$2 == file { print }' SHA256SUMS | shasum -a 256 -c -
 done
@@ -61,7 +61,7 @@ docker load --input "$image"
 tar -xzf local-compose.tar.gz
 umask 077
 config=$(mktemp "$HOME/.ytmdl-v2.XXXXXXXX")
-printf 'YTMDL_V2_DB_PASSWORD=%s\nYTMDL_V2_IMAGE=ytmdl-rust:2.0.0-%s\n' "$(openssl rand -hex 32)" "$arch" > "$config"
+printf 'YTMDL_V2_DB_PASSWORD=%s\nYTMDL_V2_IMAGE=ytmdl-rust:2.0.1-%s\n' "$(openssl rand -hex 32)" "$arch" > "$config"
 printf 'Save this configuration path for restarts: %s\n' "$config"
 docker compose --env-file "$config" -f compose.rust.yaml up --no-build -d
 ```
