@@ -635,11 +635,8 @@ func (s *Service) Stats(ctx context.Context) (*StorageStats, error) {
 		return nil, err
 	}
 
-	var healthyCount, issueCount int
-	if latest := s.latestResult.Load(); latest != nil {
-		healthyCount = latest.Summary.Healthy
-		issueCount = len(latest.Issues)
-	} else {
+	healthyCount, issueCount, scanned := s.ScanHealth()
+	if !scanned {
 		healthyCount = fileCount
 	}
 
@@ -1188,3 +1185,11 @@ func (s *Service) StreamTrack(ctx context.Context, trackID string) (string, *mus
 
 // SetProber replaces the audio prober component.
 func (s *Service) SetProber(prober AudioProber) { s.prober = prober }
+
+// ScanHealth reads only the most recent finished scan, never partial progress.
+func (s *Service) ScanHealth() (healthy, issues int, scanned bool) {
+	if latest := s.latestResult.Load(); latest != nil {
+		return latest.Summary.Healthy, len(latest.Issues), true
+	}
+	return 0, 0, false
+}

@@ -1,0 +1,299 @@
+// The real player on silent files: decoding, controls, transitions, offline.
+// Nothing can be heard: the files are digital silence (checked before the
+// start), a zero gain sits in front of every audio output, and page elements are muted.
+import { randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+import { engine, gateway, profile } from './browser.mjs'
+import { watchViolations } from '../../scripts/browser/csp.mjs'
+
+const { origin, close } = await gateway(Number(process.argv[2]))
+const token = readFileSync(0, 'utf8')
+const password = randomBytes(24).toString('hex')
+const FORMATS = ['mp3', 'flac', 'm4a', 'opus']
+const failed = []
+const ctx = await profile(process.env.CFFIXED_USER_HOME + '/profile', { locale: 'de-DE', viewport: { width: 1280, height: 800 } })
+const step = async (name, run) => {
+  try {
+    await run()
+    console.log('ok  ', engine, name)
+  } catch (error) {
+    failed.push(name)
+    console.log('FAIL', engine, name + ':', error.message.split('\n').slice(0, 6).join(' | '))
+  }
+}
+try {
+  const csp = await watchViolations(ctx, 'Rust web audio')
+  await ctx.addInitScript(() => {
+    const probe = window.__audio = { plays: 0, elements: [], outputs: 0, master: null, context: null }
+    const add = element => { if (!probe.elements.includes(element)) probe.elements.push(element) }
+    const { play } = HTMLMediaElement.prototype
+    HTMLMediaElement.prototype.play = function () {
+      probe.plays++
+      add(this)
+      if (this.isConnected) {
+        probe.beforeMute ??= { muted: this.muted, volume: this.volume }
+        this.muted = true
+      }
+      return play.call(this)
+    }
+    const { createMediaElementSource } = AudioContext.prototype
+    AudioContext.prototype.createMediaElementSource = function (element) {
+      add(element)
+      return createMediaElementSource.call(this, element)
+    }
+    const { connect } = AudioNode.prototype
+    AudioNode.prototype.connect = function (to, ...rest) {
+      if (!(to instanceof AudioDestinationNode) || !(this.context instanceof AudioContext)) return connect.call(this, to, ...rest)
+      const gate = this.context.createGain()
+      gate.gain.value = 0
+      connect.call(this, gate)
+      connect.call(gate, to)
+      Object.assign(probe, { master: this, context: this.context, outputs: probe.outputs + 1 })
+      return to
+    }
+  })
+  const page = await ctx.newPage()
+  page.setDefaultTimeout(15000)
+  const errors = [], external = [], streams = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('request', request => {
+    const url = new URL(request.url())
+    if (url.origin !== origin && !['data:', 'blob:'].includes(url.protocol)) external.push(url.hostname)
+  })
+  page.on('response', response => {
+    if (!response.url().endsWith('/stream')) return
+    // Linux WebKit also emits events without an HTTP status during playback.
+    // These are not evidence of success. Verify actual byte ranges below.
+    if (engine === 'webkit' && response.status() === 0) return
+    streams.push(response.status())
+  })
+
+  const button = name => page.getByRole('button', { name, exact: true })
+  const slider = name => page.getByRole('slider', { name, exact: true })
+  // Every element that plays, by the format in its track id.
+  const playing = () => page.evaluate(() => window.__audio.elements.filter(e => !e.paused && !e.ended)
+    .map(e => ({ format: /tracks\/silent-(\w+)\//.exec(e.src)?.[1], time: e.currentTime, duration: e.duration, rate: e.playbackRate })))
+  const only = async (format, after = 0) => {
+    let now
+    for (const end = Date.now() + 8000; Date.now() < end; await page.waitForTimeout(50)) {
+      now = await playing()
+      if (now.length === 1 && now[0].format === format && now[0].time > after) return now[0]
+    }
+    const state = await page.evaluate(() => window.__audio.elements.map(e => [e.src.slice(-25), e.paused, e.currentTime, e.readyState, e.error?.message]))
+    assert.fail(`${format} does not play alone past ${after}s: ${JSON.stringify(state)}`)
+  }
+  const start = async format => {
+    await page.getByRole('button', { name: `Stille ${format}`, exact: true }).click()
+    return only(format)
+  }
+  const plays = () => page.evaluate(() => window.__audio.plays)
+  const titles = async () => {
+    await page.locator('nav a[href="/library"]').click()
+    await page.locator('#main .lib-tab').filter({ hasText: 'Titel' }).click()
+    await button('Stille mp3').waitFor()
+  }
+
+  await page.goto(origin + '/')
+  const fill = (key, value) => page.locator(`input[name="${key}"]`).fill(value)
+  await fill('token', token)
+  await fill('username', 'local-test')
+  await fill('password', password)
+  await fill('confirm', password)
+  await page.locator('button[type=submit]').click()
+  await titles()
+
+  for (const format of FORMATS) await step(`decodes ${format} to silence`, async () => {
+    const { seconds, peak } = await page.evaluate(async format => {
+      const url = `/api/v1/library/tracks/silent-${format}/stream`
+      const full = await fetch(url)
+      if (full.status !== 200) throw new Error('full stream status ' + full.status)
+      const body = await full.arrayBuffer()
+      const part = await fetch(url, { headers: { Range: 'bytes=32-95' }, cache: 'no-store' })
+      if (part.status !== 206) throw new Error('range status ' + part.status)
+      if (part.headers.get('content-range') !== `bytes 32-95/${body.byteLength}`)
+        throw new Error('incorrect Content-Range')
+      const bytes = new Uint8Array(await part.arrayBuffer())
+      const expected = new Uint8Array(body, 32, 64)
+      if (bytes.length !== expected.length || !bytes.every((value, i) => value === expected[i]))
+        throw new Error('range does not match full stream')
+      const sound = await new OfflineAudioContext(2, 48000, 48000).decodeAudioData(body)
+      let peak = 0
+      for (let c = 0; c < sound.numberOfChannels; c++) for (const v of sound.getChannelData(c)) peak = Math.max(peak, Math.abs(v))
+      return { seconds: sound.duration, peak }
+    }, format)
+    assert.ok(Math.abs(seconds - 12) < 0.2, 'duration ' + seconds)
+    assert.ok(peak < 1e-6, 'peak ' + peak) // -120 dB, far below 16 bit
+  })
+  await step('queueing does not start playback', async () => {
+    await button('Weitere Aktionen für Stille mp3').click()
+    await page.getByRole('menuitem', { name: 'Zur Warteschlange hinzufügen' }).click()
+    await button('Wiedergabe').waitFor()
+    await button('Stummschalten').click()
+    assert.equal(await plays(), 0)
+    assert.equal(await page.evaluate(() => window.__audio.context), null)
+  })
+  for (const format of FORMATS) await step(`plays ${format}`, async () => {
+    const { duration } = await start(format)
+    await only(format, 0.5)
+    await button('Pause').waitFor()
+    const shown = Number(await slider('Fortschritt').getAttribute('max'))
+    assert.ok(Math.abs(shown - 12) < 0.2, `shows ${shown}s, browser reports ${duration}s`)
+    const state = await page.evaluate(() => [window.__audio.context.state, window.__audio.outputs, navigator.mediaSession?.playbackState])
+    assert.deepEqual(state, ['running', 1, 'playing'])
+  })
+  await step('pause, seek and resume', async () => {
+    await start('mp3')
+    await button('Pause').click()
+    await button('Wiedergabe').waitFor()
+    assert.deepEqual(await playing(), [])
+    await slider('Fortschritt').fill('6')
+    await button('Wiedergabe').click()
+    const { time } = await only('mp3', 6)
+    assert.ok(time < 7.5, 'resumed at ' + time)
+  })
+  await step('next, previous and shortcuts', async () => {
+    await start('mp3')
+    await button('Nächster Titel').click()
+    await only('flac')
+    await button('Vorheriger Titel').click()
+    await only('mp3')
+    await page.locator('body').evaluate(() => document.activeElement.blur())
+    await page.keyboard.press('Space')
+    await button('Wiedergabe').waitFor()
+    assert.deepEqual(await playing(), [])
+  })
+  await step('volume and mute reach the output gain', async () => {
+    const gain = value => page.waitForFunction(v => Math.abs(window.__audio.master.gain.value - v) < 0.01, value)
+    await start('mp3')
+    await gain(0)
+    const volume = slider('Lautstärke')
+    const rail = value => page.waitForFunction(v =>
+      document.querySelector('.player-volume input')?.style.getPropertyValue('--fraction') === v, value)
+    await volume.fill('0.3')
+    await rail('0.3')
+    await volume.press('ArrowRight')
+    await rail('0.31')
+    await volume.press('ArrowLeft')
+    await rail('0.3')
+    await gain(0.3)
+    await button('Stummschalten').click()
+    await gain(0)
+    await rail('0')
+  })
+  await step('speed, natural end, next track and history', async () => {
+    // The following track must start by itself. Check playback speed
+    // while the first track runs and verify the saved play in PostgreSQL.
+    await start('mp3')
+    await only('mp3', 0.5)
+    await page.getByRole('link', { name: 'Player öffnen', exact: true }).last().click()
+    await page.getByLabel('Geschwindigkeit').selectOption('2')
+    // A media backend may keep advancing without regular timeupdate events.
+    // Suppress them for this play only, leaving the real clock and audio intact.
+    const history = page.waitForResponse(response => {
+      const request = response.request()
+      return response.url().endsWith('/history') && request.method() === 'POST'
+        && request.postDataJSON().track_id === 'silent-mp3' && response.ok()
+    }, { timeout: 12000 }).catch(() => null)
+    await page.evaluate(() => {
+      const deck = window.__audio.elements.find(e => !e.paused && !e.ended)
+      const suppress = event => event.stopImmediatePropagation()
+      deck.addEventListener('timeupdate', suppress, true)
+      deck.addEventListener('ended', () => deck.removeEventListener('timeupdate', suppress, true), { once: true })
+    })
+    const fast = await only('mp3', 5)
+    assert.equal(fast.rate, 2)
+    await only('flac')
+    assert.equal((await playing())[0].rate, 2)
+    await page.getByLabel('Geschwindigkeit').selectOption('1')
+    assert.ok(await history, 'no successful MP3 history response')
+  })
+  await step('sound sliders have accessible names', async () => {
+    await page.getByRole('tab', { name: 'Audio', exact: true }).click()
+    for (const name of ['Überblendung zwischen Liedern', 'Vorverstärkung', 'Balance'])
+      assert.equal(await page.getByRole('slider', { name }).count(), 1, name)
+  })
+  await step('crossfade overlaps both decks', async () => {
+    await page.getByRole('tab', { name: 'Audio', exact: true }).click()
+    await page.locator('label.player-slider', { hasText: 'Überblendung' }).locator('input').fill('3')
+    await titles()
+    await start('mp3')
+    await slider('Fortschritt').fill('8.5')
+    await page.waitForFunction(() => window.__audio.elements.filter(e => !e.paused).length === 2)
+    await only('flac')
+  })
+  await step('reload restores the position paused', async () => {
+    await titles()
+    await start('mp3')
+    await button('Pause').click()
+    await slider('Fortschritt').fill('5')
+    await page.reload()
+    await button('Wiedergabe').waitFor()
+    await page.waitForTimeout(500)
+    assert.equal(await plays(), 0)
+    await button('Wiedergabe').click()
+    const { time } = await only('mp3', 5)
+    assert.ok(time < 6.5, 'restored at ' + time)
+  })
+  await step('a broken file reports an error and the next one plays', async () => {
+    await titles()
+    await button('Stille defekt').click()
+    await page.getByRole('alert').getByText('Audiodatei konnte nicht geladen werden.').waitFor()
+    await start('mp3')
+    await button('Pause').click()
+  })
+  await step('offline copy plays without a server', async () => {
+    const id = await page.evaluate(async tracks => {
+      const csrf = /ytmdl_csrf=([^;]+)/.exec(document.cookie)[1]
+      const post = async (path, body) => {
+        const answer = await fetch('/api/v1/playlists' + path, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, body: JSON.stringify(body),
+        })
+        if (!answer.ok) throw new Error('playlist ' + answer.status)
+        return answer.json()
+      }
+      const { data } = await post('', { name: 'Stille Liste' })
+      await post(`/${data.id}/tracks/bulk`, { track_ids: tracks })
+      return data.id
+    }, FORMATS.map(format => 'silent-' + format))
+    await page.goto(origin + '/playlists/' + id)
+    await page.getByText('Offline mitnehmen').click()
+    await page.getByLabel('Musik und Metadaten in diesem Browserprofil aufbewahren.').check()
+    await button('Offline-Kopie speichern / erneuern').click()
+    await page.locator('details.download [role=status], details.download [role=alert]').getByText(/gespeichert\.|konnte|nicht/).waitFor()
+    assert.deepEqual(await page.locator('details.download [role=alert]').allInnerTexts(), [])
+    await page.getByRole('link', { name: 'Offline-Musik öffnen' }).click()
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+    close()
+    await page.reload()
+    const before = await plays()
+    await button('Offline abspielen').click()
+    const sound = page.locator('audio')
+    for (const [i, format] of FORMATS.entries()) {
+      if (i) await button('Offline nächster Titel').click()
+      await page.getByRole('heading', { name: 'Stille ' + format, exact: true }).waitFor()
+      await page.waitForFunction(() => {
+        const e = document.querySelector('audio')
+        return !e.paused && e.currentTime > 0.4 && e.currentTime < 3 && e.src.startsWith('blob:')
+      }).catch(async () => assert.fail(format + ': ' + await page.locator('.offline-player').innerText()))
+    }
+    assert.equal(before, 0)
+    assert.deepEqual(await page.evaluate(() => window.__audio.beforeMute), { muted: true, volume: 0 })
+    assert.ok(await sound.evaluate(e => e.muted))
+    await button('Offline pausieren').click()
+    await slider('Offline-Wiedergabeposition').fill('7')
+    assert.ok(Math.abs(await sound.evaluate(e => e.currentTime) - 7) < 0.5)
+    assert.ok(await sound.evaluate(e => e.paused))
+  })
+  await step('byte ranges, no external request, page error or CSP violation', async () => {
+    assert.ok(streams.includes(200) && streams.includes(206) && streams.every(status => [200, 206].includes(status)), String(streams))
+    assert.deepEqual(external, [])
+    assert.deepEqual(errors, [])
+    csp.assertNone()
+  })
+} finally {
+  await ctx.close()
+  close()
+}
+console.log(engine, failed.length ? 'audio FAILED: ' + failed.join(', ') : 'audio passed')
+process.exitCode = failed.length ? 1 : 0

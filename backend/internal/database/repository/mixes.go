@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"embed"
 	"encoding/hex"
 	"fmt"
 	"slices"
@@ -449,19 +450,11 @@ type topArtist struct {
 	ID, Name string
 }
 
-// maxTopArtists bounds the artists tried for artist mixes.
-const maxTopArtists = 6
-
 // topArtists ranks the user's artists by plays (capped per track) and
 // favorites; an artist needs a weight of at least six (six plays or a
 // favorite and a play) to count. Excluded artists are left out.
 func (b mixBuilder) topArtists(ctx context.Context) ([]topArtist, error) {
-	rows, err := b.c.db.QueryContext(ctx, `WITH `+exclusionCTE+`, sig AS (
- SELECT track_id,LEAST(play_count,20)::float8 AS w FROM listening_history WHERE user_id=$1
- UNION ALL SELECT track_id,5 FROM favorite_tracks WHERE user_id=$1)
- SELECT t.artist_id,min(a.name) FROM sig JOIN tracks t ON t.id=sig.track_id JOIN artists a ON a.id=t.artist_id
- WHERE NOT EXISTS(SELECT 1 FROM excluded_artists xa WHERE xa.artist_id=t.artist_id)
- GROUP BY t.artist_id HAVING sum(sig.w)>=6 ORDER BY sum(sig.w) DESC,t.artist_id LIMIT `+strconv.Itoa(maxTopArtists), b.user)
+	rows, err := b.c.db.QueryContext(ctx, strings.ReplaceAll(mixSQL("topArtists"), "{{exclusions}}", exclusionCTE), b.user)
 	if err != nil {
 		return nil, wrapDB("mix artists", err)
 	}
@@ -511,10 +504,7 @@ func (b mixBuilder) artistMix(ctx context.Context, a topArtist) (*PersonalMix, e
 // userDecades lists the decades the user listens to, most played first: at
 // least five different tracks of the decade were played.
 func (b mixBuilder) userDecades(ctx context.Context) ([]int, error) {
-	rows, err := b.c.db.QueryContext(ctx, `SELECT y.decade FROM (
- SELECT (COALESCE(NULLIF(t.year,0),r.year,0)/10)*10 AS decade,LEAST(h.play_count,20) AS w
- FROM listening_history h JOIN tracks t ON t.id=h.track_id LEFT JOIN releases r ON r.id=t.release_id WHERE h.user_id=$1) y
- WHERE y.decade BETWEEN 1900 AND 2100 GROUP BY y.decade HAVING count(*)>=5 ORDER BY sum(y.w) DESC,y.decade DESC LIMIT 4`, b.user)
+	rows, err := b.c.db.QueryContext(ctx, mixSQL("userDecades"), b.user)
 	if err != nil {
 		return nil, wrapDB("mix decades", err)
 	}
@@ -604,21 +594,12 @@ func (b mixBuilder) daypartMix(ctx context.Context, d daypart) (*PersonalMix, er
 // and favorites count for a genre, recent skips against it. Genres with a
 // negative affinity are listed too, so the library fallback can leave them out.
 func (b mixBuilder) userGenres(ctx context.Context) ([]weightedGenre, error) {
-	return b.genreList(ctx, `WITH sig AS (
- SELECT track_id,LEAST(play_count,20)::float8 AS w FROM listening_history WHERE user_id=$1
- UNION ALL SELECT track_id,5 FROM favorite_tracks WHERE user_id=$1
- UNION ALL SELECT track_id,-(3*LEAST(skip_count,4))::float8 FROM track_skips WHERE user_id=$1 AND last_skipped_at>now()-interval '90 days')
- SELECT min(btrim(g.name)),sum(sig.w)::float8 FROM sig JOIN tracks t ON t.id=sig.track_id JOIN artists a ON a.id=t.artist_id
- CROSS JOIN LATERAL jsonb_array_elements_text(a.genres_json) AS g(name)
- WHERE btrim(g.name)<>'' GROUP BY lower(btrim(g.name) COLLATE "pg_c_utf8") HAVING sum(sig.w)<>0 ORDER BY 2 DESC,1`, b.user)
+	return b.genreList(ctx, mixSQL("userGenres"), b.user)
 }
 
 // libraryGenres ranks genres by the number of local tracks.
 func (b mixBuilder) libraryGenres(ctx context.Context) ([]weightedGenre, error) {
-	return b.genreList(ctx, `WITH artist_tracks AS (SELECT t.artist_id,count(*) AS n FROM tracks t WHERE t.artist_id IS NOT NULL AND EXISTS(SELECT 1 FROM files f WHERE f.track_id=t.id) GROUP BY t.artist_id)
- SELECT min(btrim(g.name)),sum(art.n)::float8 FROM artist_tracks art JOIN artists a ON a.id=art.artist_id
- CROSS JOIN LATERAL jsonb_array_elements_text(a.genres_json) AS g(name)
- WHERE btrim(g.name)<>'' GROUP BY lower(btrim(g.name) COLLATE "pg_c_utf8") ORDER BY 2 DESC,1 LIMIT 10`)
+	return b.genreList(ctx, mixSQL("libraryGenres"))
 }
 
 func (b mixBuilder) genreList(ctx context.Context, query string, args ...any) ([]weightedGenre, error) {
@@ -638,80 +619,32 @@ func (b mixBuilder) genreList(ctx context.Context, query string, args ...any) ([
 	return out, rows.Err()
 }
 
-// mixShuffleSQL is the radio's deterministic shuffle, seeded with $2.
-const mixShuffleSQL = `encode(sha256(convert_to(jsonb_build_array($2::text,%s)::text,'UTF8')),'hex')`
+//go:embed mixes/*.sql
+var mixFiles embed.FS
 
-// The candidate queries define cand(id,weight); $1 is the user, $2 the
-// shuffle seed. Every pool is bounded, by the user's own history or by a
-// LIMIT over the daily shuffle, so the work stays small on a large library.
+func mixSQL(key string) string {
+	data, err := mixFiles.ReadFile("mixes/" + key + ".sql")
+	if err != nil {
+		panic(err)
+	}
+	return string(data)
+}
+
 var (
-	// Liked: the user's played or favorited tracks of the genre (the 2000
-	// strongest). New: up to 400 tracks of the genre heard at most once.
-	genreCandidatesSQL = `genre_artists AS (SELECT a.id FROM artists a WHERE EXISTS(SELECT 1 FROM jsonb_array_elements_text(a.genres_json) g WHERE lower(btrim(g) COLLATE "pg_c_utf8")=lower(btrim($3) COLLATE "pg_c_utf8"))),
- mine AS (SELECT track_id,sum(w) AS w FROM (SELECT track_id,play_count::float8 AS w FROM listening_history WHERE user_id=$1 UNION ALL SELECT track_id,1000 FROM favorite_tracks WHERE user_id=$1) x GROUP BY track_id),
- cand AS ((SELECT t.id,0::float8 AS weight FROM mine JOIN tracks t ON t.id=mine.track_id WHERE t.artist_id IN(SELECT id FROM genre_artists) ORDER BY mine.w DESC,t.id LIMIT 2000)
- UNION ALL (SELECT t.id,0::float8 FROM tracks t LEFT JOIN listening_history h ON h.user_id=$1 AND h.track_id=t.id
-  WHERE t.artist_id IN(SELECT id FROM genre_artists) AND COALESCE(h.play_count,0)<=1 AND EXISTS(SELECT 1 FROM files f WHERE f.track_id=t.id)
-  ORDER BY ` + fmt.Sprintf(mixShuffleSQL, "t.id") + ` LIMIT 400))`
-	// Played at least three times, not in the last 60 days.
-	rediscoverCandidatesSQL = `cand AS (SELECT track_id AS id,0::float8 AS weight FROM listening_history WHERE user_id=$1 AND play_count>=3 AND last_played_at<now()-interval '60 days')`
-	// Never played, by artists the user plays or favorited (600 per day).
-	unheardCandidatesSQL = `mine_artists AS (SELECT DISTINCT t.artist_id FROM (SELECT track_id FROM listening_history WHERE user_id=$1 UNION SELECT track_id FROM favorite_tracks WHERE user_id=$1) m JOIN tracks t ON t.id=m.track_id WHERE t.artist_id IS NOT NULL),
- cand AS (SELECT t.id,0::float8 AS weight FROM tracks t WHERE t.artist_id IN(SELECT artist_id FROM mine_artists)
-  AND NOT EXISTS(SELECT 1 FROM listening_history h WHERE h.user_id=$1 AND h.track_id=t.id) AND EXISTS(SELECT 1 FROM files f WHERE f.track_id=t.id)
-  ORDER BY ` + fmt.Sprintf(mixShuffleSQL, "t.id") + ` LIMIT 600)`
-	// Played at least twice in the last 30 days; weight is that play count.
-	onRepeatCandidatesSQL = `cand AS (SELECT track_id AS id,count(*)::float8 AS weight FROM playback_events WHERE user_id=$1 AND played_at>now()-interval '30 days' GROUP BY track_id HAVING count(*)>=2)`
-	// First file added in the last 30 days (600 per day); weight is its age in days.
-	newCandidatesSQL = `cand AS (SELECT f.track_id AS id,(extract(epoch FROM now()-min(f.created_at))/86400)::float8 AS weight FROM files f
-  WHERE f.created_at>now()-interval '30 days' AND f.track_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM files o WHERE o.track_id=f.track_id AND o.created_at<=now()-interval '30 days')
-  GROUP BY f.track_id ORDER BY ` + fmt.Sprintf(mixShuffleSQL, "f.track_id") + ` LIMIT 600)`
-	// The user's favorites (2000 per day).
-	favoritesCandidatesSQL = `cand AS (SELECT f.track_id AS id,0::float8 AS weight FROM favorite_tracks f WHERE f.user_id=$1 ORDER BY ` + fmt.Sprintf(mixShuffleSQL, "f.track_id") + ` LIMIT 2000)`
-	// Favorites older than 30 days, not played in the last 90 days.
-	forgottenCandidatesSQL = `cand AS (SELECT f.track_id AS id,0::float8 AS weight FROM favorite_tracks f LEFT JOIN listening_history h ON h.user_id=$1 AND h.track_id=f.track_id
-  WHERE f.user_id=$1 AND f.created_at<now()-interval '30 days' AND (h.last_played_at IS NULL OR h.last_played_at<now()-interval '90 days'))`
-	// $3 is the artist. Its own tracks (300 per day, weight 1) and those of up
-	// to 30 related artists (600 per day): artists whose genres include the
-	// artist's main genre, those with it as their own main genre and those
-	// the user plays first. An artist without genres has no related artists.
-	artistCandidatesSQL = `seed_artist AS (SELECT a.id,lower(btrim(COALESCE(a.genres_json->>0,''))) AS primary_genre FROM artists a WHERE a.id=$3),
- played_artists AS (SELECT t.artist_id,sum(h.play_count) AS w FROM listening_history h JOIN tracks t ON t.id=h.track_id WHERE h.user_id=$1 AND t.artist_id IS NOT NULL GROUP BY t.artist_id),
- related AS (SELECT a.id FROM artists a CROSS JOIN seed_artist s LEFT JOIN played_artists p ON p.artist_id=a.id
-  WHERE a.id<>s.id AND s.primary_genre<>'' AND EXISTS(SELECT 1 FROM jsonb_array_elements_text(a.genres_json) g WHERE lower(btrim(g))=s.primary_genre)
-  ORDER BY (lower(btrim(COALESCE(a.genres_json->>0,'')))=s.primary_genre) DESC,COALESCE(p.w,0) DESC,` + fmt.Sprintf(mixShuffleSQL, "a.id") + ` LIMIT 30),
- cand AS ((SELECT t.id,1::float8 AS weight FROM tracks t WHERE t.artist_id=$3 AND EXISTS(SELECT 1 FROM files f WHERE f.track_id=t.id) ORDER BY ` + fmt.Sprintf(mixShuffleSQL, "t.id") + ` LIMIT 300)
- UNION ALL (SELECT t.id,0::float8 FROM tracks t WHERE t.artist_id IN(SELECT id FROM related) AND EXISTS(SELECT 1 FROM files f WHERE f.track_id=t.id) ORDER BY ` + fmt.Sprintf(mixShuffleSQL, "t.id") + ` LIMIT 600))`
-	// $3 is the first year of the decade. Liked: the user's played or
-	// favorited tracks of the decade (the 2000 strongest). New: up to 400
-	// tracks of the decade heard at most once, by the user's 200 strongest
-	// artists. The year is the track's, else its release's.
-	decadeCandidatesSQL = `mine AS (SELECT track_id,sum(w) AS w FROM (SELECT track_id,play_count::float8 AS w FROM listening_history WHERE user_id=$1 UNION ALL SELECT track_id,1000 FROM favorite_tracks WHERE user_id=$1) x GROUP BY track_id),
- mine_artists AS (SELECT t.artist_id FROM mine JOIN tracks t ON t.id=mine.track_id WHERE t.artist_id IS NOT NULL GROUP BY t.artist_id ORDER BY sum(mine.w) DESC,t.artist_id LIMIT 200),
- cand AS ((SELECT t.id,0::float8 AS weight FROM mine JOIN tracks t ON t.id=mine.track_id LEFT JOIN releases r ON r.id=t.release_id
-   WHERE COALESCE(NULLIF(t.year,0),r.year,0) BETWEEN $3::int AND $3::int+9 ORDER BY mine.w DESC,t.id LIMIT 2000)
- UNION ALL (SELECT t.id,0::float8 FROM tracks t LEFT JOIN releases r ON r.id=t.release_id LEFT JOIN listening_history h ON h.user_id=$1 AND h.track_id=t.id
-  WHERE t.artist_id IN(SELECT artist_id FROM mine_artists) AND COALESCE(NULLIF(t.year,0),r.year,0) BETWEEN $3::int AND $3::int+9
-   AND COALESCE(h.play_count,0)<=1 AND EXISTS(SELECT 1 FROM files f WHERE f.track_id=t.id)
-  ORDER BY ` + fmt.Sprintf(mixShuffleSQL, "t.id") + ` LIMIT 400))`
-	// $3 and $4 are the tracks played at this time of day and their weights.
-	daypartCandidatesSQL = `cand AS (SELECT u.id,u.w AS weight FROM unnest($3::text[],$4::float8[]) AS u(id,w))`
+	genreCandidatesSQL      = mixSQL("genre")
+	rediscoverCandidatesSQL = mixSQL("rediscover")
+	unheardCandidatesSQL    = mixSQL("unheard")
+	onRepeatCandidatesSQL   = mixSQL("onRepeat")
+	newCandidatesSQL        = mixSQL("new")
+	favoritesCandidatesSQL  = mixSQL("favorites")
+	forgottenCandidatesSQL  = mixSQL("forgotten")
+	artistCandidatesSQL     = mixSQL("artist")
+	decadeCandidatesSQL     = mixSQL("decade")
+	daypartCandidatesSQL    = mixSQL("daypart")
 )
 
-// candidates runs a candidate query and attaches this user's signals.
-// Excluded artists, genres and recordings never become candidates.
 func (b mixBuilder) candidates(ctx context.Context, mixID, candSQL string, extra ...any) ([]MixCandidate, error) {
-	query := `WITH ` + candSQL + `,
- ` + exclusionCTE + `,
- artist_affinity AS (SELECT t.artist_id,sum(x.w) AS affinity FROM (SELECT track_id,play_count::float8 AS w FROM listening_history WHERE user_id=$1 UNION ALL SELECT track_id,3 FROM favorite_tracks WHERE user_id=$1) x JOIN tracks t ON t.id=x.track_id WHERE t.artist_id IS NOT NULL GROUP BY t.artist_id)
- SELECT t.id,COALESCE(t.artist_id,''),lower(btrim(t.title)),COALESCE(t.release_id,''),COALESCE(h.play_count,0),h.last_played_at,fav.track_id IS NOT NULL,
- COALESCE(s.skip_count,0),s.last_skipped_at,COALESCE(aa.affinity,0),c.weight,` + fmt.Sprintf(mixShuffleSQL, "t.id") + `
- FROM (SELECT id,max(weight) AS weight FROM cand GROUP BY id) c JOIN tracks t ON t.id=c.id
- LEFT JOIN listening_history h ON h.user_id=$1 AND h.track_id=t.id
- LEFT JOIN favorite_tracks fav ON fav.user_id=$1 AND fav.track_id=t.id
- LEFT JOIN track_skips s ON s.user_id=$1 AND s.track_id=t.id
- LEFT JOIN artist_affinity aa ON aa.artist_id=t.artist_id
- WHERE EXISTS(SELECT 1 FROM files f WHERE f.track_id=t.id) AND ` + exclusionFilter("t")
+	query := strings.NewReplacer("{{candidates}}", candSQL, "{{exclusions}}", exclusionCTE, "{{filter}}", exclusionFilter("t")).Replace(mixSQL("common"))
 	args := append([]any{b.user, b.seed(mixID)}, extra...)
 	rows, err := b.c.db.QueryContext(ctx, query, args...)
 	if err != nil {

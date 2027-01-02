@@ -1,0 +1,12 @@
+[request]
+method = "GET"
+path = "/api/v1/subscriptions"
+
+[response]
+status = 401
+optional_headers = []
+
+[response.headers]
+content-type = "application/json; charset=utf-8"
+x-content-type-options = "nosniff"
+x-request-id = "[..]"

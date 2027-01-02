@@ -1,0 +1,8 @@
+Usage: ytmdlctl check [flags]
+
+Check which release the update channel offers. Read-only: nothing is installed.
+
+Flags:
+  --channel <name>   stable or development (default: the installation setting
+                     chosen in the UI, otherwise stable)
+  --target <ver>     check one explicit version instead of the newest release

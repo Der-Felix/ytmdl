@@ -1,0 +1,6 @@
+Usage of recover restore:
+  -backup-dir string
+    	backup directory (defaults to backups/)
+  -y	automatically confirm destructive restore prompt
+  -yes
+    	automatically confirm destructive restore prompt

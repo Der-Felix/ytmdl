@@ -1,0 +1,175 @@
+/* Download area: search, artists, releases, jobs. Everything is below .dl. */
+.dl { --dl-warn:#edbd6c; --dl-info:#9cc7f2; --dl-soft:#ffffff09 }
+.dl ul, .dl ol, .dl dl, .dl dd, .dl h4 { margin:0; padding:0; list-style:none }
+.dl h4 { font-size:.9rem }
+.dl fieldset { border:0; margin:0; padding:0 }
+.dl footer { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem }
+.dl article, .dl li, .dl-grow { min-width:0; overflow-wrap:anywhere }
+
+.dl-stack { display:grid; gap:.85rem; align-content:start; min-width:0 }
+.dl-grow { flex:1 1 0 }
+.dl-between, .dl-line, .dl-actions, .dl-badges, .dl-head { display:flex; align-items:center; gap:.6rem; min-width:0 }
+.dl-between { justify-content:space-between }
+.dl-actions, .dl-badges, .dl-head { flex-wrap:wrap }
+.dl-actions { align-items:flex-start }
+.dl-two { display:grid; gap:1rem; align-items:start; grid-template-columns:repeat(auto-fit,minmax(min(26rem,100%),1fr)) }
+.dl-cut { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.dl-small { font-size:.84rem }
+.dl-figures { font-variant-numeric:tabular-nums; white-space:nowrap }
+.dl-warn { color:var(--dl-warn) }
+.dl-good { color:var(--accent) }
+.dl-bad { color:var(--danger) }
+.dl-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+
+.dl-icon { width:1.05em; height:1.05em; flex:none; vertical-align:-.15em; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
+.dl-icon-loader-circle { animation:dl-spin 1s linear infinite }
+.dl-turn { display:inline-flex; transition:transform .15s }
+.dl-turn.up { transform:rotate(180deg) }
+@keyframes dl-spin { to { transform:rotate(360deg) } }
+@keyframes dl-pulse { 50% { opacity:.45 } }
+
+.dl-btn { display:inline-flex; align-items:center; justify-content:center; gap:.45rem; min-height:2.5rem; padding:.5rem .95rem; border:1px solid var(--line); border-radius:.6rem; background:#282833; color:var(--text); font-weight:550; white-space:nowrap }
+.dl-btn.small { min-height:2.1rem; padding:.3rem .7rem; font-size:.87rem }
+.dl-btn.icon { width:2.5rem; padding:0 }
+.dl-btn.icon.small { width:2.1rem }
+.dl-btn.ghost { background:transparent; border-color:transparent }
+.dl-btn.primary { color:white; background:var(--brand); border-color:transparent }
+.dl-btn.danger { color:var(--danger); border-color:#6b3735; background:#351f23 }
+.dl-btn.good { color:var(--accent); border-color:#3b6e5b; background:#234138 }
+.dl-btn[aria-pressed=true], .dl-btn[aria-current=page] { color:var(--accent); background:#392038 }
+a.dl-btn:hover { text-decoration:none; background:#363642 }
+a.dl-btn.primary:hover { background:var(--brand); filter:brightness(1.08) }
+
+.dl-badge { display:inline-flex; align-items:center; gap:.3rem; flex:none; max-width:100%; padding:.1rem .5rem; border:1px solid var(--line); border-radius:.45rem; background:var(--dl-soft); color:var(--muted); font-size:.77rem; font-weight:600; line-height:1.5; letter-spacing:0 }
+.dl-badge.good { color:var(--accent); border-color:#3b6e5b }
+.dl-badge.info { color:var(--dl-info); border-color:#3a5873 }
+.dl-badge.warn { color:var(--dl-warn); border-color:#6c5830 }
+.dl-badge.bad { color:var(--danger); border-color:#6b3735 }
+.dl-count { padding:0 .4rem; border-radius:1rem; background:#ffffff14; font-size:.76rem; font-variant-numeric:tabular-nums }
+
+.dl-notice { display:flex; align-items:flex-start; gap:.7rem; padding:.8rem .95rem; border:1px solid var(--line); border-radius:.7rem; background:var(--dl-soft); font-size:.88rem }
+.dl-notice > .dl-icon { margin-top:.2rem }
+.dl-notice > div { display:grid; gap:.35rem; min-width:0; justify-items:start }
+.dl-notice.warn { border-color:#6c5830; background:#edbd6c12 }
+.dl-notice.warn > .dl-icon { color:var(--dl-warn) }
+.dl-notice.bad { border-color:#6b3735; background:#ff98940d }
+.dl-notice.bad > .dl-icon { color:var(--danger) }
+.dl-notice.compact { padding:.6rem .75rem; font-size:.83rem }
+.dl-notice summary { cursor:pointer; color:var(--muted) }
+.dl-empty { display:grid; justify-items:center; gap:.5rem; padding:1.6rem 1rem; text-align:center }
+.dl-empty p { max-width:32rem }
+.dl-tile { display:grid; place-items:center; flex:none; width:2.35rem; height:2.35rem; border:1px solid var(--line); border-radius:.65rem; background:var(--dl-soft); color:var(--muted) }
+.dl-skeleton { height:4rem; border-radius:.8rem; background:var(--panel); animation:dl-pulse 1.6s ease-in-out infinite }
+.dl-skeleton.square { height:auto; aspect-ratio:1 }
+.dl-skeleton.button { width:10rem; height:2.5rem }
+
+.dl-progress { appearance:none; display:block; width:100%; height:.4rem; border:0; border-radius:1rem; overflow:hidden; background:#2b3538 }
+.dl-progress::-webkit-progress-bar { background:#2b3538 }
+.dl-progress::-webkit-progress-value { background:var(--accent); border-radius:1rem; transition:inline-size .4s }
+.dl-progress::-moz-progress-bar { background:var(--accent); border-radius:1rem }
+.dl-progress:indeterminate { background:#3b6e5b; animation:dl-pulse 1.8s ease-in-out infinite }
+.dl-progress:indeterminate::-webkit-progress-bar { background:#3b6e5b }
+.dl-progress:indeterminate::-moz-progress-bar { background:#3b6e5b }
+.dl-bar { display:block; width:100%; height:.5rem; margin-top:.4rem; border-radius:1rem; background:#2b3538 }
+.dl-bar rect { fill:#5d6f74 }
+.dl-bar .good { fill:var(--accent) }
+.dl-bar .info { fill:var(--dl-info) }
+
+.dl-cover { display:grid; place-items:center; width:100%; aspect-ratio:1; overflow:hidden; border:1px solid var(--line); border-radius:.9rem; background:var(--dl-soft); color:#5d6f74; font-size:2.6rem }
+.dl-cover img { display:block; width:100%; height:100%; object-fit:cover }
+.dl-cover.round { border-radius:50% }
+.dl-cover.tiny { width:2.4rem; flex:none; border-radius:.45rem; font-size:1rem }
+.dl-tiles { display:grid; gap:1rem; grid-template-columns:repeat(auto-fill,minmax(min(11rem,calc(50% - .5rem)),1fr)) }
+.dl-card { position:relative; display:flex; flex-direction:column; gap:.45rem; padding:.8rem; transition:border-color .12s }
+.dl-card:hover { border-color:#506264 }
+.dl-card.center { align-items:center; text-align:center; padding:1.2rem .9rem }
+.dl-card.center .dl-cover { width:7rem; max-width:100% }
+.dl-card > a { color:var(--text); font-weight:620; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden }
+/* The whole card opens the page; only the download button sits above it. */
+.dl-card > a::after { content:""; position:absolute; inset:0; border-radius:1rem }
+.dl-card > a:focus-visible { outline:0 }
+.dl-card > a:focus-visible::after { outline:2px solid var(--accent); outline-offset:2px }
+.dl-card .dl-download { position:relative; z-index:1 }
+.dl-end { margin-top:auto; align-self:flex-end }
+.dl-card.center .dl-end { align-self:center }
+.dl-section { display:flex; align-items:baseline; gap:.6rem }
+.dl-section span { font-size:.9rem; font-weight:500 }
+.dl-hero { display:flex; align-items:flex-end; gap:1.6rem }
+.dl-hero > .dl-cover { width:12rem; flex:none }
+.dl-hero h1 { overflow-wrap:anywhere }
+.dl-kind { font-size:.77rem; font-weight:650; letter-spacing:.1em; text-transform:uppercase; color:var(--accent) }
+.dl-download { display:inline-grid; gap:.4rem; justify-items:start }
+
+.dl-search { position:relative; display:flex; gap:.6rem }
+.dl-search > .dl-icon { position:absolute; left:1rem; top:50%; translate:0 -50%; color:var(--muted); pointer-events:none }
+.dl-search input { flex:1; min-height:2.9rem; padding-left:2.7rem; font-size:1rem; border-radius:.8rem }
+.dl-search .dl-btn { border-radius:.8rem }
+.hero .dl-search input { min-height:3.5rem }
+
+.dl-job { display:grid; gap:.8rem }
+.dl-job > header { display:flex; flex-wrap:wrap; align-items:flex-start; gap:.6rem }
+.dl-job > header > .dl-grow { flex-basis:14rem }
+.dl-job h3 { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem }
+.dl-job > footer { padding-top:.75rem; border-top:1px solid var(--line) }
+.dl-outcome { display:flex; flex-wrap:wrap; gap:.35rem 1.1rem }
+.dl-outcome li { display:flex; align-items:center; gap:.4rem }
+.dl-dot { width:.45rem; height:.45rem; border-radius:50%; background:var(--muted) }
+.dl-dot.good { background:var(--accent) }
+.dl-dot.bad { background:var(--danger) }
+.dl-review { display:flex; align-items:center; gap:.6rem; width:100%; text-align:left; font-size:.88rem; border-color:#6c5830; background:#edbd6c12 }
+.dl-review > .dl-icon { color:var(--dl-warn) }
+.dl-items { display:grid; gap:.6rem; padding:.8rem; border:1px solid var(--line); border-radius:.7rem; background:#00000026 }
+.dl-items .dl-between { flex-wrap:wrap }
+.dl-items ul { display:grid; gap:.5rem; max-height:26rem; overflow-y:auto }
+.dl-items li, .dl-inset { display:grid; gap:.45rem; padding:.65rem .75rem; border-radius:.6rem; background:var(--dl-soft); font-size:.88rem }
+.dl-inset.dl-line { display:flex }
+.dl-next { display:grid; gap:.5rem }
+.dl-list > li { padding-block:.5rem }
+.dl-list > li + li { border-top:1px solid var(--line) }
+.dl-list a { display:flex; align-items:center; gap:.7rem; color:var(--text) }
+.dl-latest { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:.6rem }
+.dl .dl-latest { margin-top:.5rem }
+.dl-latest a { display:block }
+
+.dl-figuregrid { display:grid; gap:.7rem; grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr)) }
+.dl-figuregrid.three { grid-template-columns:repeat(3,minmax(0,1fr)) }
+.dl-figuregrid > div { padding:.7rem .8rem; border-radius:.7rem; background:var(--dl-soft) }
+.dl-figuregrid dt { font-size:.84rem }
+.dl-figuregrid dt + dd { font-size:1.3rem; font-weight:700; font-variant-numeric:tabular-nums }
+.dl-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.7rem; padding-bottom:.8rem; border-bottom:1px solid var(--line) }
+.dl-tabs { display:flex; flex-wrap:wrap; gap:.25rem }
+.dl-select { display:inline-flex; flex-wrap:wrap; align-items:center; gap:.5rem; font-size:.87rem; color:var(--muted) }
+.dl-select select { padding:.35rem .6rem; color:var(--text) }
+.dl-check { display:flex; align-items:flex-start; gap:.7rem; padding:.45rem 0; cursor:pointer }
+.dl-check input { width:1.1rem; height:1.1rem; flex:none; margin:.2rem 0 0 }
+.dl-check:has(:disabled) { opacity:.55; cursor:default }
+.dl-check span > span { display:block }
+.dl-pager { flex-wrap:wrap }
+.dl-pager > span { display:flex; align-items:center; gap:.25rem }
+
+.dl-flush { padding:0; overflow:hidden }
+.dl-tracks li { display:flex; align-items:center; gap:.9rem; padding:.65rem 1.1rem }
+.dl-tracks li + li { border-top:1px solid var(--line) }
+.dl-tracks li:hover { background:var(--dl-soft) }
+.dl-number { width:1.6rem; flex:none; text-align:center }
+
+.dl-dialog { width:min(34rem,calc(100vw - 2rem)); max-height:calc(100dvh - 2rem); padding:1.4rem; overflow:auto; border:1px solid var(--line); border-radius:1rem; background:var(--panel); color:var(--text); overscroll-behavior:contain }
+.dl-dialog::backdrop { background:#0009 }
+.dl-dialog footer { justify-content:flex-end }
+.dl-lyrics { max-height:50dvh; min-height:10rem; overflow:auto; padding:1rem; border:1px solid var(--line); border-radius:.7rem; white-space:pre-wrap; overflow-wrap:anywhere }
+.dl-toast { position:fixed; z-index:50; right:1rem; bottom:6rem; display:flex; align-items:flex-start; gap:.8rem; width:min(24rem,calc(100vw - 2rem)); padding:.9rem 1rem; border:1px solid #6b3735; border-radius:.8rem; background:#351f23; box-shadow:0 .8rem 2.5rem #0008 }
+
+.dl-narrow { display:none }
+@media (max-width:1023px) {
+  .dl-narrow { display:inline-flex }
+  .dl-wide, .dl-fold:not(.open) { display:none }
+}
+@media (max-width:640px) {
+  .dl-hero { flex-direction:column; align-items:flex-start }
+  .dl-hero > .dl-cover { width:9rem }
+  .dl-notice:has(> .dl-btn), .dl-queue > .dl-between { flex-wrap:wrap }
+  .dl-notice:has(> .dl-btn) > .dl-grow { flex-basis:12rem }
+  .dl-tracks li { gap:.6rem; padding-inline:.75rem }
+}
+@media (pointer:coarse) { .dl-btn.small { min-height:2.5rem } .dl-btn.icon.small { width:2.5rem } }
+@media (prefers-reduced-motion:reduce) { .dl-icon-loader-circle, .dl-skeleton, .dl-progress:indeterminate { animation:none } }

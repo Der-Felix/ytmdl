@@ -1,0 +1,13 @@
+Usage: ytmdlctl setup-token [flags]
+
+Print the setup token of the current backend start. While no account exists,
+the backend writes a new token to its log at every start; the setup page asks
+for it when the first administrator is created. The token is printed alone on
+standard output; notes go to standard error.
+
+Exit status: 0 when a token was printed, 1 when there is none (the instance is
+already set up, the backend is not running, or its log holds no token).
+
+Flags:
+  -f, --file <file>   Compose file to use
+  --engine <name>     Container engine (docker or podman)

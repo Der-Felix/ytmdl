@@ -1,0 +1,6 @@
+Usage: ytmdlctl status [flags]
+
+Inspect local deployment status, compose files, engine, containers, and health.
+
+Flags:
+  --save    Persist current resolved compose file and engine to .ytmdl/config.json

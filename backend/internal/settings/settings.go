@@ -213,6 +213,16 @@ func (s *Service) SetGeniusController(c GeniusController) {
 // Load applies the persisted settings. Unreadable values are ignored so that a
 // damaged row cannot keep the server from starting.
 func (s *Service) Load(ctx context.Context) error {
+	return s.load(ctx, true)
+}
+
+// Reload applies persisted runtime updates without inferring an unsaved worker
+// mode from the current worker count. That migration only applies at startup.
+func (s *Service) Reload(ctx context.Context) error {
+	return s.load(ctx, false)
+}
+
+func (s *Service) load(ctx context.Context, startup bool) error {
 	stored, err := s.repo.All(ctx)
 	if err != nil {
 		return err
@@ -230,7 +240,7 @@ func (s *Service) Load(ctx context.Context) error {
 	}
 	if value, ok := parseBool(stored[KeyAutoWorkers]); ok {
 		s.manager.SetAutoWorkers(value)
-	} else {
+	} else if startup {
 		s.manager.SetAutoWorkers(defaultAutoWorkers(storedWorkers))
 	}
 	if raw, ok := stored[KeyMaxWaitingJobsPerUser]; ok {

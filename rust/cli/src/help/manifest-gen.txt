@@ -1,0 +1,21 @@
+Usage: ytmdlctl manifest-gen [flags]
+
+Generate and validate release-manifest.json for a release.
+
+Flags:
+  --version <ver>                 Release version (e.g. 0.17.0)
+  --tag <tag>                     Release git tag (e.g. v0.17.0, optional)
+  --manifest-version <num>        Manifest schema version (1-4, default: auto; 4 is required for prereleases)
+  --schema <num>                  Target database schema (default: 8)
+  --update-classification <cls>   Update classification (schema_neutral or schema_forward)
+  --classification <cls>          Rollback classification (schema_neutral or backup_restore_required)
+  --supported-sources <schemas>   Comma-separated list of supported source schemas (e.g. 8)
+  --min-upgrade <ver>             Minimum upgradeable version (default: 0.15.0)
+  --backend-digest <d>            sha256 digest of pushed backend image (or index)
+  --backend-platform <p=d>        Backend platform digest (e.g. linux/amd64=sha256:..., repeatable)
+  --frontend-digest <d>           sha256 digest of pushed frontend image (or index)
+  --frontend-platform <p=d>       Frontend platform digest (e.g. linux/amd64=sha256:..., repeatable)
+  --required-env <keys>           Comma-separated list of required environment variables
+  --source-commit <sha>           Full source commit of the release (manifest version 4)
+  --channel <name>                Release channel: stable or development (manifest version 4)
+  -o, --output <path>             Output file path (default: release-manifest.json, - for stdout)

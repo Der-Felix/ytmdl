@@ -1,0 +1,89 @@
+/* Static light behind the shell. Only the two bounded bars blur the backdrop,
+   never the scrolling collection or its individual rows. */
+:root {
+  --line: #ffffff21;
+  --muted: #d0cce2;
+  --accent: #ff8ad1;
+  --brand: linear-gradient(125deg, #e72080, #932ad8);
+}
+.shell {
+  position: relative;
+  isolation: isolate;
+  padding: 14px;
+  gap: 14px;
+  background:
+    radial-gradient(ellipse at 2% 72%, #32182e, transparent 37%),
+    radial-gradient(ellipse at 88% 8%, #251f40, transparent 45%),
+    radial-gradient(ellipse at 84% 98%, #18233c, transparent 44%), #0a0b12;
+}
+.shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: .19;
+  background:
+    radial-gradient(ellipse 66% 60% at 88% -9%, transparent 53%, #bc7bf531 66%, #e0c1ff63 66.3%, #8763ff57 66.9%, transparent 83%),
+    radial-gradient(ellipse 72% 83% at -16% 105%, #190e31 42%, #c82b8866 61%, #ff91c991 62%, #d632914a 62.5%, transparent 72%),
+    radial-gradient(ellipse 70% 74% at 106% 120%, #15172b 46%, #7762eb88 77%, #bacaffaa 78%, #8798ff40 78.6%, transparent 86%);
+}
+.shell #main { background: transparent }
+.shell .page { padding: 18px 19px 18px 12px }
+.rail, .player-bar, .sub-table {
+  background: linear-gradient(122deg, #ffffff10, #ffffff04 40%, #ffffff0d), #10101b69;
+  border: 1px solid #ffffff27;
+  border-radius: 26px;
+  box-shadow: inset 0 1px 1px #ffffff38, inset 1px 0 1px #ffffff0f, 0 8px 26px #05021435;
+}
+.rail, .player-bar { backdrop-filter: blur(24px) saturate(112%) }
+@media (min-width: 801px) and (min-height: 721px) {
+  .rail { padding: 1.35rem .8rem .7rem; gap: 1.5rem }
+}
+.rail nav a { color: #e0ddec }
+.nav-group { color: #c3b9d1 }
+.rail-toggle { border-radius: 24px }
+.rail nav [aria-current=page], .subs .sub-btn.main, .player-bar .player-play {
+  box-shadow: inset 0 1px 1px #ffffff80, inset 0 -1px 1px #ffffff28, 0 3px 14px #df2aa528;
+  border-radius: 28px;
+}
+.rail nav [aria-current=page] {
+  background: linear-gradient(120deg, #ff70b84a, #c578ff27);
+  color: white;
+}
+.rail nav [aria-current=page] svg { color: #ff9bd0 }
+.subs .sub-btn:not(.ghost,.main,.small,.bad), .subs .sub-filters :is(input,select) {
+  border-radius: 22px;
+  border: 1px solid #ffffff29;
+  background: #ffffff0d;
+  box-shadow: inset 0 1px #ffffff19;
+}
+.subs .sub-btn:not(.ghost,.main,.small,.bad):enabled:hover { background: #ffffff1a }
+.sub-search svg { z-index: 1; pointer-events: none }
+.sub-search input::placeholder { color: #d1cadf }
+.sub-table { border-radius: 22px; background-color: #0e0e178c }
+.sub-table th { background: #ffffff0d; color: #e3def3 }
+.sub-row.paused .sub-artist a { color: white }
+.player-bar {
+  border-radius: 32px;
+  background: linear-gradient(115deg, #ffffff16, #ffffff07 48%, #ffffff17), #16162280;
+}
+.player-cover {
+  background:
+    radial-gradient(circle at 54% 42%, #fff5b1 0 11%, transparent 12%),
+    linear-gradient(165deg, transparent 56%, #552d7e 57% 64%, #251747 65%),
+    linear-gradient(#482279, #f24898, #ffc387);
+}
+@media (max-width: 800px) {
+  .shell { padding: 8px; gap: 8px }
+  .rail { padding: 8px 14px }
+  .shell .page { padding: 10px 4px }
+  .player-bar { padding: 10px 12px max(3px, env(safe-area-inset-bottom)); border-radius: 24px }
+  .sub-table { border-radius: 18px }
+  .subs .sub-btn { font-size: 12px }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .shell { background: var(--bg) }
+  .shell::before { display: none }
+  .rail, .player-bar, .sub-table { background: var(--panel); backdrop-filter: none; box-shadow: none }
+}

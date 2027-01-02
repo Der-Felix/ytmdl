@@ -1,0 +1,41 @@
+[package]
+name = "ytmdl-web"
+version = "2.0.0"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+yew = {version = "0.23", features = ["csr"]}
+serde = {version = "1", features = ["derive"]}
+serde_json = "1"
+serde-wasm-bindgen = "0.6"
+futures-channel = "0.3"
+wasm-bindgen = "=0.2.132"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+gloo-net = "0.6"
+gloo-events = "0.2"
+gloo-timers = { version = "0.3", features = ["futures"] }
+url = "2"
+web-sys = {version = "0.3", features = [
+ "CustomEvent","CustomEventInit","CssStyleDeclaration","AbortController","AbortSignal","ReadableStream","RequestCache","RequestCredentials",
+ "IdbDatabase","IdbFactory","IdbOpenDbRequest","IdbRequest","IdbRequestReadyState","IdbTransaction","IdbTransactionMode","IdbObjectStore","IdbObjectStoreParameters","IdbIndex","IdbIndexParameters","IdbKeyRange","IdbVersionChangeEvent","IdbCursor","IdbCursorWithValue","DomStringList","DomException","Blob","BlobPropertyBag","Clipboard","Document","DomRect","Element","Event",
+ "EventSource","EventTarget","File","FileList","FormData","History",
+ "HtmlAnchorElement","HtmlAudioElement","HtmlDocument","HtmlElement","HtmlFormElement",
+ "HtmlInputElement","HtmlMediaElement","HtmlSelectElement","HtmlTextAreaElement",
+ "InputEvent","KeyboardEvent","Location","MessageEvent","MouseEvent","Navigator",
+ "Node","NodeList","ProgressEvent","Storage","Url","Window","Performance",
+ "DragEvent","DataTransfer","TimeRanges","ResizeObserver","MediaSession",
+ "MediaMetadata","MediaMetadataInit","MediaSessionAction","MediaSessionPlaybackState"
+]}
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"

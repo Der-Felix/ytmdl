@@ -28,6 +28,7 @@ type ProgressFunc func(stage Stage, current, total int)
 
 // Options configures the service.
 type Options struct {
+	RustBinary          string
 	Registry            *provider.Registry
 	DurationToleranceMS int
 	Logger              *slog.Logger
@@ -36,6 +37,7 @@ type Options struct {
 // Service resolves the catalogue of an artist and reduces it to the distinct
 // recordings that should be downloaded.
 type Service struct {
+	rustBinary  string
 	registry    *provider.Registry
 	toleranceMS int
 	logger      *slog.Logger
@@ -54,7 +56,7 @@ func NewService(opts Options) (*Service, error) {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &Service{registry: opts.Registry, toleranceMS: tolerance, logger: logger}, nil
+	return &Service{rustBinary: opts.RustBinary, registry: opts.Registry, toleranceMS: tolerance, logger: logger}, nil
 }
 
 // ArtistRequest asks for the catalogue of one artist.
@@ -206,8 +208,10 @@ func (s *Service) ResolveArtist(ctx context.Context, req ArtistRequest, progress
 
 	report(progress, StageDedup, 0, 0)
 	result.TotalTracks = len(tracks)
-	result.Groups = Deduplicate(tracks, DedupOptions{DurationToleranceMS: s.toleranceMS})
-	SortGroups(result.Groups)
+	result.Groups, err = s.groups(ctx, tracks)
+	if err != nil {
+		return nil, err
+	}
 
 	logger.Info("catalogue resolved",
 		"tracks_total", result.TotalTracks,
@@ -246,9 +250,11 @@ func (s *Service) ResolveRelease(ctx context.Context, providerName, releaseID st
 		},
 		Releases:    []music.Release{*release},
 		TotalTracks: len(tracks),
-		Groups:      Deduplicate(tracks, DedupOptions{DurationToleranceMS: s.toleranceMS}),
 	}
-	SortGroups(result.Groups)
+	result.Groups, err = s.groups(ctx, tracks)
+	if err != nil {
+		return nil, err
+	}
 	return result, nil
 }
 

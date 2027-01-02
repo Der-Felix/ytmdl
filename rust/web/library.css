@@ -1,0 +1,263 @@
+/* Library. Card paddings and text heights belong to Shape::layout in virtual_list.rs. */
+.lib { --soft: #ffffff0b; --good: #8fe6a8; --warn: #f2ca7d; --row: 56px }
+.lib h1, .lib h2, .lib h3, .lib h4, .lib p, .lib dl, .lib dd, .lib ul, .lib ol { margin: 0 }
+.lib ul, .lib ol { padding: 0; list-style: none }
+.lib small { font-size: .84rem }
+.lib code { font: .82rem/1.45 ui-monospace, Menlo, monospace; overflow-wrap: anywhere; display: block }
+.lib [hidden] { display: none }
+.lib-icon { width: 1.15em; height: 1.15em; flex: none }
+.lib-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0; border: 0 }
+.lib-stack { display: grid; gap: 1rem; grid-template-columns: minmax(0,1fr) }
+.lib-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem }
+.lib-tools.small { gap: .45rem }
+.lib-tools > label:not(.lib-b,.lib-tick) { display: flex; align-items: center; gap: .55rem; color: var(--muted); font-size: .92rem }
+.lib-tools select { color: var(--text); max-width: 15rem }
+.lib-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem }
+.lib fieldset { border: 0; margin: 0; padding: 0; min-width: 0 }
+.lib-center { text-align: center; padding: 1.25rem .5rem }
+
+.lib-b { flex: none; max-width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.5rem; padding: .4rem .95rem; border: 1px solid var(--line); border-radius: .6rem; background: #282833; color: var(--text); font-weight: 550; cursor: pointer }
+.lib-b:hover { text-decoration: none }
+.lib a.lib-b:hover, .lib label.lib-b:hover { background: #363642 }
+.lib label.lib-b:focus-within { outline: 2px solid var(--accent); outline-offset: 3px }
+.lib .lib-b.small { min-height: 2.1rem; padding: .25rem .75rem; font-size: .92rem }
+.lib .lib-b.quiet { background: transparent; border-color: transparent; color: var(--muted) }
+.lib .lib-b.quiet:enabled:hover { background: var(--soft); color: var(--text) }
+.lib .lib-b.icon { width: 2.25rem; min-height: 2.25rem; height: 2.25rem; padding: 0; flex: none }
+.lib .lib-b.primary { background: var(--brand); border-color: transparent; color: white }
+.lib .lib-b.danger { color: var(--danger); border-color: #6b3735; background: #351f23 }
+.lib .lib-b.danger:enabled:hover { background: #4a272b }
+.lib .lib-b.on { color: var(--accent); background: #392038; border-color: #693157 }
+.lib .lib-b.heart.on { background: transparent; border-color: transparent }
+.lib-b.heart.on .lib-icon { fill: currentColor }
+.lib-b.off { opacity: .5; pointer-events: none }
+
+.lib-badge { display: inline-block; padding: .08rem .5rem; border-radius: .4rem; background: #ffffff12; color: #cad4d6; font-size: .78rem; font-weight: 600; white-space: nowrap }
+.lib-badge.good { color: var(--good); background: #8fe6a81c }
+.lib-badge.accent { color: var(--accent); background: #88e4bf1c }
+.lib-badge.warn { color: var(--warn); background: #f2ca7d1c }
+.lib-badge.bad { color: var(--danger); background: #ff98941c }
+.lib h3 > .lib-badge { margin-left: .6rem; vertical-align: middle; letter-spacing: 0 }
+.lib .good { color: var(--good) }
+.lib-warning { color: var(--warn) }
+.lib-note { padding: .7rem 1rem; border: 1px solid #3b6b5a; border-radius: .65rem; background: #1b302a }
+.lib-box { min-width: 0; padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; background: #ffffff05 }
+.lib section.lib-box { display: grid; gap: .6rem; grid-template-columns: minmax(0,1fr) }
+.lib section.lib-box > .lib-b { justify-self: start }
+.lib-skeleton { display: block; min-height: 1rem; border-radius: .5rem; background: #ffffff12; animation: lib-pulse 1.4s ease-in-out infinite alternate }
+.lib-stack > .lib-skeleton { height: 3rem }
+.lib-skeleton.w1 { width: 62% }
+.lib-skeleton.w2 { width: 45% }
+.lib-skeleton.w3 { width: 54% }
+@keyframes lib-pulse { to { opacity: .45 } }
+.lib-empty { display: grid; justify-items: center; gap: .6rem; padding: 3rem 1.25rem; text-align: center }
+.lib-empty > .lib-icon { width: 2.2rem; height: 2.2rem; color: var(--muted) }
+.lib-empty p { max-width: 34rem }
+.lib-figures { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit,minmax(9rem,1fr)) }
+.lib-figures div { padding: .7rem .85rem; border: 1px solid var(--line); border-radius: .65rem }
+.lib-figures dt { color: var(--muted); font-size: .84rem }
+.lib-figures dd { font-size: 1.1rem; font-weight: 650; overflow-wrap: anywhere }
+.lib-progress { display: grid; gap: .35rem }
+.lib progress { width: 100%; height: .5rem; accent-color: var(--accent) }
+
+.lib-cover { display: grid; place-items: center; width: 2.75rem; aspect-ratio: 1; flex: none; overflow: hidden; border-radius: .45rem; background: #ffffff0d; color: var(--muted) }
+.lib-cover.round { border-radius: 50% }
+.lib-cover img { display: block; width: 100%; height: 100%; object-fit: cover }
+.lib-cover > span { display: grid }
+
+.lib-page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem }
+.lib-page-head p { margin-top: .3rem }
+.lib-tabs { display: flex; align-items: center; gap: .25rem; border-bottom: 1px solid var(--line) }
+.lib-tab { padding: .6rem .9rem; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted) }
+.lib .lib-tab:enabled:hover { background: transparent; color: var(--text) }
+.lib-tab.on { color: var(--text); border-bottom-color: var(--accent) }
+.lib-tab small { margin-left: .45rem; color: var(--muted); font-weight: 450 }
+.lib-filter-button { margin-left: auto }
+.lib-chips:empty { display: none }
+.lib-chip { display: inline-flex; align-items: center; gap: .2rem; padding-left: .7rem; border-radius: 1rem; background: #392038; color: var(--accent); font-size: .88rem }
+.lib-chip button { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: 0; background: transparent }
+
+.lib-search { position: relative; max-width: 46rem }
+.lib-search form { position: relative; display: flex; align-items: center }
+.lib-search form > .lib-icon { position: absolute; left: .85rem; color: var(--muted); pointer-events: none }
+.lib-search input { width: 100%; padding-inline: 2.6rem; min-height: 2.75rem }
+.lib-search input::-webkit-search-cancel-button { display: none }
+.lib-search form > button { position: absolute; right: .25rem }
+.lib-search > p { margin-top: .35rem; font-size: .84rem }
+.lib-flyout { position: absolute; z-index: 30; top: 3.1rem; left: 0; right: 0; max-height: min(34rem,65vh); overflow: auto; padding: .6rem; border: 1px solid var(--line); border-radius: .8rem; background: var(--panel); box-shadow: 0 1rem 3rem #0009 }
+.lib-flyout h3 { padding: .55rem .5rem .25rem; color: var(--muted); font-size: .84rem; letter-spacing: 0 }
+.lib-hit { display: flex; align-items: center; gap: .7rem; padding: .35rem .5rem; border-radius: .55rem; color: var(--text) }
+.lib-hit:hover { background: var(--soft); text-decoration: none }
+.lib-hit > span, .lib-hit-main > span:not(.lib-rank) { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.lib-hit span small, .lib-hit-main span small { display: block; overflow: hidden; text-overflow: ellipsis }
+div.lib-hit { padding: 0 .35rem 0 0 }
+.lib-hit-main { flex: 1; display: flex; align-items: center; gap: .7rem; width: 100%; min-width: 0; padding: .35rem .5rem; border: 0; background: transparent; text-align: left; font-weight: 500 }
+.lib .lib-hit-main:enabled:hover { background: var(--soft) }
+.lib-hit-main.on, .lib-title.on, .lib-number.on { color: var(--accent) }
+
+/* Lists: rows are placed by top, so nothing in them may change their height. */
+.lib-virtual { display: flex; gap: .5rem; align-items: flex-start }
+.lib-virtual-main { flex: 1; min-width: 0 }
+.lib-rows { position: relative }
+.lib-row { position: absolute; left: 0; right: 0; overflow: hidden }
+.lib-row.cards { display: grid; grid-template-columns: repeat(var(--lib-columns),minmax(0,1fr)); gap: 16px; overflow: visible }
+.lib-cell { min-width: 0; border-radius: 1rem }
+.lib-tracks { display: grid; align-items: center; column-gap: .5rem; padding-inline: .35rem; grid-template-columns: 2.25rem 2.25rem minmax(0,1fr) auto auto }
+.lib-row.lib-tracks { border-bottom: 1px solid #ffffff0c; border-radius: .4rem }
+.lib-row.lib-tracks:hover { background: var(--soft) }
+.lib-row[aria-selected=true] { background: #3920388a }
+.lib-row:focus-visible, .lib-cell:focus-visible { outline-offset: -2px }
+.lib-tracks > .wide, .lib-tracks > .format, .lib-tracks > .lyrics { display: none }
+.lib-tracks > .center { text-align: center }
+.lib-tracks > .end { text-align: right; font-variant-numeric: tabular-nums }
+.lib-tracks > .end > .lib-sort { margin-left: auto }
+.lib-tracks > .center > .lib-sort { margin-inline: auto }
+.lib-head { position: sticky; z-index: 4; top: var(--lib-bar,0px); height: 40px; background: var(--bg); border-bottom: 1px solid var(--line); color: var(--muted); font-size: .84rem; font-weight: 600 }
+.lib-sort { display: flex; align-items: center; gap: .3rem; padding: .2rem 0; border: 0; background: transparent; font-weight: 600 }
+.lib .lib-sort:enabled:hover { background: transparent; color: var(--text) }
+.lib-stick { position: sticky; z-index: 5; top: 0; display: flex; align-items: center; justify-content: space-between; gap: .75rem; height: 56px; background: var(--bg); overflow-x: auto; scrollbar-width: none }
+.lib-stick .lib-tools { flex-wrap: nowrap; white-space: nowrap }
+.lib-check { display: grid; place-items: center; min-height: 2.25rem; cursor: pointer }
+.lib input[type=checkbox] { width: 1.05rem; height: 1.05rem; padding: 0; flex: none }
+.lib-number { display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border: 0; background: transparent; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 450 }
+.lib-number > * { grid-area: 1/1 }
+.lib-number > .lib-icon { opacity: 0 }
+.lib-number.on > .lib-icon, .lib-number:focus-visible > .lib-icon, .lib-row:hover .lib-number > .lib-icon { opacity: 1 }
+.lib-number.on > span, .lib-number:focus-visible > span, .lib-row:hover .lib-number > span { opacity: 0 }
+.lib-name { min-width: 0; flex: 1 }
+.lib-title { display: block; max-width: 100%; padding: 0; border: 0; border-radius: .2rem; background: transparent; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-weight: 560 }
+.lib .lib-title:enabled:hover { background: transparent; text-decoration: underline }
+.lib-sub, .lib-cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.lib-sub { font-size: .86rem; line-height: 1.3 }
+.lib-sub a, .lib-cut a, .lib-lines .muted a { color: inherit }
+.lib-actions { display: flex }
+.lib-fill { grid-column: 1/-1; display: flex; align-items: center; gap: .75rem; padding-left: .75rem }
+.lib-letters { position: sticky; z-index: 3; flex: none; width: 1.5rem; display: flex; flex-direction: column; touch-action: none; user-select: none; -webkit-user-select: none }
+.lib-letters button { flex: 1; min-height: 0; padding: 0; border: 0; border-radius: .3rem; background: transparent; color: var(--muted); font-size: .7rem; line-height: 1; font-weight: 600 }
+.lib .lib-letters button:enabled:hover, .lib-letters [aria-current] { color: var(--accent); background: transparent }
+.lib-letters button:disabled { opacity: .3 }
+.lib-letter-bubble { position: absolute; right: 2.2rem; top: 40%; display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 1rem; background: var(--brand); color: white; font-size: 2rem; font-weight: 750; pointer-events: none }
+
+.lib-card { height: 100%; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); transition: border-color .12s }
+.lib-card:hover { border-color: #506264 }
+.lib-card > a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; color: var(--text); font-size: .95rem; font-weight: 620; line-height: 20px }
+.lib-card > p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .86rem; line-height: 20px }
+.lib-card.release { padding: 12px }
+.lib-card.release .lib-art { margin-bottom: 10px }
+.lib-card.artist { padding: 16px; text-align: center }
+.lib-card.artist .lib-art { width: 100%; max-width: 112px; margin: 0 auto 12px }
+.lib-card.failed { display: grid; place-content: center; justify-items: center; gap: .75rem; color: var(--muted) }
+.lib-art { position: relative }
+.lib-art .lib-cover { width: 100%; border-radius: .6rem }
+.lib-art .lib-cover.round { border-radius: 50% }
+.lib-art .lib-cover > span .lib-icon { width: 2.2rem; height: 2.2rem }
+.lib-play { position: absolute; right: .5rem; bottom: .5rem; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; padding: 0; border: 0; border-radius: 50%; background: var(--brand); color: white; box-shadow: 0 .3rem 1rem #0008 }
+.lib .lib-play:enabled:hover { background: var(--brand); filter:brightness(1.08) }
+.artist .lib-play { right: -.3rem; bottom: -.1rem }
+@media (hover:hover) {
+  .lib-play { opacity: 0; transition: opacity .12s }
+  .lib-card:hover .lib-play, .lib-card:focus-within .lib-play { opacity: 1 }
+}
+
+.lib-back { display: inline-flex; align-items: center; gap: .45rem; justify-self: start; color: var(--muted) }
+.lib-hero { display: grid; gap: 1.5rem; grid-template-columns: 13rem minmax(0,1fr); align-items: center }
+.lib-hero > .lib-cover { width: 100%; border-radius: .9rem }
+.lib-hero > .lib-cover.round { border-radius: 50% }
+.lib-hero > .lib-cover > span .lib-icon { width: 4rem; height: 4rem }
+.lib-hero h1 { overflow-wrap: anywhere }
+.lib-hero > .lib-stack { gap: .75rem }
+.lib-artwork { display: grid; gap: .4rem }
+.lib-rank { width: 1.5rem; text-align: right; font-variant-numeric: tabular-nums }
+.lib-field { display: grid; gap: .35rem; font-size: .94rem }
+.lib-field input, .lib-field textarea { width: 100% }
+.lib-tick { display: flex; align-items: center; gap: .6rem; cursor: pointer }
+.lib-lines { display: grid }
+.lib-lines > li { display: flex; align-items: center; gap: .75rem; padding: .5rem .35rem; border-bottom: 1px solid #ffffff0c }
+.lib-lines > li.on .lib-title { color: var(--accent) }
+.lib-lines small { display: block }
+.lib-pairs { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill,minmax(min(21rem,100%),1fr)) }
+.lib-pair { display: flex; align-items: flex-start; gap: .9rem }
+.lib-pair > .lib-cover { width: 5.5rem }
+.lib-pair > div:last-child { min-width: 0; display: grid; gap: .4rem; align-content: start }
+.lib-pair strong { overflow-wrap: anywhere }
+.lib-scroll { max-height: 22rem; overflow: auto }
+.lib-scroll > li { padding: .55rem .3rem; border-bottom: 1px solid #ffffff0c }
+.lib-scroll small { display: block }
+.lib summary { cursor: pointer; font-weight: 600 }
+.lib-findings { display: grid; gap: .6rem }
+.lib-findings > li { display: grid; gap: .45rem }
+
+.lib-arena { display: grid; gap: 1rem; grid-template-columns: repeat(2,minmax(0,1fr)); max-width: 54rem; margin-inline: auto; width: 100%; overflow: hidden; padding: .5rem }
+.lib-version { position: relative; display: grid; gap: .5rem; align-content: start; min-width: 0; padding: 1rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); overflow-wrap: anywhere }
+.lib-box > .lib-version { width: min(24rem,100%) }
+.lib-version .lib-cover { width: min(13rem,100%); border-radius: .7rem }
+.lib-version dl { display: grid; grid-template-columns: auto minmax(0,1fr); gap: .15rem .8rem; font-size: .88rem }
+.lib-version dt { color: var(--muted) }
+.lib-version.new { border-color: #3b6b5a; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none }
+.lib-version.leave-left, .lib-version.leave-right { transition: transform .18s ease-in, opacity .18s; opacity: 0 }
+.lib-version.leave-left { transform: translateX(-120%) !important }
+.lib-version.leave-right { transform: translateX(120%) !important }
+.lib-stamp { position: absolute; top: 2rem; left: 50%; translate: -50%; padding: .3rem .8rem; border: 2px solid; border-radius: .5rem; background: var(--bg); font-weight: 800; color: var(--danger) }
+.lib-decide { justify-content: center }
+.lib-cue { display: grid; gap: .3rem; max-width: 30rem; width: 100%; margin-inline: auto }
+.lib input[type=range] { padding: 0; border: 0; background: transparent }
+
+.lib .lib-dialog { margin: auto }
+.lib .lib-menu-layer { margin: 0 }
+.lib-dialog { width: min(34rem,calc(100vw - 1.5rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); color: var(--text); overflow: hidden }
+.lib-dialog.wide { width: min(50rem,calc(100vw - 1.5rem)) }
+.lib-dialog::backdrop { background: #000a }
+.lib-dialog-body { display: flex; flex-direction: column; gap: .8rem; max-height: calc(100dvh - 2.2rem); padding: 1.2rem }
+.lib-dialog-body > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem }
+.lib-dialog-body h2 { overflow-wrap: anywhere }
+.lib-dialog-content { display: grid; gap: .8rem; grid-template-columns: minmax(0,1fr); align-content: start; min-height: 0; overflow: auto; overscroll-behavior: contain }
+.lib-dialog-content:empty, .lib-dialog-body > footer:empty { display: none }
+.lib-dialog-content > *, .lib-dialog-content .lib-box { min-width: 0 }
+.lib-dialog-content dl:not(.lib-figures) { display: grid; grid-template-columns: minmax(7rem,auto) minmax(0,1fr); gap: .25rem 1rem; margin-top: .5rem; overflow-wrap: anywhere }
+.lib-dialog-content dl:not(.lib-figures) dt { color: var(--muted) }
+.lib-dialog-body > footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem }
+.lib-picks { display: grid; gap: .3rem; max-height: 20rem; overflow: auto }
+.lib-pick { display: flex; justify-content: space-between; gap: 1rem; text-align: left }
+.lib-lyrics { display: grid; gap: .3rem; line-height: 1.6 }
+.lib-lyrics small { display: inline-block; width: 3.5rem; font-variant-numeric: tabular-nums }
+.lib-lyrics.plain { white-space: pre-wrap }
+
+.lib-menu-layer { position: fixed; inset: 0; z-index: 60 }
+.lib-menu { position: fixed; width: 288px; max-width: calc(100vw - 16px); overflow: auto; padding: .4rem; border: 1px solid var(--line); border-radius: .8rem; background: #20282b; box-shadow: 0 1rem 3rem #000a }
+.lib-menu > p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .35rem .65rem; font-size: .86rem }
+.lib-menu [role=menuitem] { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 2.5rem; padding: .35rem .65rem; border: 0; border-radius: .5rem; background: transparent; color: var(--text); text-align: left; font-weight: 500 }
+.lib-menu [role=menuitem]:hover, .lib-menu [role=menuitem]:focus { background: #ffffff14; text-decoration: none }
+.lib-toast { position: fixed; z-index: 55; right: 1.25rem; bottom: 7rem; max-width: min(26rem,calc(100vw - 2.5rem)) }
+.lib-toast > div { display: flex; align-items: center; gap: .75rem; padding: .6rem .6rem .6rem 1rem; border: 1px solid #3b6b5a; border-radius: .75rem; background: #1b302a; box-shadow: 0 .6rem 2rem #0008; overflow-wrap: anywhere }
+.lib-toast > .failed { border-color: #6b3735; background: #351f23 }
+
+@media (min-width:1024px) {
+  .lib-filter-button { display: none }
+  .lib-tracks { grid-template-columns: 2.25rem 2.25rem minmax(0,2fr) minmax(0,1.4fr) minmax(0,1.4fr) 4rem 4.75rem }
+  .lib-tracks.no-album, .lib-tracks.no-artist { grid-template-columns: 2.25rem 2.25rem minmax(0,2fr) minmax(0,1.4fr) 4rem 4.75rem }
+  .lib-tracks.no-album.no-artist { grid-template-columns: 2.25rem 2.25rem minmax(0,1fr) 4rem 4.75rem }
+  .lib-tracks > .wide { display: block }
+  .lib-row .lib-sub { display: none }
+}
+@media (min-width:1280px) {
+  .lib-tracks { grid-template-columns: 2.25rem 2.25rem minmax(0,2fr) minmax(0,1.4fr) minmax(0,1.4fr) 5rem 6.5rem 4rem 4.75rem }
+  .lib-tracks.no-album, .lib-tracks.no-artist { grid-template-columns: 2.25rem 2.25rem minmax(0,2fr) minmax(0,1.4fr) 5rem 6.5rem 4rem 4.75rem }
+  .lib-tracks.no-album.no-artist { grid-template-columns: 2.25rem 2.25rem minmax(0,1fr) 5rem 6.5rem 4rem 4.75rem }
+  .lib-tracks > .format, .lib-tracks > .lyrics { display: block }
+}
+@media (max-width:1023px) {
+  .lib-foldable { display: none !important }
+  .lib-unfolded .lib-foldable { display: flex !important }
+}
+@media (max-width:640px) {
+  .lib-hero { grid-template-columns: minmax(0,1fr); justify-items: center }
+  .lib-hero > .lib-cover { width: min(13rem,70%) }
+  .lib-hero > .lib-stack { width: 100% }
+  .lib-tab { padding-inline: .55rem }
+  .lib-arena { gap: .5rem; padding-inline: 0 }
+  .lib-version { padding: .6rem }
+  .lib-version dl { display: block }
+  .lib-tracks > .time { display: none }
+  .lib-lines > li { flex-wrap: wrap }
+}
+@media (prefers-reduced-motion:reduce) { .lib-skeleton { animation: none } }

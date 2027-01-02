@@ -1,0 +1,87 @@
+:root {
+  color-scheme: dark;
+  --bg: #0d0e14; --panel: #171821; --line: #34343f; --text: #f6f5fa; --muted: #b0aebb;
+  --accent: #ff71bc; --brand: linear-gradient(120deg,#d00069,#9522c5); --danger: #ff9894;
+  font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: var(--bg); color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, p { margin: 0 }
+body, #app { min-height: 100dvh }
+h1,h2,h3 { text-wrap: balance; line-height: 1.2; letter-spacing: -.025em }
+h1 { font-size: clamp(1.7rem,3vw,2.4rem); font-weight: 720 }
+h2 { font-size: 1.25rem }
+h3 { font-size: 1.05rem }
+a { color: var(--accent); text-decoration: none }
+a:hover { text-decoration: underline }
+a, button, input, select, textarea { -webkit-tap-highlight-color: transparent; touch-action: manipulation }
+input, button, select, textarea { font: inherit; color: inherit; max-width: 100%; min-width: 0; border: 1px solid var(--line); background: #111117; border-radius: .6rem; padding: .55rem .85rem; accent-color: var(--accent) }
+button { background: #282833; font-weight: 550; cursor: pointer; transition: background-color .08s, border-color .08s }
+button:enabled:hover { background: #363642; border-color: #666477 }
+button:disabled { opacity: .5; cursor: default }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+button.primary, .primary { color: white; background: var(--brand); border-color: transparent; font-weight: 680 }
+button.primary:enabled:hover { background:var(--brand); filter:brightness(1.08) }
+.muted { color: var(--muted) }
+.danger, .error { color: var(--danger) }
+.error { background: #351f23; border: 1px solid #6b3735; border-radius: .65rem; padding: .8rem 1rem; overflow-wrap: anywhere }
+.row { display:flex; gap:.75rem; align-items:center; flex-wrap:wrap }
+.grid { display:grid; gap:1rem; grid-template-columns: repeat(auto-fit,minmax(min(18rem,100%),1fr)) }
+.page { width:100%; max-width: 1480px; margin-inline:auto; padding:clamp(1rem,3vw,2.8rem) }
+.page > * + * { margin-top:1.25rem }
+.card { min-width:0; border:1px solid var(--line); border-radius:1rem; padding:1.2rem; background: var(--panel) }
+.entry { min-height:100dvh; display:grid; place-items:center; padding: 1rem; background:radial-gradient(ellipse at 50% 20%,#432039 0,transparent 58%) }
+.signin { width:min(26rem,100%); display:grid; gap:1.1rem; padding:clamp(1.25rem,4vw,2.4rem); box-shadow:0 1.2rem 5rem #0004 }
+.signin label { display:grid; gap:.35rem; font-size:.94rem }
+.signin input { font-size:1.06rem }
+.signin > a { text-align:center; font-size:.92rem }
+.brand { display:flex; align-items:center; gap:.7rem; font-size:1.28rem; font-weight:800; letter-spacing:.035em; color:var(--text) }
+.brand img { width:2.1rem; height:2.1rem; object-fit:contain }
+.shell { height:100dvh; display:grid; grid-template-columns: 14rem minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; overflow:hidden }
+.shell > :nth-child(n+3) { grid-column:1/-1 }
+
+.rail { background:#13141c; border-right:1px solid #ffffff0f; padding:1.55rem .85rem .75rem; display:flex; flex-direction:column; gap:1.85rem; overflow:auto }
+.rail .brand { margin-left:.65rem; letter-spacing:-.03em; gap:.6rem }
+.rail a { text-decoration:none }
+.rail nav { display:flex; flex-direction:column; flex:1; gap:.65rem }
+.rail-main { display:grid; gap:.2rem; margin-bottom:auto }
+.nav-group { text-transform:uppercase; font-weight:650; letter-spacing:.12em; font-size:.69rem; padding:1.4rem .8rem .35rem; color:#9896a8 }
+.rail nav a, .identity button, .rail-toggle { display:flex; align-items:center; gap:.8rem; color:#c1c1cf; padding:.68rem .8rem; font-size:.94rem; font-weight:500; border-radius:.6rem; min-width:0 }
+.rail nav a svg { flex:none }
+.rail nav a:hover, .identity button:hover { color:var(--text); background:#ffffff0b }
+.rail nav [aria-current=page] { color:#ff82cd; font-weight:650; background:linear-gradient(100deg,#fa007d26,#ab21f012) }
+.rail nav [aria-current=page] svg { color:#ff4eac }
+.rail-tools,.identity { display:flex; gap:.3rem; align-items:center; justify-content:space-between }
+.rail-tools { padding-top:.7rem; border-top:1px solid var(--line) }
+.rail-tools a { flex:1; justify-content:center }
+.rail-tools span,.rail .rail-toggle { display:none }
+.rail .identity a { flex:1; color:var(--text); font-weight:600 }
+.identity a span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.identity button { border:0; background:transparent }
+#main { min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-color:#555262 transparent; scrollbar-width:thin; background:var(--bg) }
+.home-link { display:inline-block; margin:1rem }
+input::placeholder, textarea::placeholder { color:#9896a5 }
+:is(input,select,textarea):focus-visible { outline-offset:1px }
+:where(button:enabled,.rail nav a,.sub-btn):active { filter:brightness(1.25) }
+@media(min-width:801px) and (max-height:720px) {
+  .rail { gap:.8rem; padding-top:.8rem }
+  .rail nav a { padding-block:.45rem }
+  .nav-group { padding-top:.65rem }
+}
+@media(max-width:800px) {
+  .shell { display:flex; flex-direction:column }
+  .rail { display:grid; grid-template-columns:1fr auto; flex:none; padding:.5rem .85rem; gap:.3rem; border:0; border-bottom:1px solid var(--line); max-height:80dvh }
+  .rail .brand { margin:0; font-size:1.05rem }
+  .rail .brand img { width:1.75rem; height:1.75rem }
+  .rail .rail-toggle { display:flex; min-height:40px; gap:.6rem; padding:.5rem .75rem; background:transparent }
+  .rail nav { grid-column:1/-1; gap:.4rem }
+  .rail nav:not(.open), .nav-group { display:none }
+  .rail-main,.rail-tools { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.18rem }
+  .rail nav a { min-height:44px; gap:.55rem; padding:.6rem; font-size:.91rem; justify-content:flex-start; overflow-wrap:anywhere }
+  .rail-tools span { display:block }
+  .identity { border-top:1px solid var(--line); padding-top:.4rem }
+  #main { flex:1 }
+  input, select, textarea { font-size:16px }
+}
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; scroll-behavior:auto !important } }

@@ -1,0 +1,24 @@
+ytmdlctl - YTMDL Host Lifecycle & Update Management CLI
+
+Usage:
+  ytmdlctl [global flags] <command> [command flags]
+
+Commands:
+  version            Display ytmdlctl version and runtime platform
+  status             Inspect local deployment status and configuration
+  check              Check which release the update channel offers (read-only)
+  setup-token        Print the setup token for creating the first administrator (read-only)
+  update             Safely update the YTMDL deployment (--dry-run, --channel, --target)
+  backup             Create and validate a database backup (Stage 3)
+  rollback           Revert containers to the previous working state (Stage 4)
+  recover            Inspect and recover from failed or interrupted schema updates
+  reconcile-artists  Safely preview and reconcile proved duplicate artist entities
+  merge-artists      Manually merge duplicate artist entities into a canonical artist
+  manifest-gen       Generate and validate release-manifest.json (Stage 5)
+
+Global Flags:
+  --project-dir <path>   Project directory (default: .)
+  -f, --file <file>      Compose file name
+  --engine <name>        Container engine (docker or podman)
+  --base-url <url>       Frontend base URL
+  --verbose              Verbose output

@@ -1,0 +1,86 @@
+# syntax=docker/dockerfile:1
+ARG RUST_IMAGE=docker.io/library/rust:1.100.1-alpine3.24@sha256:8dff9d92dbf2ec89a5f1dca2cc9f1e8fff245268023e8697a1c219c5c175f31d
+FROM --platform=$BUILDPLATFORM ${RUST_IMAGE} AS build
+RUN apk add --no-cache build-base
+WORKDIR /src/rust
+
+FROM build AS browser
+RUN apk add --no-cache python3 && rustup target add wasm32-unknown-unknown
+RUN --mount=type=cache,target=/usr/local/cargo/registry cargo install wasm-bindgen-cli --locked --version 0.2.132
+COPY frontend/public/ /src/frontend/public/
+COPY rust/web/ web/
+RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,sharing=locked,target=/src/rust/web/target YTMDL_WEB_TOOLCHAIN=1.100.1 web/build.sh
+
+FROM ${RUST_IMAGE} AS native
+RUN apk add --no-cache build-base
+WORKDIR /src/rust
+ARG TARGETARCH
+COPY backend/internal/database/ /src/backend/internal/database/
+COPY rust/Cargo.toml rust/Cargo.lock rust/build.rs ./
+COPY rust/src/ src/
+COPY rust/cli/ cli/
+ARG VERSION=dev
+ARG COMMIT=none
+ARG BUILD_DATE=unknown
+ENV YTMDL_BUILD_VERSION=$VERSION YTMDLCTL_VERSION=$VERSION YTMDLCTL_COMMIT=$COMMIT YTMDLCTL_DATE=$BUILD_DATE
+RUN --mount=type=cache,id=native-registry-${TARGETARCH},sharing=locked,target=/usr/local/cargo/registry --mount=type=cache,id=ytmdl-native-${TARGETARCH},target=/src/rust/target \
+    cargo build --locked --release --bin ytmdl-server && \
+    cp target/release/ytmdl-server /server && \
+    cargo build --locked --release --manifest-path cli/Cargo.toml --target-dir target && \
+    cp target/release/ytmdlctl /ytmdlctl
+
+FROM docker.io/library/alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS runtime
+
+# yt-dlp comes from PyPI, pinned to one version and its wheel hash, because the
+# Alpine package lags behind YouTube's player changes (2026.10.21 can no longer
+# solve the player challenges). The Alpine packages below are the ones the
+# Alpine yt-dlp package depends on: Python, its optional libraries, the EJS
+# challenge solver (yt-dlp-ejs) and Deno as its JavaScript runtime. pip is only
+# present for this one install and removed in the same layer. The wheel is pure
+# Python, so the same pin serves linux/amd64 and linux/arm64.
+# Keep YTDLP_VERSION and YTDLP_SHA256 in step with Containerfile.all-in-one.
+ARG YTDLP_VERSION=2026.11.23
+ARG YTDLP_SHA256=e9188e0c559905f7ee05acc1ba0b6fb3f310e7565bf6dea5f62b5300e0775e35
+# The pinned base gets the security updates Alpine has published since, as in
+# frontend/Containerfile and Containerfile.all-in-one.
+RUN apk upgrade --no-cache && \
+    apk add --no-cache \
+      ca-certificates \
+      ffmpeg \
+      chromaprint \
+      attr \
+      python3 \
+      py3-brotli \
+      py3-mutagen \
+      py3-pycryptodomex \
+      py3-secretstorage \
+      py3-websockets \
+      deno \
+      yt-dlp-ejs \
+      yt-dlp-ejs-rt-deno && \
+    apk add --no-cache --virtual .yt-dlp-install py3-pip && \
+    printf 'yt-dlp==%s --hash=sha256:%s\n' "${YTDLP_VERSION}" "${YTDLP_SHA256}" > /tmp/yt-dlp.txt && \
+    pip install --no-cache-dir --disable-pip-version-check --root-user-action=ignore \
+      --break-system-packages --no-deps --only-binary=:all: --require-hashes \
+      -r /tmp/yt-dlp.txt && \
+    rm /tmp/yt-dlp.txt && \
+    apk del --no-cache .yt-dlp-install && \
+    test "$(/usr/bin/yt-dlp --version)" = "${YTDLP_VERSION}" && \
+    addgroup -S -g 10001 musicdl && \
+    adduser -S -D -H -u 10001 -G musicdl musicdl && \
+    install -d -o root -g root -m 0755 /app && \
+    install -d -o musicdl -g musicdl -m 0755 /data /music /tmp/musicdl
+
+RUN install -d -o musicdl -g musicdl -m 0700 /staging /data/rust-cookies
+COPY --from=native /server /usr/local/bin/ytmdl-server
+COPY --from=native /ytmdlctl /usr/local/bin/ytmdlctl
+COPY --from=browser /src/rust/web/dist/ /app/web/
+WORKDIR /app
+ENV YTMDL_RUST_WEB_ROOT=/app/web YTMDL_RUST_LISTEN=0.0.0.0:8080 YTMDL_CONTAINER_LISTEN=1 \
+    MUSICDL_LIBRARY=/music MUSICDL_STAGING_DIR=/staging YTMDL_RUST_MEDIA_COOKIES=/data/rust-cookies \
+    HOME=/tmp/musicdl XDG_CACHE_HOME=/tmp/musicdl/.cache DENO_DIR=/tmp/musicdl/deno
+USER 10001:10001
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD wget -q -O /dev/null 'http://127.0.0.1:8080/api/v1/health?scope=essential' || exit 1
+ENTRYPOINT ["/usr/local/bin/ytmdl-server"]
+CMD ["serve"]

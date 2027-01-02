@@ -1,0 +1,4 @@
+Usage of rollback:
+  -y	automatically confirm rollback prompt
+  -yes
+    	automatically confirm rollback prompt

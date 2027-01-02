@@ -555,3 +555,14 @@ func serveAudioFile(w http.ResponseWriter, r *http.Request, absPath, relPath str
 	w.Header().Set("Accept-Ranges", "bytes")
 	http.ServeContent(w, r, filepath.Base(relPath), stat.ModTime(), f)
 }
+
+// LibraryScanHealth supplies the transient scan counts for the Rust catalogue.
+func (h *Handlers) LibraryScanHealth(w http.ResponseWriter, r *http.Request) {
+	if h.deps.LibraryService == nil {
+		response.Fail(w, r, apperr.CodeInternal, "Library service is unavailable.")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	healthy, issues, scanned := h.deps.LibraryService.ScanHealth()
+	response.OK(w, r, map[string]any{"healthy": healthy, "issues": issues, "scanned": scanned})
+}
