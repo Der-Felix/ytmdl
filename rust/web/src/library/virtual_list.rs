@@ -281,7 +281,13 @@ pub fn virtual_list(p: &Props) -> Html {
                 }));
             }
             listeners.push(EventListener::new(&win(), "pagehide", move |_| save()));
-            let resized = Closure::<dyn FnMut()>::new(move || refresh.emit(()));
+            // Yew renders in a microtask, still inside the observer's delivery. Resizing
+            // the list there is a ResizeObserver loop error, so a task of its own does it.
+            let mut pending = None::<Timeout>;
+            let resized = Closure::<dyn FnMut()>::new(move || {
+                let refresh = refresh.clone();
+                pending.replace(Timeout::new(0, move || refresh.emit(())));
+            });
             let observer = web_sys::ResizeObserver::new(resized.as_ref().unchecked_ref()).ok();
             if let Some(observer) = &observer {
                 for el in [rows.cast::<Element>(), scroller()].into_iter().flatten() {

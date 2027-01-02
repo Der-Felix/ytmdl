@@ -2,6 +2,7 @@
 //! elements stand for the others, so the scroll area keeps its full length.
 use super::ui::style;
 use gloo_events::{EventListener, EventListenerOptions};
+use gloo_timers::callback::Timeout;
 use std::{collections::BTreeSet, rc::Rc};
 use wasm_bindgen::{JsCast, closure::Closure};
 use web_sys::{Element, HtmlElement};
@@ -150,7 +151,13 @@ pub fn rows(p: &Props) -> Html {
                     )
                 })
             });
-            let resized = Closure::<dyn FnMut()>::new(move || measure.emit(()));
+            // Yew renders in a microtask, still inside the observer's delivery. Resizing
+            // the list there is a ResizeObserver loop error, so a task of its own does it.
+            let mut pending = None::<Timeout>;
+            let resized = Closure::<dyn FnMut()>::new(move || {
+                let measure = measure.clone();
+                pending.replace(Timeout::new(0, move || measure.emit(())));
+            });
             let observer = web_sys::ResizeObserver::new(resized.as_ref().unchecked_ref()).ok();
             if let (Some(observer), Some(list)) = (&observer, node.cast::<Element>()) {
                 observer.observe(&list);
