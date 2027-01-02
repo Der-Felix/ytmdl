@@ -28,3 +28,6 @@ backend/musicdl
 
 # The frontend uses its own build context.
 frontend
+
+# Local Rust build artifacts
+rust/target

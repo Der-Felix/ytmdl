@@ -1,0 +1,47 @@
+[package]
+name = "ytmdl-server"
+version = "2.0.0"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+
+[dependencies]
+http-body-util = "0.1"
+flate2 = "1"
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"] }
+tokio = { version = "1", features = ["fs", "io-util", "macros", "process", "rt-multi-thread", "signal", "time"] }
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "postgres", "chrono"] }
+uuid = { version = "1", features = ["v4"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+argon2 = "0.5.3"
+getrandom = "0.4"
+sha2 = "0.10"
+hmac = "0.12"
+hex = "0.4"
+subtle = "2"
+httpdate = "1"
+chrono = {version = "0.4", features = ["serde"]}
+url = "2"
+data-encoding = "2"
+unicode-normalization = "0.1"
+cap-std = "4"
+tokio-util = { version = "0.7", features = ["io"] }
+async-stream = "0.3"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+multer = "3"
+percent-encoding = "2"
+libc = "0.2"
+regex = "1"
+reqwest = {version = "0.12.28", default-features = false, features = ["rustls-tls"]}
+semver = "1"
+rustix = { version = "1", features = ["fs"] }
+lofty = { version = "0.26.0", default-features = false }
+serde_yaml_ng = "0.10"
+
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3

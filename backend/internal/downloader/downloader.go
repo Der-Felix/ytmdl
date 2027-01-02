@@ -450,6 +450,9 @@ func sessionLeaseMS(sessionID string, started time.Time) any {
 // remux copies the audio stream into a new container without touching the
 // samples. This is what turns a WebM delivered Opus stream into an .opus file.
 func (d *YTDLPDownloader) remux(ctx context.Context, source, target string) error {
+	if helper := os.Getenv("YTMDL_RUST_CONVERTER"); helper != "" {
+		return d.ffmpeg.ConvertStaged(ctx, helper, source, target, "copy", 0)
+	}
 	return d.ffmpeg.Run(ctx, apperr.CodeDownloadFailed,
 		"-i", source,
 		"-vn",
@@ -463,6 +466,9 @@ func (d *YTDLPDownloader) remux(ctx context.Context, source, target string) erro
 // transcode re-encodes to Opus. It is only reached when the operator allowed
 // it explicitly.
 func (d *YTDLPDownloader) transcode(ctx context.Context, source, target string, sourceKbps float64) error {
+	if helper := os.Getenv("YTMDL_RUST_CONVERTER"); helper != "" {
+		return d.ffmpeg.ConvertStaged(ctx, helper, source, target, "transcode", sourceKbps)
+	}
 	bitrate := TranscodeBitrate(sourceKbps)
 	return d.ffmpeg.Run(ctx, apperr.CodeDownloadFailed,
 		"-i", source,

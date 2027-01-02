@@ -1,0 +1,12 @@
+Usage of update:
+  -backup-dir string
+    	directory to store pre-update backup (defaults to backups/)
+  -channel string
+    	update channel: stable or development (default: installation setting, else stable)
+  -dry-run
+    	perform read-only preflight readiness validation without making changes
+  -target string
+    	exact target version (default: the newest release of the update channel)
+  -y	automatically confirm prompt without asking
+  -yes
+    	automatically confirm prompt without asking

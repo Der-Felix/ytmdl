@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"strconv"
@@ -114,14 +115,9 @@ func (r *Jobs) CreateOwned(ctx context.Context, job *jobs.Job, maxWaiting int) e
 //
 // The literal states keep the partial index idx_jobs_created_by_unfinished
 // usable; idx_job_items_job_status serves the item check.
-const countWaitingJobsSQL = `
-	SELECT count(*) FROM jobs j
-	WHERE j.created_by = $1
-	  AND j.status NOT IN ('completed', 'failed', 'cancelled')
-	  AND (j.paused OR NOT EXISTS (
-		SELECT 1 FROM job_items i
-		WHERE i.job_id = j.id
-		  AND i.status IN ('matching', 'downloading', 'tagging', 'finalizing')))`
+//
+//go:embed waiting_jobs.sql
+var countWaitingJobsSQL string
 
 // roleAdmin is the stored role of an administrator (auth.RoleAdmin).
 const roleAdmin = "admin"

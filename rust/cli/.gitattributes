@@ -1,0 +1,2 @@
+# Exact help snapshots retain the original terminal alignment.
+src/help/*.txt whitespace=-space-before-tab

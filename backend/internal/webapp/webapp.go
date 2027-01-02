@@ -126,7 +126,7 @@ var contentTypes = map[string]string{
 //
 // There is no upgrade-insecure-requests: some installations are reached over
 // plain HTTP inside the LAN, where it would break every request.
-const DocumentPolicy = "default-src 'self'; script-src 'self'; " +
+const DocumentPolicy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; " +
 	"style-src 'self' 'sha256-E7zJXfkufcgTIQG1Th6iYnoGis+rTfZd044bgiM1kr4=' " +
 	"'sha256-P3zrZWkaCzrI/B9T0+WLFRTTY8rvTIfnbvP5TBI9Vgo=' 'sha256-YYLJe/bgx7gKdFc8dp3EM3/S8hpKeZs7JyhfBoZYPuk='; " +
 	"img-src 'self' blob: https:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; " +

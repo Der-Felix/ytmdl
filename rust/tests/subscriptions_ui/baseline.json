@@ -1,0 +1,115 @@
+{
+  "subscriptions": 1000,
+  "runs": 5,
+  "environment": {
+    "browser": "Chromium 153.0.8010.12 headless",
+    "viewport": "1440x900",
+    "cpu": "Apple M5",
+    "platform": "darwin arm64",
+    "load_average": 8.2,
+    "cores": 10
+  },
+  "list_pages": [
+    "?limit=500&offset=0",
+    "?limit=500&offset=500",
+    "?limit=500&offset=1000"
+  ],
+  "list_concurrency": 1,
+  "metrics": {
+    "load_ms": {
+      "median": 581.2,
+      "min": 553.3,
+      "max": 629.1
+    },
+    "dom_elements": {
+      "median": 49263,
+      "min": 49263,
+      "max": 49263
+    },
+    "rendered_rows": {
+      "median": 1000,
+      "min": 1000,
+      "max": 1000
+    },
+    "api_requests": {
+      "median": 7,
+      "min": 7,
+      "max": 7
+    },
+    "list_requests": {
+      "median": 3,
+      "min": 3,
+      "max": 3
+    },
+    "select_one_ms": {
+      "median": 159.3,
+      "min": 156.9,
+      "max": 184.3
+    },
+    "select_all_ms": {
+      "median": 360.4,
+      "min": 347,
+      "max": 410.5
+    },
+    "deselect_all_ms": {
+      "median": 381.8,
+      "min": 380.5,
+      "max": 392.1
+    },
+    "search_narrow_ms": {
+      "median": 96,
+      "min": 85.6,
+      "max": 102.5
+    },
+    "search_clear_ms": {
+      "median": 479,
+      "min": 456.6,
+      "max": 483.1
+    },
+    "status_filter_ms": {
+      "median": 94.2,
+      "min": 93.7,
+      "max": 99.9
+    },
+    "sort_desc_ms": {
+      "median": 430.5,
+      "min": 408.3,
+      "max": 465.6
+    },
+    "scroll_frame_median_ms": {
+      "median": 47.4,
+      "min": 43.3,
+      "max": 48.7
+    },
+    "scroll_frame_p95_ms": {
+      "median": 53.4,
+      "min": 51.1,
+      "max": 58.6
+    },
+    "scroll_frame_max_ms": {
+      "median": 57.8,
+      "min": 54.2,
+      "max": 73.7
+    },
+    "scrolled_dom_elements": {
+      "median": 49263,
+      "min": 49263,
+      "max": 49263
+    },
+    "interaction_requests": {
+      "median": 0,
+      "min": 0,
+      "max": 0
+    },
+    "bulk_pause_ms": {
+      "median": 1377.1,
+      "min": 1369.3,
+      "max": 1783.4
+    },
+    "bulk_pause_requests": {
+      "median": 1003,
+      "min": 1003,
+      "max": 1003
+    }
+  }
+}
