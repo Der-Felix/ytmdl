@@ -14,6 +14,8 @@ A `track` object (written `LibraryTrack` below) is the same object
 `GET /library/tracks` returns (`id`, `title`, `artists`, `album`,
 `album_artist`, `duration_ms`, `year`, `release_id`, `artist_id`, …).
 
+![Daily mixes in the web player](/screenshots/mixes.webp)
+
 ## Detecting a server that has these endpoints
 
 `GET /health` lists optional capabilities in `data.features` when it is asked

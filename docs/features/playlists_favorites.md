@@ -2,6 +2,8 @@
 
 YTMDL provides user-managed playlists and track favorites, fully integrated with the persistent web player, library management, and multi-user authentication.
 
+![Playlist with cover collage and tracks](/screenshots/playlist.webp)
+
 ## Features
 
 ### User Playlists

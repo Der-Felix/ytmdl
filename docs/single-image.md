@@ -1,5 +1,9 @@
 # Single-image deployment
 
+::: info Version 1
+This page describes the single image of version 1. For version 2 see [Getting Started](/getting-started).
+:::
+
 YTMDL is also published as one image, `ghcr.io/der-felix/ytmdl`. It contains
 the Go backend and the built web application; the backend serves both on one
 port. PostgreSQL stays a separate container, so a deployment is two containers

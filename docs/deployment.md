@@ -1,5 +1,9 @@
 # Deployment mit Docker und rootless Podman
 
+::: info Version 1
+Diese Seite beschreibt Version 1. Die Installation von YTMDL 2 steht unter [Getting Started](/getting-started).
+:::
+
 ## Zielarchitektur
 
 ```text
