@@ -61,7 +61,13 @@ try {
     const url = new URL(request.url())
     if (url.origin !== origin && !['data:', 'blob:'].includes(url.protocol)) external.push(url.hostname)
   })
-  page.on('response', response => { if (response.url().endsWith('/stream')) streams.push(response.status()) })
+  page.on('response', response => {
+    if (!response.url().endsWith('/stream')) return
+    // Linux WebKit also emits events without an HTTP status during playback.
+    // These are not evidence of success. Verify actual byte ranges below.
+    if (engine === 'webkit' && response.status() === 0) return
+    streams.push(response.status())
+  })
 
   const button = name => page.getByRole('button', { name, exact: true })
   const slider = name => page.getByRole('slider', { name, exact: true })
@@ -99,7 +105,18 @@ try {
 
   for (const format of FORMATS) await step(`decodes ${format} to silence`, async () => {
     const { seconds, peak } = await page.evaluate(async format => {
-      const body = await (await fetch(`/api/v1/library/tracks/silent-${format}/stream`)).arrayBuffer()
+      const url = `/api/v1/library/tracks/silent-${format}/stream`
+      const full = await fetch(url)
+      if (full.status !== 200) throw new Error('full stream status ' + full.status)
+      const body = await full.arrayBuffer()
+      const part = await fetch(url, { headers: { Range: 'bytes=32-95' }, cache: 'no-store' })
+      if (part.status !== 206) throw new Error('range status ' + part.status)
+      if (part.headers.get('content-range') !== `bytes 32-95/${body.byteLength}`)
+        throw new Error('incorrect Content-Range')
+      const bytes = new Uint8Array(await part.arrayBuffer())
+      const expected = new Uint8Array(body, 32, 64)
+      if (bytes.length !== expected.length || !bytes.every((value, i) => value === expected[i]))
+        throw new Error('range does not match full stream')
       const sound = await new OfflineAudioContext(2, 48000, 48000).decodeAudioData(body)
       let peak = 0
       for (let c = 0; c < sound.numberOfChannels; c++) for (const v of sound.getChannelData(c)) peak = Math.max(peak, Math.abs(v))
@@ -255,7 +272,7 @@ try {
     assert.ok(await sound.evaluate(e => e.paused))
   })
   await step('byte ranges, no external request, page error or CSP violation', async () => {
-    assert.ok(streams.length && streams.every(status => [200, 206].includes(status)), String(streams))
+    assert.ok(streams.includes(200) && streams.includes(206) && streams.every(status => [200, 206].includes(status)), String(streams))
     assert.deepEqual(external, [])
     assert.deepEqual(errors, [])
     csp.assertNone()
