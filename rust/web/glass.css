@@ -40,7 +40,7 @@
 @media (min-width: 801px) and (min-height: 721px) {
   .rail { padding: 1.35rem .8rem .7rem; gap: 1.5rem }
 }
-.rail nav a { color: #e0ddec }
+.rail nav a { color: #e0ddec; border-radius: 28px }
 .nav-group { color: #c3b9d1 }
 .rail-toggle { border-radius: 24px }
 .rail nav [aria-current=page], .subs .sub-btn.main, .player-bar .player-play {

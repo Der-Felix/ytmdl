@@ -111,10 +111,16 @@ fn AdminSettings(props: &PathProps) -> Html {
     let section = section(&hash, &props.path).to_owned();
     let active = tab_of(&section);
     use_effect_with(section, |section| {
-        if let Some(element) = web_sys::window()
-            .and_then(|window| window.document())
-            .and_then(|document| document.get_element_by_id(section))
-        {
+        let Some(document) = web_sys::window().and_then(|window| window.document()) else {
+            return;
+        };
+        // Top-level tabs keep the heading and navigation visible. Only a
+        // deep link to a specific tool should scroll past the tab bar.
+        if TABS.iter().any(|&(_, _, target)| target == section) {
+            if let Some(main) = document.get_element_by_id("main") {
+                main.set_scroll_top(0);
+            }
+        } else if let Some(element) = document.get_element_by_id(section) {
             element.scroll_into_view();
         }
     });
@@ -131,7 +137,9 @@ fn AdminSettings(props: &PathProps) -> Html {
                         class={(tab == active).then_some("primary")}
                         aria-current={(tab == active).then_some("page")}
                         onclick={move |_: MouseEvent| {
-                            if let Some(window) = web_sys::window() {
+                            if let Some(window) = web_sys::window()
+                                && current_hash().trim_start_matches('#') != target
+                            {
                                 let _ = window.location().set_hash(target);
                             }
                         }}

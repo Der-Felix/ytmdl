@@ -1,5 +1,5 @@
 /* Download area: search, artists, releases, jobs. Everything is below .dl. */
-.dl { --dl-warn:#edbd6c; --dl-info:#9cc7f2; --dl-soft:#ffffff09 }
+.dl { --dl-warn:#edbd6c; --dl-info:#c7b5f8; --dl-track:#ffffff14; --dl-pulse:#a784cd; --dl-soft:#ffffff09 }
 .dl ul, .dl ol, .dl dl, .dl dd, .dl h4 { margin:0; padding:0; list-style:none }
 .dl h4 { font-size:.9rem }
 .dl fieldset { border:0; margin:0; padding:0 }
@@ -35,14 +35,14 @@
 .dl-btn.ghost { background:transparent; border-color:transparent }
 .dl-btn.primary { color:white; background:var(--brand); border-color:transparent }
 .dl-btn.danger { color:var(--danger); border-color:#6b3735; background:#351f23 }
-.dl-btn.good { color:var(--accent); border-color:#3b6e5b; background:#234138 }
+.dl-btn.good { color:var(--accent); border-color:#ff8ad155; background:#ff8ad114 }
 .dl-btn[aria-pressed=true], .dl-btn[aria-current=page] { color:var(--accent); background:#392038 }
 a.dl-btn:hover { text-decoration:none; background:#363642 }
 a.dl-btn.primary:hover { background:var(--brand); filter:brightness(1.08) }
 
 .dl-badge { display:inline-flex; align-items:center; gap:.3rem; flex:none; max-width:100%; padding:.1rem .5rem; border:1px solid var(--line); border-radius:.45rem; background:var(--dl-soft); color:var(--muted); font-size:.77rem; font-weight:600; line-height:1.5; letter-spacing:0 }
-.dl-badge.good { color:var(--accent); border-color:#3b6e5b }
-.dl-badge.info { color:var(--dl-info); border-color:#3a5873 }
+.dl-badge.good { color:var(--accent); border-color:#ff8ad155 }
+.dl-badge.info { color:var(--dl-info); border-color:#c7b5f84d }
 .dl-badge.warn { color:var(--dl-warn); border-color:#6c5830 }
 .dl-badge.bad { color:var(--danger); border-color:#6b3735 }
 .dl-count { padding:0 .4rem; border-radius:1rem; background:#ffffff14; font-size:.76rem; font-variant-numeric:tabular-nums }
@@ -67,25 +67,25 @@ a.dl-btn.primary:hover { background:var(--brand); filter:brightness(1.08) }
 .dl-skeleton.square { height:auto; aspect-ratio:1 }
 .dl-skeleton.button { width:10rem; height:2.5rem }
 
-.dl-progress { appearance:none; display:block; width:100%; height:.4rem; border:0; border-radius:1rem; overflow:hidden; background:#2b3538 }
-.dl-progress::-webkit-progress-bar { background:#2b3538 }
+.dl-progress { appearance:none; display:block; width:100%; height:.4rem; border:0; border-radius:1rem; overflow:hidden; background:var(--dl-track) }
+.dl-progress::-webkit-progress-bar { background:var(--dl-track) }
 .dl-progress::-webkit-progress-value { background:var(--accent); border-radius:1rem; transition:inline-size .4s }
 .dl-progress::-moz-progress-bar { background:var(--accent); border-radius:1rem }
-.dl-progress:indeterminate { background:#3b6e5b; animation:dl-pulse 1.8s ease-in-out infinite }
-.dl-progress:indeterminate::-webkit-progress-bar { background:#3b6e5b }
-.dl-progress:indeterminate::-moz-progress-bar { background:#3b6e5b }
-.dl-bar { display:block; width:100%; height:.5rem; margin-top:.4rem; border-radius:1rem; background:#2b3538 }
-.dl-bar rect { fill:#5d6f74 }
+.dl-progress:indeterminate { background:var(--dl-pulse); animation:dl-pulse 1.8s ease-in-out infinite }
+.dl-progress:indeterminate::-webkit-progress-bar { background:var(--dl-pulse) }
+.dl-progress:indeterminate::-moz-progress-bar { background:var(--dl-pulse) }
+.dl-bar { display:block; width:100%; height:.5rem; margin-top:.4rem; border-radius:1rem; background:var(--dl-track) }
+.dl-bar rect { fill:#79718b }
 .dl-bar .good { fill:var(--accent) }
 .dl-bar .info { fill:var(--dl-info) }
 
-.dl-cover { display:grid; place-items:center; width:100%; aspect-ratio:1; overflow:hidden; border:1px solid var(--line); border-radius:.9rem; background:var(--dl-soft); color:#5d6f74; font-size:2.6rem }
+.dl-cover { display:grid; place-items:center; width:100%; aspect-ratio:1; overflow:hidden; border:1px solid var(--line); border-radius:.9rem; background:var(--dl-soft); color:#79718b; font-size:2.6rem }
 .dl-cover img { display:block; width:100%; height:100%; object-fit:cover }
 .dl-cover.round { border-radius:50% }
 .dl-cover.tiny { width:2.4rem; flex:none; border-radius:.45rem; font-size:1rem }
 .dl-tiles { display:grid; gap:1rem; grid-template-columns:repeat(auto-fill,minmax(min(11rem,calc(50% - .5rem)),1fr)) }
 .dl-card { position:relative; display:flex; flex-direction:column; gap:.45rem; padding:.8rem; transition:border-color .12s }
-.dl-card:hover { border-color:#506264 }
+.dl-card:hover { border-color:#c7b5f866 }
 .dl-card.center { align-items:center; text-align:center; padding:1.2rem .9rem }
 .dl-card.center .dl-cover { width:7rem; max-width:100% }
 .dl-card > a { color:var(--text); font-weight:620; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden }

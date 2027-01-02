@@ -25,11 +25,11 @@
 .listen-section-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.75rem; margin-bottom: .5rem }
 .listen-section-head a { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.75rem; font-size: .9rem; font-weight: 550 }
 
-.listen-cover { position: relative; display: grid; place-items: center; aspect-ratio: 1; overflow: hidden; border-radius: .7rem; background: linear-gradient(135deg, #2a3538, #1c2426); color: #62757a }
+.listen-cover { position: relative; display: grid; place-items: center; aspect-ratio: 1; overflow: hidden; border-radius: .7rem; background: linear-gradient(135deg, #302a3c, #1e1b28); color: #938aa6 }
 .listen-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
 .listen-cover .listen-icon { width: 34%; height: 34%; stroke-width: 1.5 }
 
-.listen-empty { display: grid; justify-items: center; gap: .6rem; padding: clamp(2.5rem, 8vw, 5rem) 1.25rem; text-align: center; background: radial-gradient(ellipse at 50% 0, #1d3a32 0, transparent 65%), var(--panel) }
+.listen-empty { display: grid; justify-items: center; gap: .6rem; padding: clamp(2.5rem, 8vw, 5rem) 1.25rem; text-align: center; background: radial-gradient(ellipse at 50% 0, #352442 0, transparent 65%), var(--panel) }
 .listen-empty .muted { max-width: 34rem; text-wrap: pretty }
 .listen-empty .listen-button { margin-top: .75rem }
 .listen-empty-title { font-weight: 650; font-size: 1.05rem }
@@ -38,7 +38,7 @@
 .listen-failure { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; border-color: #6b3735 }
 .listen-failure .muted { overflow-wrap: anywhere }
 
-.listen-resume { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.25rem; background: linear-gradient(100deg, #1d332d, var(--panel) 60%) }
+.listen-resume { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.25rem; background: linear-gradient(100deg, #302138, var(--panel) 60%) }
 .listen-resume > .listen-cover { width: 5.5rem; flex: none }
 .listen-resume-text { flex: 1 1 12rem; min-width: 0 }
 .listen-resume .listen-title { font-size: 1.1rem }
@@ -69,18 +69,18 @@
 }
 
 .listen-mix { position: relative; display: flex; flex-direction: column; padding: .6rem; transition: border-color .15s, background .15s }
-.listen-mix:hover { border-color: #4b6660; background: #1e2628 }
+.listen-mix:hover { border-color: #675278; background: #272131 }
 .listen-mix-cover { display: block; color: var(--text) }
 .listen-mix-cover:hover { text-decoration: none }
 /* The whole card opens the mix; the play button sits above. */
 .listen-mix-cover::after { content: ""; position: absolute; inset: 0; border-radius: 1rem }
 .listen-mix-cover:focus-visible { outline: 0 }
 .listen-mix-cover:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px }
-.listen-collage { display: grid; aspect-ratio: 1; overflow: hidden; border-radius: .7rem; place-items: stretch; background: linear-gradient(140deg, #29594b, #1b2a2b) }
+.listen-collage { display: grid; aspect-ratio: 1; overflow: hidden; border-radius: .7rem; place-items: stretch; background: linear-gradient(140deg, #50345e, #211d30) }
 .listen-collage.many { grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)) }
 .listen-collage .listen-cover { border-radius: 0; aspect-ratio: auto }
 .listen-collage > .listen-icon { width: 32%; height: 32%; place-self: center; color: var(--accent); stroke-width: 1.3 }
-.listen-mix-name { position: absolute; inset: .6rem .6rem auto; aspect-ratio: 1; display: flex; flex-direction: column; justify-content: flex-end; padding: .8rem; border-radius: .7rem; background: linear-gradient(to top, #0b1413f2 0, #0b1413b8 32%, #1d5a4744 62%, transparent 88%) }
+.listen-mix-name { position: absolute; inset: .6rem .6rem auto; aspect-ratio: 1; display: flex; flex-direction: column; justify-content: flex-end; padding: .8rem; border-radius: .7rem; background: linear-gradient(to top, #100d19f2 0, #100d19b8 32%, #48245b44 62%, transparent 88%) }
 .listen-mix-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent); font-size: .7rem; font-weight: 650; letter-spacing: .06em; text-transform: uppercase }
 .listen-mix-name strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; font-size: clamp(.95rem, 2cqi + .35rem, 1.3rem); line-height: 1.2; letter-spacing: -.02em }
 .listen-mix > p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: .7rem .3rem .4rem; font-size: .85rem; line-height: 1.4 }
@@ -120,7 +120,7 @@
 @container (min-width: 52rem) { .listen-history { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
 
 .listen-back { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; color: var(--muted); font-weight: 550 }
-.listen-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem 1.75rem; padding: clamp(1rem, 3vw, 1.75rem); background: linear-gradient(120deg, #1f4338, var(--panel) 65%) }
+.listen-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem 1.75rem; padding: clamp(1rem, 3vw, 1.75rem); background: linear-gradient(120deg, #362345, var(--panel) 65%) }
 .listen-hero-cover { width: clamp(9rem, 22vw, 14rem); flex: none }
 .listen-hero-cover .listen-collage { box-shadow: 0 1rem 2.5rem #0007 }
 .listen-hero-text { flex: 1 1 18rem; min-width: 0 }
@@ -131,7 +131,7 @@
 .listen-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-height: 3.6rem; margin-bottom: .3rem }
 .listen-toolbar label { display: flex; align-items: center; gap: .6rem; font-size: .9rem }
 .listen-toolbar select { min-height: 2.75rem }
-.listen-selection { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; width: 100%; padding: .3rem .8rem; border: 1px solid #3a6456; border-radius: .8rem; background: #1b2f29 }
+.listen-selection { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; width: 100%; padding: .3rem .8rem; border: 1px solid #5d4872; border-radius: .8rem; background: #292033 }
 .listen-selection strong { margin-right: .4rem }
 .listen table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .92rem }
 .listen thead tr { border-bottom: 1px solid var(--line) }
@@ -141,7 +141,7 @@
 .listen td a:hover { color: var(--text) }
 .listen tbody tr { border-bottom: 1px solid #ffffff0a }
 .listen tbody tr:hover { background: #ffffff0b }
-.listen tbody tr.on { background: #88e4bf1a }
+.listen tbody tr.on { background: #c7b5f81a }
 .listen tbody button { border-color: transparent; background: none }
 .listen input[type=checkbox] { width: 1.1rem; height: 1.1rem; padding: 0; vertical-align: middle }
 .listen .listen-sort { padding: 0; border: 0; background: none; font-size: inherit; font-weight: inherit; gap: .3rem }
@@ -230,7 +230,7 @@
 
 /* Sticks to the lower edge of the scrolling area, so it never hides behind the player. */
 .listen-toast { position: sticky; bottom: 1rem; z-index: 5; width: fit-content; max-width: 100%; margin-inline: auto; overflow-wrap: anywhere; pointer-events: none }
-.listen-toast.show { padding: .7rem 1.1rem; border: 1px solid #3a6456; border-radius: .8rem; background: #1b2f29; box-shadow: 0 .6rem 2rem #0008 }
+.listen-toast.show { padding: .7rem 1.1rem; border: 1px solid #5d4872; border-radius: .8rem; background: #292033; box-shadow: 0 .6rem 2rem #0008 }
 
 .listen-skeleton > i { border-radius: .8rem; background: #ffffff0f; animation: listen-pulse 1.4s ease-in-out infinite alternate }
 .listen-skeleton:is(.listen-mix-row, .listen-mix-grid) > i { aspect-ratio: 4 / 5.3 }

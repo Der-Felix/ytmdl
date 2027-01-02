@@ -230,6 +230,49 @@ try {
   if (third.nodes > second.nodes + 60) failed.push(`nodes grow: ${second.nodes} to ${third.nodes}`)
   if (third.listeners > second.listeners + 12) failed.push(`listeners grow: ${second.listeners} to ${third.listeners}`)
 
+  // Keep the selected pill intact and match its shape on the next link.
+  await page.goto(origin + '/settings/server')
+  const maintenance = page.locator('.st-tabs button', { hasText: 'Wartung' })
+  await maintenance.click()
+  await page.locator('#maintenance').waitFor()
+  await page.evaluate(() => window.__w.settled())
+  assert.equal(await page.locator('#main').evaluate(el => el.scrollTop), 0)
+  assert.equal(await maintenance.getAttribute('aria-current'), 'page')
+  await page.goto(origin + '/listen')
+  await page.locator('.listen-mix').first().waitFor()
+  await page.evaluate(() => window.__w.settled())
+  const active = page.locator('.rail-main a[aria-current=page]')
+  const other = page.locator('.rail-main a[href="/mixes"]')
+  const style = link => link.evaluate(el => {
+    const css = getComputedStyle(el)
+    return [css.borderRadius, css.backgroundImage, css.backgroundColor]
+  })
+  const selected = await style(active)
+  await other.hover()
+  assert.equal((await style(other))[0], selected[0])
+  await active.hover()
+  assert.deepEqual(await style(active), selected)
+
+  // A slow refresh must not hide the cards already loaded in this tab.
+  const preview = '**/library/mixes?preview=1'
+  let resume
+  const held = new Promise(resolve => { resume = resolve })
+  await page.route(preview, async route => {
+    await held
+    await route.fulfill({ json: { data: [] } })
+  })
+  const pending = page.waitForRequest(preview)
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await pending
+  try {
+    await page.locator('.listen-mix').first().waitFor()
+  } finally {
+    resume()
+  }
+  await page.locator('.listen-mix').first().waitFor({ state: 'detached' })
+  await page.unroute(preview)
+
+  if (await page.evaluate(() => window.__played)) failed.push('playback started after reload')
   console.table(Object.fromEntries(Object.entries(report).map(([path, { repeated, ...rest }]) => [path, rest])))
   console.table(rounds)
   if (process.env.WEB_PAGES_OUTPUT) writeFileSync(process.env.WEB_PAGES_OUTPUT, JSON.stringify({ pages: report, rounds }, null, 2) + '\n')

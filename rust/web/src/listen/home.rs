@@ -33,6 +33,45 @@ fn last_session(user: &str, current: &str) -> Option<(Value, usize, usize, f64)>
     ))
 }
 
+// Only retain the last four cards in this tab. The server still decides
+// membership and track order on every visit and when a card is opened.
+const PREVIEW: &str = "ytmdl.home.mixes.v1";
+
+fn saved_preview(user: &str) -> Option<Load> {
+    let store = web_sys::window()?.session_storage().ok()??;
+    let (owner, saved, cards): (String, f64, Vec<Value>) =
+        serde_json::from_str(&store.get_item(PREVIEW).ok()??).ok()?;
+    let age = js_sys::Date::now() - saved;
+    (!user.is_empty()
+        && owner == user
+        && (0.0..300_000.0).contains(&age)
+        && (1..=4).contains(&cards.len()))
+    .then_some(Load::Ready(Value::Array(cards)))
+}
+
+#[hook]
+fn use_preview(user: String) -> (Load, Callback<()>) {
+    let saved = use_memo(user.clone(), |user| saved_preview(user));
+    let (fresh, retry) = use_load("/library/mixes?preview=1".into());
+    use_effect_with((user, fresh.clone()), |(user, fresh)| {
+        if let Load::Ready(cards) = fresh
+            && let Some(store) = web_sys::window().and_then(|w| w.session_storage().ok().flatten())
+        {
+            if user.is_empty() || list(cards).is_empty() {
+                let _ = store.remove_item(PREVIEW);
+            } else {
+                let data = serde_json::json!([user, js_sys::Date::now(), cards]);
+                let _ = store.set_item(PREVIEW, &data.to_string());
+            }
+        }
+    });
+    let display = match fresh {
+        Load::Loading => (*saved).clone().unwrap_or(Load::Loading),
+        other => other,
+    };
+    (display, retry)
+}
+
 /// Each section loads on its own and disappears when it has nothing; one that
 /// fails says so in place. Only a library with nothing at all gets the one
 /// empty state.
@@ -42,7 +81,7 @@ pub fn home() -> Html {
     let session = use_memo((page.user.clone(), page.now.clone()), |(user, now)| {
         last_session(user, &now.0)
     });
-    let (mixes, retry_mixes) = use_load("/library/mixes?preview=1".into());
+    let (mixes, retry_mixes) = use_preview(page.user.clone());
     let (history, retry_history) = use_load("/history?sort=recent".into());
     let (releases, retry_releases) =
         use_load("/library/releases?in_library=true&sort=recent&order=desc&limit=6".into());
