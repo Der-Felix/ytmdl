@@ -163,6 +163,7 @@ pub struct Engine {
     /// False once the browser refused the graph.
     pub boost: bool,
     sound: Sound,
+    rate_check: Option<Timeout>,
     crossfade: f64,
     /// Where to start, until the deck knows its duration.
     start: Option<f64>,
@@ -194,6 +195,7 @@ impl Engine {
             graph: None,
             boost: true,
             sound: Sound::default(),
+            rate_check: None,
             crossfade: 0.,
             start: None,
             next: None,
@@ -266,6 +268,7 @@ impl Engine {
         if let Some(sound) = sound {
             if sound.playback_rate != self.sound.playback_rate {
                 self.end_overlap();
+                self.check_rate_change(sound.playback_rate);
             }
             self.sound = sound.clone();
         }
@@ -280,6 +283,32 @@ impl Engine {
             g.apply(&self.sound);
         }
         self.match_loudness();
+    }
+    // WebKit can leave a buffered stream practically stationary after a speed
+    // change. Re-seek once at the actual position, never resume a paused deck.
+    fn check_rate_change(&mut self, speed: f64) {
+        self.rate_check = None;
+        if self.paused() || self.ended() {
+            return;
+        }
+        let deck = self.deck().clone();
+        let start = deck.current_time();
+        self.rate_check = Some(Timeout::new(1500, move || {
+            let now = deck.current_time();
+            if !deck.paused()
+                && !deck.ended()
+                && !deck.seeking()
+                && deck.ready_state() >= web_sys::HtmlMediaElement::HAVE_FUTURE_DATA
+                && (0.0..0.5 * speed).contains(&(now - start))
+            {
+                let _ = deck.pause();
+                deck.set_current_time(now);
+                let resumed = deck.play();
+                spawn_local(async move {
+                    let _ = js::settle(resumed).await;
+                });
+            }
+        }));
     }
     pub fn set_crossfade(&mut self, seconds: f64) {
         self.crossfade = seconds;
@@ -331,6 +360,7 @@ impl Engine {
         self.plays == play
     }
     pub fn pause(&mut self) {
+        self.rate_check = None;
         self.plays += 1;
         self.end_overlap();
         for deck in &self.decks {
@@ -338,6 +368,7 @@ impl Engine {
         }
     }
     pub fn seek(&mut self, to: f64) {
+        self.rate_check = None;
         self.end_overlap();
         let duration = self.deck().duration();
         if duration > 0. {
@@ -434,6 +465,7 @@ impl Engine {
         }
     }
     pub fn cancel_fade(&mut self) {
+        self.rate_check = None;
         self.fades += 1;
         let _ = self.other().pause();
         self.fade = Fade::None;
@@ -466,6 +498,10 @@ impl Engine {
 }
 /// A new source falls back to the default rate, so both are set.
 fn rate(deck: &HtmlAudioElement, rate: f64) {
-    deck.set_default_playback_rate(rate);
-    deck.set_playback_rate(rate);
+    if deck.default_playback_rate() != rate {
+        deck.set_default_playback_rate(rate);
+    }
+    if deck.playback_rate() != rate {
+        deck.set_playback_rate(rate);
+    }
 }

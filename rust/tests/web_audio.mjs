@@ -358,6 +358,31 @@ try {
     await page.getByLabel('Geschwindigkeit').selectOption('1')
     assert.ok(await history, 'no successful MP3 history response')
   })
+  await step('a stalled clock after a speed change gets one seek at its position', async () => {
+    await only('flac', 0.4)
+    const position = await page.evaluate(() => {
+      const deck = window.__audio.elements.find(e => !e.paused && !e.ended)
+      const position = deck.currentTime
+      // Simulate a buffered deck whose clock stops. Restore the native clock
+      // on the recovery seek, so the subsequent progress is real.
+      Object.defineProperty(deck, 'currentTime', {
+        configurable: true,
+        get: () => position,
+        set: value => {
+          delete deck.currentTime
+          window.__audio.recovery = value
+          deck.currentTime = value
+        },
+      })
+      return position
+    })
+    const speed = page.getByLabel('Geschwindigkeit')
+    await speed.selectOption('1.25')
+    await page.waitForFunction(() => window.__audio.recovery !== undefined, null, { timeout: 5000 })
+    assert.equal(await page.evaluate(() => window.__audio.recovery), position)
+    await only('flac', position + 0.2)
+    await speed.selectOption('1')
+  })
   await step('sound sliders have accessible names', async () => {
     await panel('Audio')
     for (const name of ['Überblendung zwischen Liedern', 'Vorverstärkung', 'Balance'])
