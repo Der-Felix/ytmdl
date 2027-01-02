@@ -12,7 +12,7 @@
 
 ### Upgrade
 
-- Back up PostgreSQL and persistent volumes before updating from 2.0.0. Keep your existing configuration and volumes. The migration to schema 30 adds two indexes on download items. Allow extra startup time for large queues.
+- Back up PostgreSQL and persistent volumes before updating from 2.0.0. Keep your existing configuration and volumes. Custom deployments need `YTMDL_RUST_MIGRATE=1` on the server for this upgrade. The migration to schema 30 adds two indexes on download items. Allow extra startup time for large queues.
 - For v1 installations, follow the [offline import guide](https://github.com/Der-Felix/ytmdl/blob/v2.0.1/rust/README.md) and copy media separately. Apple apps are unchanged.
 
 ## 2.0.0 — 2027-01-02

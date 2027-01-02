@@ -46,6 +46,18 @@ Follow active workers, upcoming jobs and the estimated time left. Progress arriv
 
 <sub>The interface is in German. Every artist, album, cover and lyric shown is invented, and the download queue is simulated.</sub>
 
+## Upgrade from 2.0.0
+
+Stop YTMDL and back up PostgreSQL, the configuration and the persistent volumes.
+Verify and load the 2.0.1 image as shown below. Keep the existing Compose project,
+volumes and password. Change only `YTMDL_V2_IMAGE` in your saved configuration to
+`ytmdl-rust:2.0.1-amd64` or `ytmdl-rust:2.0.1-arm64` and run the Compose command
+below with that file. Skip the fresh install steps that generate a new password.
+The supplied Compose file enables `YTMDL_RUST_MIGRATE=1`. For custom deployments,
+enable it on the server for this upgrade. Schema 30 builds two indexes, so a large
+download history can extend startup. Verify the database health and queue before
+resuming normal use.
+
 ## Install YTMDL 2.0.1
 
 The standalone server and host CLI use Rust. The redesigned web player runs in WebAssembly. Use a fresh directory and Docker Compose. Download `SHA256SUMS`, `local-compose.tar.gz` and the Linux image matching your Docker architecture from the [official release](https://github.com/Der-Felix/ytmdl/releases/tag/v2.0.1). On Apple Silicon choose arm64. Verify both archives before extracting them.
