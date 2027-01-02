@@ -32,6 +32,16 @@ pub fn icon(name: &str) -> Html {
         "muted" => "M11 5 6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6",
         "queue" => "M16 5H3M11 12H3M11 19H3M21 16V5M15 16a3 3 0 1 0 6 0 3 3 0 1 0-6 0",
         "expand" => "M15 3h6v6M21 3l-7 7M3 21l7-7M9 21H3v-6",
+        "shrink" => "M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7",
+        "lyrics" => {
+            "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3"
+        }
+        "equalizer" => "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4",
+        "audio" => {
+            "M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"
+        }
+        "speed" => "m12 14 4-4M3.34 19a10 10 0 1 1 17.32 0",
+        "sleep" => "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z",
         "heart" => "M12 20.5 4 12.6a5 5 0 0 1 7.1-7l.9.9.9-.9a5 5 0 0 1 7.1 7z",
         "close" => "M18 6 6 18M6 6l12 12",
         "grip" => "M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01",
@@ -292,7 +302,7 @@ pub fn help(p: &CloseProps) -> Html {
         ("S", "Zufallswiedergabe"),
         ("R", "Wiederholen: Aus, Warteschlange, Titel"),
         ("?", "Diese Übersicht"),
-        ("Esc", "Großen Player schließen"),
+        ("Esc", "Seitenbereich, dann großen Player schließen"),
     ];
     html! {
         <Modal title="Tastenkürzel" onclose={p.onclose.clone()}>

@@ -7,13 +7,32 @@ loudness adjustment. These tools use the local catalog and authenticated API.
 ## Intelligent playlists
 
 Enable **Intelligente Playlist** when creating or editing a playlist. Rules can
-combine one artist, an exact artist genre, your favorites, and an added-within
-period. All chosen conditions must match. Choose title, newest, your most played
+combine up to 100 artists, 50 artist genres, song languages, release years,
+favorites and an added-within period. A track must match every category you
+set. Within a category, any selected value counts.
+
+For example, select the artists you already have, add **Rock**, choose
+**Deutsch** and select the 1980s. This gives you German-language rock from
+1980 through 1989. For two independent lists, save one with Rock alone and
+another with Deutsch and the decade. A language filter uses words from
+indexed lyrics, so instrumental tracks and songs without enough lyrics may
+be left out. It does not use the artist's nationality.
+
+Choose title, newest, your most played
 or your last played order, and a limit of 1–500 tracks. Membership is evaluated
 when opening or playing the list; the currently playing queue remains a snapshot.
 Smart lists do not accept manual additions, removals or ordering. Converting a
 manual list to a smart list keeps its old membership, so converting back restores
 that list. Favorites and listening statistics are scoped to the list owner.
+
+::: warning Compatibility with older clients
+Edit these new rules in the Rust web interface. Older Apple clients can drop
+unrecognized fields when saving a rule. Server 2.0.1 may fail to list **all**
+playlists for an account that has even one rule with multiple artists or genres,
+language filters or a year range. Before downgrading, back up your database and
+use the newer web interface to remove those criteria from every affected list.
+A single artist and a single genre remain compatible.
+:::
 
 ## Selection and metadata
 

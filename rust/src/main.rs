@@ -454,6 +454,7 @@ async fn main() -> Result<(), &'static str> {
     let index_task = auth::lyrics_index::start(draining.clone())?;
     let identity_task = auth::identities::start(draining.clone()).await?;
     let naming_task = auth::naming::start(draining.clone()).await?;
+    let mix_task = auth::mixes::cache::start(draining.clone());
     let metrics_stop = tokio_util::sync::CancellationToken::new();
     let report = worker.as_ref().zip(config.as_ref()).map(|(worker, cfg)| {
         let logger =
@@ -513,6 +514,9 @@ async fn main() -> Result<(), &'static str> {
     }
     if let Some(task) = naming_task {
         task.await.map_err(|_| "naming task failed")?;
+    }
+    if let Some(task) = mix_task {
+        task.await.map_err(|_| "mix refresh task failed")?;
     }
     if let Some(task) = trash_task {
         task.await.map_err(|_| "trash maintenance failed")?;

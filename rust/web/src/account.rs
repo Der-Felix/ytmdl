@@ -16,13 +16,7 @@ pub fn account(props: &crate::PageProps) -> Html {
             } else if props.admin {
                 <users::Users user={props.user.clone()} />
             } else {
-                <header>
-                    <h1>{"Seite nicht gefunden"}</h1>
-                    <p class="muted">{"Die angeforderte Adresse "}<code>{"/users"}</code>{" existiert nicht."}</p>
-                </header>
-                <section class="card">
-                    <a href="/">{"Zur Startseite"}</a>
-                </section>
+                <crate::errors::Fault failure={crate::errors::missing_page()}/>
             }
         </div>
     }

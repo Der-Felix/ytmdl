@@ -505,7 +505,7 @@ fn Row(props: &RowProps) -> Html {
                     <span class="muted" title="Extern konfigurierte Sessions können nicht im UI umgeschaltet werden.">{"Aktiv"}</span>
                 } else {
                     <label class="row">
-                        <input type="checkbox" checked={enabled} disabled={busy.is_some()} onchange={toggle}
+                        <input type="checkbox" role="switch" checked={enabled} disabled={busy.is_some()} onchange={toggle}
                             aria-label={format!("Session \"{name}\" aktivieren oder deaktivieren")} />
                         {if enabled { "Aktiv" } else { "Inaktiv" }}
                     </label>

@@ -87,6 +87,7 @@ fn history_panel() -> Html {
         click(move || {
             let (asking, reload) = (asking.clone(), reload.clone());
             task.send("DELETE", "/history".into(), None, move |_| {
+                crate::listen::forget_preview();
                 asking.set(false);
                 reload.emit(());
             });

@@ -142,6 +142,7 @@ try {
   })
   const page = await context.newPage()
   page.setDefaultTimeout(15_000)
+  page.on('dialog', (dialog) => { problems.push('native dialog'); dialog.dismiss() })
   page.on('pageerror', (error) => problems.push(error.message))
   page.on('response', (r) => { if (r.status() >= 400) problems.push(`${r.status()} ${new URL(r.url()).pathname}`) })
 
@@ -230,6 +231,20 @@ try {
   if (third.nodes > second.nodes + 60) failed.push(`nodes grow: ${second.nodes} to ${third.nodes}`)
   if (third.listeners > second.listeners + 12) failed.push(`listeners grow: ${second.listeners} to ${third.listeners}`)
 
+  // The empty player must keep both ways out reachable on small screens.
+  const originalSize = page.viewportSize()
+  await page.goto(origin + '/player')
+  for (const [width, height] of [[320, 568], [844, 390], [1280, 800]]) {
+    await page.setViewportSize({ width, height })
+    const idle = page.locator('.player-idle')
+    await idle.getByRole('heading', { name: 'Kein Titel in Wiedergabe' }).waitFor()
+    assert.ok(await idle.evaluate(el => el.scrollWidth <= el.clientWidth))
+    for (const name of ['Zur Musikbibliothek', 'Geräteübergabe']) {
+      await idle.getByRole('link', { name }).click({ trial: true })
+    }
+  }
+  await page.setViewportSize(originalSize)
+
   // Keep the selected pill intact and match its shape on the next link.
   await page.goto(origin + '/settings/server')
   const maintenance = page.locator('.st-tabs button', { hasText: 'Wartung' })
@@ -238,6 +253,39 @@ try {
   await page.evaluate(() => window.__w.settled())
   assert.equal(await page.locator('#main').evaluate(el => el.scrollTop), 0)
   assert.equal(await maintenance.getAttribute('aria-current'), 'page')
+  for (const tab of await page.locator('.st-tabs button').all()) {
+    assert.ok(await tab.evaluate(el => parseFloat(getComputedStyle(el).borderRadius) >= el.offsetHeight / 2), 'settings tabs are pills')
+  }
+
+  // Windows without transparency effects: the light stays, the surfaces become opaque.
+  const media = (...features) => cdp.send('Emulation.setEmulatedMedia', { features: features.map(([name, value]) => ({ name, value })) })
+  const surfaces = () => page.evaluate(() => ['.shell', '.rail', '.card'].map(name => {
+    const css = getComputedStyle(document.querySelector(name))
+    return { image: css.backgroundImage, blur: css.backdropFilter }
+  }))
+  const glass = await surfaces()
+  assert.match(glass[1].blur, /blur/)
+  await media(['prefers-reduced-transparency', 'reduce'])
+  const opaque = await surfaces()
+  assert.match(opaque[0].image, /radial-gradient/)
+  assert.equal(opaque[0].image, glass[0].image)
+  for (const { image, blur } of opaque.slice(1)) {
+    assert.match(image, /^linear-gradient/)
+    assert.doesNotMatch(image, /rgba/)
+    assert.equal(blur, 'none')
+  }
+  await media()
+
+  // Deleting asks in the page. Escape keeps the album and returns the focus.
+  await page.goto(origin + '/library/releases/release1')
+  const remove = page.getByRole('button', { name: 'Album löschen' })
+  await remove.click()
+  const question = page.getByRole('dialog', { name: 'Album löschen?' })
+  await question.getByRole('button', { name: 'Endgültig löschen' }).waitFor()
+  await page.keyboard.press('Escape')
+  await question.waitFor({ state: 'detached' })
+  assert.ok(await remove.evaluate(el => el === document.activeElement))
+  assert.ok(!(await page.evaluate(() => window.__w.calls)).some(c => c.route.startsWith('DELETE ')))
   await page.goto(origin + '/listen')
   await page.locator('.listen-mix').first().waitFor()
   await page.evaluate(() => window.__w.settled())
@@ -271,6 +319,14 @@ try {
   }
   await page.locator('.listen-mix').first().waitFor({ state: 'detached' })
   await page.unroute(preview)
+
+  // A cleared history must also discard the fast preview in this tab.
+  await page.goto(origin + '/listen')
+  await page.waitForFunction(() => sessionStorage.getItem('ytmdl.home.mixes.v1') !== null)
+  await page.goto(origin + '/library?view=tools')
+  await page.getByRole('button', { name: 'Verlauf löschen', exact: true }).click()
+  await page.getByRole('button', { name: 'Verlauf endgültig löschen' }).click()
+  await page.waitForFunction(() => sessionStorage.getItem('ytmdl.home.mixes.v1') === null)
 
   if (await page.evaluate(() => window.__played)) failed.push('playback started after reload')
   console.table(Object.fromEntries(Object.entries(report).map(([path, { repeated, ...rest }]) => [path, rest])))

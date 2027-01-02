@@ -141,7 +141,34 @@ The audit reader serves persisted runs, current status and filtered findings. Su
 
 ## Personal mixes
 
-Rust composes personal mixes from a single read-only snapshot. SQL for the candidate sets is shared with Go. The replay compares lists, cover selections and exact track ordering with 80 synthetic tracks, favorites, listening history and playback events. These fixtures write database rows only.
+For a repeatable latency check, build the release server and run
+`SOAK_MIXES=1 python3 tests/soak.py` from `rust/` with PostgreSQL 18 tools on
+PATH. Use `SOAK_SERVER_PROFILE=debug` for a debug build. A temporary database
+contains 240,000 synthetic tracks and 1,250 artists. The check compares Home
+with the first four feed cards on every pass and reports the first request
+and the median of five repeat requests separately. These are HTTP timings
+on the test machine and exclude image downloads and browser rendering.
+
+Standalone mode prepares feeds for recently active accounts in the background.
+Schema 31 adds the disposable `mix_feeds` table. Upgrade with
+`YTMDL_RUST_MIGRATE=1` after backing up PostgreSQL and persistent volumes.
+The server stores the card list separately for each user and time zone.
+Home reads its first four cards. On a miss, the request can still compute
+the feed. Opening a card resolves the current tracks from the library.
+
+The worker checks for changes every minute. It refreshes after a change of
+day or listening period, on restart, and at least every six hours for active
+sessions. Changes in listening signals and library content are batched for
+ten and thirty minutes respectively. Exclusions invalidate the cached list
+on read. Set `YTMDL_RUST_MIXES=0` to calculate on demand only.
+
+Language filters and language mixes use distinctive words from indexed lyrics.
+Tracks with insufficient evidence are omitted. Mood mixes use genre and
+available audio measurements. The labels are estimates. Weekly and daily
+mixes, new releases from subscriptions and the other additional categories
+appear only when enough eligible recordings are available.
+
+Rust composes personal mixes from a single read-only snapshot. The original candidate sets share SQL with Go. The replay compares lists, cover selections and exact track ordering with 80 synthetic tracks, favorites, listening history and playback events. These fixtures write database rows only.
 
 ## Catalogue totals
 

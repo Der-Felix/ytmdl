@@ -24,10 +24,6 @@
   min-width: 0;
   height: 2.5rem;
   padding: 0 0.875rem;
-  border: 1px solid var(--line);
-  border-radius: 0.625rem;
-  background: var(--bg);
-  color: var(--text);
   font: inherit;
   /* Below 16px iOS zooms the page when a field gets the focus. */
   font-size: 1rem;
@@ -43,7 +39,6 @@
   min-height: 2.5rem;
   padding: 0 0.625rem;
   border: 0;
-  border-radius: 0.5rem;
   background: transparent;
   color: var(--muted);
   font: inherit;
@@ -119,8 +114,7 @@
 .account .account-tools { text-align: right; white-space: nowrap; }
 .account-name { display: flex; align-items: center; gap: 0.5rem; font-weight: 500; }
 
-.account-dialog { width: calc(100% - 2rem); max-width: 32rem; max-height: calc(100dvh - 2rem); padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); color: var(--text); }
-.account-dialog::backdrop { background: rgb(0 0 0 / 0.65); }
+.account-dialog { width: calc(100% - 2rem); max-width: 32rem; max-height: calc(100dvh - 2rem); padding: 0; overflow: auto; }
 .account-dialog-body { position: relative; display: grid; gap: 1rem; padding: 1.5rem; }
 .account-dialog h2 { padding-right: 2.5rem; font-size: 1.125rem; }
 .account .account-dialog form { max-width: none; }
@@ -129,7 +123,7 @@
 
 /* --bottom-chrome: height of the player bar, if the shell provides it. */
 .account-notices { position: fixed; right: 1rem; bottom: calc(var(--bottom-chrome, 0px) + 1rem); z-index: 60; width: min(24rem, calc(100vw - 2rem)); }
-.account-notice { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0.5rem 0.5rem 1rem; border: 1px solid var(--line); border-radius: 0.75rem; background: var(--panel); box-shadow: 0 1rem 2.5rem -1rem rgb(0 0 0 / 0.8); font-size: 0.875rem; }
+.account-notice { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0.5rem 0.5rem 1rem; border: 1px solid var(--glass-edge); border-radius: 1.4rem; background: var(--glass-solid); box-shadow: var(--glass-light), 0 1rem 2.5rem -1rem rgb(0 0 0 / 0.8); font-size: 0.875rem; }
 .account-notice p { display: flex; align-items: center; gap: 0.5rem; min-width: 0; overflow-wrap: anywhere; }
 .account-notice p[role="alert"] { flex-direction: column; align-items: flex-start; gap: 0.125rem; }
 .account-notice p[role="alert"] strong { color: var(--account-red); }

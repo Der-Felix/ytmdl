@@ -76,6 +76,11 @@ impl Candidate {
                 3.0,
             ),
             "unheard" => (discovery, 4.0),
+            // Less weight on play counts than "liked", so the days differ more.
+            "daily" => (2.0 * plays + 3.0 * bonus - recent, 8.0),
+            // The query ranks with the week's seed; daily jitter would reorder it.
+            "weekly" => (self.weight, 0.0),
+            "releases" => (self.affinity.ln_1p() + 2.0 * bonus - self.weight / 4.0, 2.0),
             _ => unreachable!(),
         };
         let unit = u64::from_str_radix(&self.shuffle[..13], 16).unwrap_or_default() as f64
@@ -131,7 +136,8 @@ pub(super) fn compose<'a>(pool: &'a [Candidate], kind: &str, key: &str) -> Vec<&
     let artist = kind == "artist";
     let (a, b, share) = match kind {
         "artist" => ("artist", "related", 20),
-        "genre" | "decade" => ("liked", "fresh", 30),
+        "genre" | "decade" | "mood" | "language" => ("liked", "fresh", 30),
+        "daily" => ("daily", "fresh", 30),
         _ => return usage.pick(&pool.iter().collect::<Vec<_>>(), kind, 50),
     };
     let (first, second): (Vec<_>, Vec<_>) = pool
@@ -158,4 +164,54 @@ pub(super) fn compose<'a>(pool: &'a [Candidate], kind: &str, key: &str) -> Vec<&
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn candidate(i: usize, artist: usize, plays: i64, weight: f64) -> Candidate {
+        Candidate {
+            id: format!("t{i}"),
+            release: String::new(),
+            artist: format!("a{artist}"),
+            title: format!("song {i}"),
+            plays,
+            skips: 0,
+            days: 30.0,
+            favorite: false,
+            penalty: 0.0,
+            affinity: 0.0,
+            weight,
+            shuffle: format!("{:013x}", (i * 7919) % 4096),
+        }
+    }
+
+    #[test]
+    fn taste_mixes_blend_and_cap_artists() {
+        let pool: Vec<_> = (0..200)
+            .map(|i| candidate(i, i % 40, if i < 100 { 5 } else { 0 }, 0.0))
+            .collect();
+        for kind in ["daily", "mood", "language"] {
+            let picked = compose(&pool, kind, "");
+            assert_eq!(picked.len(), 50, "{kind}");
+            assert_eq!(picked.iter().filter(|c| c.plays > 0).count(), 30, "{kind}");
+            let mut artists = HashMap::new();
+            for c in picked {
+                *artists.entry(&c.artist).or_insert(0) += 1;
+            }
+            assert!(artists.values().all(|n| *n <= 3), "{kind}");
+        }
+    }
+
+    #[test]
+    fn weekly_keeps_the_rank_and_releases_prefer_new_days() {
+        let mut pool: Vec<_> = (0..60).map(|i| candidate(i, i, 0, -(i as f64))).collect();
+        pool[3].penalty = 10.0;
+        let ids: Vec<_> = compose(&pool, "weekly", "").iter().map(|c| &c.id).collect();
+        assert_eq!(ids[..4], ["t0", "t1", "t2", "t4"]);
+        let pool: Vec<_> = (0..60).map(|i| candidate(i, i, 0, i as f64)).collect();
+        let picked = compose(&pool, "releases", "");
+        assert!(picked[0].weight < 10.0 && picked[49].weight > 40.0);
+    }
 }

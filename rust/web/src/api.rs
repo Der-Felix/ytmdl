@@ -1,3 +1,4 @@
+use crate::errors::Failure;
 use gloo_net::http::{Request, RequestBuilder};
 use serde_json::Value;
 use wasm_bindgen::JsCast;
@@ -29,9 +30,9 @@ fn csrf() -> Option<String> {
         .split(';')
         .find_map(|s| s.trim().strip_prefix("ytmdl_csrf=").map(String::from))
 }
-fn builder(method: &str, path: &str) -> Result<RequestBuilder, String> {
+fn builder(method: &str, path: &str) -> Result<RequestBuilder, Failure> {
     if !path.starts_with('/') || path.contains('\\') || path.split('/').any(|s| s == "..") {
-        return Err("Ungültiger Pfad".into());
+        return Err(Failure::new(400, "INVALID_REQUEST"));
     }
     let (path, query) = path.split_once('?').unwrap_or((path, ""));
     let pairs: Vec<_> = url::form_urlencoded::parse(query.as_bytes()).collect();
@@ -42,7 +43,7 @@ fn builder(method: &str, path: &str) -> Result<RequestBuilder, String> {
         "PATCH" => Request::patch(&url),
         "PUT" => Request::put(&url),
         "DELETE" => Request::delete(&url),
-        _ => return Err("Ungültige Anfrage".into()),
+        _ => return Err(Failure::new(405, "INVALID_REQUEST")),
     }
     .query(pairs.iter().map(|(k, v)| (k.as_ref(), v.as_ref())))
     .header("Accept", "application/json");
@@ -58,7 +59,7 @@ async fn send(
     path: &str,
     body: Option<&Value>,
     form: Option<&web_sys::FormData>,
-) -> Result<Value, String> {
+) -> Result<Value, Failure> {
     for retry in [false, true] {
         let req = builder(method, path)?;
         let request = if let Some(form) = form {
@@ -68,21 +69,17 @@ async fn send(
         } else {
             req.build()
         }
-        .map_err(|_| "Anfrage konnte nicht erstellt werden.")?;
-        let response = request
-            .send()
-            .await
-            .map_err(|_| "Server nicht erreichbar.")?;
+        .map_err(|_| Failure::new(400, "INVALID_REQUEST"))?;
+        let response = request.send().await.map_err(|_| unreachable())?;
         if response.status() == 204 {
             return Ok(Value::Null);
         }
-        let data: Value = response
-            .json()
-            .await
-            .map_err(|_| "Ungültige Serverantwort.")?;
+        // A proxy answers its own errors in HTML; then only the status counts.
+        let data = response.json::<Value>().await;
         if response.ok() {
-            return Ok(data);
+            return data.map_err(|_| Failure::new(response.status(), "BAD_ANSWER"));
         }
+        let data = data.unwrap_or_default();
         if !retry
             && method != "GET"
             && response.status() == 403
@@ -98,15 +95,20 @@ async fn send(
         {
             let _ = window.dispatch_event(&event);
         }
-        return Err(data["error"]["message"]
-            .as_str()
-            .unwrap_or("Anfrage fehlgeschlagen.")
-            .to_owned());
+        return Err(Failure::answer(response.status(), &data));
     }
-    Err("Sitzung abgelaufen.".into())
+    Err(Failure::new(403, "CSRF_INVALID"))
+}
+fn unreachable() -> Failure {
+    let online = web_sys::window().is_none_or(|window| window.navigator().on_line());
+    Failure::new(0, if online { "UNREACHABLE" } else { "OFFLINE" })
+}
+/// The session, with the details the full error page needs.
+pub async fn session() -> Result<Value, Failure> {
+    Ok(send("GET", "/auth/status", None, None).await?["data"].take())
 }
 pub async fn envelope(path: &str) -> Result<Value, String> {
-    send("GET", path, None, None).await
+    Ok(send("GET", path, None, None).await?)
 }
 pub async fn request(method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
     let data = send(method, path, body.as_ref(), None).await?["data"].take();

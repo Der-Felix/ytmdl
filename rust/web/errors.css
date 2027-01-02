@@ -1,0 +1,55 @@
+/* Full error pages, and the startup fallback that index.html shows without WASM. */
+.fault {
+  position: relative; isolation: isolate; display: grid; justify-items: center; gap: 1rem; width: min(36rem,100%); margin-inline: auto;
+  padding: clamp(1.25rem,5vw,2.5rem); text-align: center; overflow-wrap: anywhere;
+  border: 1px solid #ffffff2e; border-radius: 32px;
+  background: linear-gradient(125deg, #ffffff17, #ffffff05 42%, #ffffff12), #14121f99;
+  box-shadow: inset 0 1px 1px #ffffff52, inset 1px 0 1px #ffffff14, 0 18px 60px #05021466;
+}
+.page > .fault { margin-block: clamp(0rem,5vh,3rem) }
+.fault-figure { position: relative; width: min(20rem,82%) }
+.fault-art { display: block; width: 100%; height: auto }
+/* The symbol sits on the record's label at 142/116 of the 320x232 drawing. */
+.fault-symbol { position: absolute; left: 44.4%; top: 50%; width: 11%; translate: -50% -50%; color: white }
+.fault-kicker { color: var(--accent); font-size: .85rem; font-weight: 680; letter-spacing: .08em; text-transform: uppercase }
+.fault h1 { font-size: clamp(1.5rem,5vw,2.1rem) }
+.fault h1:focus { outline: none }
+.fault p { max-width: 30rem }
+.fault-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .7rem }
+.fault-actions > * {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: .55rem 1.25rem;
+  border: 1px solid #ffffff33; border-radius: 28px; background: #ffffff12; box-shadow: inset 0 1px 1px #ffffff40; color: var(--text); font-weight: 600;
+}
+.fault-actions > :hover, .fault-actions > button:enabled:hover { background: #ffffff24; border-color: #ffffff4d; text-decoration: none }
+.fault-actions > .primary, .fault-actions > button.primary:enabled:hover { background: var(--brand); color: white; border-color: transparent }
+.fault-actions > .primary:hover { filter: brightness(1.08) }
+.fault details { color: var(--muted); font-size: .85rem }
+.fault summary { min-height: 24px; cursor: pointer }
+.fault dl { display: grid; grid-template-columns: auto auto; gap: .2rem .9rem; margin: .5rem 0 0; text-align: left }
+.fault dd { margin: 0; font-family: ui-monospace, monospace }
+
+.fault-disc, .fault-arm { transform-box: view-box; will-change: transform }
+.fault-disc { transform-origin: 142px 116px; animation: fault-skip 3.6s ease-in-out infinite }
+.fault-arm { transform-origin: 266px 44px; animation: fault-lift 3.6s ease-in-out infinite }
+.fault-wave path { animation: fault-fade 3.6s ease-in-out infinite }
+.fault-wave path:nth-child(n+4) { animation-delay: .35s }
+/* A record that catches on its scratch and falls back. */
+@keyframes fault-skip { 0%, 100% { transform: rotate(0) } 62% { transform: rotate(13deg) } 70% { transform: rotate(-2deg) } 78% { transform: rotate(0) } }
+@keyframes fault-lift { 0%, 58%, 100% { transform: rotate(0) } 68% { transform: rotate(-4deg) } 80% { transform: rotate(0) } }
+@keyframes fault-fade { 0%, 55%, 100% { opacity: 1 } 70% { opacity: .3 } }
+
+/* Appears by itself when neither start.js nor the application got that far. */
+#boot { visibility: hidden; animation: fault-show 0s 12s forwards }
+#boot.failed { visibility: visible; animation: none }
+@keyframes fault-show { to { visibility: visible } }
+@media (scripting: none) {
+  #boot { visibility: visible; animation: none }
+  #boot .scripted { display: none }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fault-disc, .fault-arm, .fault-wave path { animation: none }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .fault { background: var(--panel); box-shadow: none }
+}
+@media (max-height: 560px) { .fault-figure { width: 11rem } }

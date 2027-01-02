@@ -119,7 +119,7 @@ fn Form(props: &FormProps) -> Html {
         let set = set.clone();
         html! {
             <label class="st-switch">
-                <input type="checkbox" checked={flag(&draft, key)}
+                <input type="checkbox" role="switch" checked={flag(&draft, key)}
                     onchange={move |event: Event| set(&[(key, json!(event.target_unchecked_into::<web_sys::HtmlInputElement>().checked()))])} />
                 <span><strong>{label.to_owned()}</strong><small class="muted">{description.to_owned()}</small></span>
             </label>

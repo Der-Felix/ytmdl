@@ -74,11 +74,16 @@ own `TZ` setting, else UTC. An unknown zone is `400 INVALID_REQUEST`.
 
 Both `tz` and `preview` are optional. The Rust web home page requests
 `GET /library/mixes?preview=1` to get up to four mixes in the same order
-as the full list. The server stops once four mixes qualify. Omit
-`preview` for the full selection shown on “Für dich”.
+as the full list. Omit `preview` for the full selection shown on “Für dich”.
 
-Returns an array of mixes. Each mix is stable for the user's calendar day
-(the same `id` lists the same tracks all day) and changes the next day. A mix
+The standalone Rust server prepares cards in the background for recently
+active accounts. It keeps separate lists per account and time zone. The
+first request can still take longer when a list is missing. Listening and
+library changes are batched for 10 and 30 minutes respectively. Clearing
+history invalidates the stored cards. Opening a mix resolves its current
+tracks, so its contents can change before the cards refresh.
+
+Returns an array of mixes. Most selections rotate daily. A mix
 that cannot reach 10 tracks is not listed. A mix holds at most 50 tracks, at
 most 3 per artist (the artist of an artist mix up to 35), one version per
 recording, only tracks with a file, and never a track the user excluded (see
@@ -112,9 +117,16 @@ recording, only tracks with a file, and never a track the user excluded (see
 | `decade` | `decade-1990` | Deine 90er, Deine 2000er | rewind | Up to two decades with at least five different played tracks (track year, else release year): the user's tracks of the decade plus barely known ones by the user's artists. |
 | `unheard` | `unheard` | Noch nicht gehört | discover | Never played tracks by the user's artists. |
 | `new` | `new` | Neu in der Mediathek | discover | First file added in the last 30 days. |
+| `daily` | `daily` | Dein Tages-Mix | made_for_you | A daily selection across listening preferences. |
+| `weekly` | `weekly` | Entdeckungen der Woche | discover | Discoveries in familiar genres, rotating on Monday. |
+| `releases` | `releases` | Neu von deinen Abos | discover | Releases from subscribed artists from the last 60 days. |
+| `mood` | `mood-energy`, `mood-calm` | Energie-Mix, Ruhe-Mix | made_for_you | Estimates from genres and available loudness data. |
+| `language` | `language-<code>` | Language mixes | made_for_you | Language inferred from indexed lyrics. |
 
-Order of the list: genre mixes, daypart, artist mixes, favourites, on repeat,
-rediscover, forgotten favourites, decades, unheard, new.
+Language mixes appear when at least two languages each have ten matching
+tracks among the top 500 tracks by listening and favorites. Up to three
+languages appear. Mood mixes need at least two matching genres. Subscription
+mixes skip releases without an exact release date.
 
 Example:
 

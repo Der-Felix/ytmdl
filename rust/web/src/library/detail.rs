@@ -409,6 +409,7 @@ pub fn release_page(p: &PageProps) -> Html {
     });
     let version = use_state(|| 0u32);
     let open = use_state(String::new);
+    let asking = use_state(|| false);
     let task = use_task();
     let data = answer.as_ref().map_or(&Value::Null, |a| &a["data"]);
     let (release, artist) = (&data["release"], &data["artist"]);
@@ -418,19 +419,15 @@ pub fn release_page(p: &PageProps) -> Html {
     }
     let title = s(release, "title").to_owned();
     let delete = {
-        let (task, title, path) = (task.clone(), title.clone(), path.clone());
+        let (task, path) = (task.clone(), path.clone());
         click(move || {
-            if confirm(&format!(
-                "Möchtest du das gesamte Album „{title}“ und alle zugehörigen Dateien aus der Bibliothek löschen?"
-            )) {
-                let here = path.clone();
-                task.send("DELETE", path.clone(), None, move |_| {
-                    // Only while this page is still open.
-                    if location().0 == here {
-                        api::navigate("/library?view=releases");
-                    }
-                });
-            }
+            let here = path.clone();
+            task.send("DELETE", path.clone(), None, move |_| {
+                // Only while this page is still open.
+                if location().0 == here {
+                    api::navigate("/library?view=releases");
+                }
+            });
         })
     };
     let length: f64 = tracks.iter().map(|t| n(t, "duration_ms")).sum();
@@ -465,7 +462,7 @@ pub fn release_page(p: &PageProps) -> Html {
                 <p class="muted">{facts.join(" · ")}</p>
                 if !tracks.is_empty() {{listen_actions(&ctx, &tracks, true)}}
                 if ctx.admin {<ArtworkEditor kind="releases" id={p.id.clone()} saved={let v = version.clone(); Callback::from(move |()| v.set(*v + 1))}>
-                    <button type="button" class="lib-b small danger" disabled={*task.busy} onclick={delete}>{"Album löschen"}</button></ArtworkEditor>}
+                    <button type="button" class="lib-b small danger" disabled={*task.busy} onclick={ask_delete(&asking, &task)}>{"Album löschen"}</button></ArtworkEditor>}
                 {task.alert()}
             </div>
         </header>
@@ -477,5 +474,6 @@ pub fn release_page(p: &PageProps) -> Html {
             <TrackTable tracks={rows.clone()} queue={Some(tracks.clone())} show_album={false} label={if discs.len() > 1 {format!("{title}, Disc {no}")} else {title.clone()}} details={details.clone()} changed={fetched.reload.clone()}/>
         </section>})}
         {details_dialog(&open, &fetched)}
+        {confirm_delete(&asking, &task, "Album löschen?", format!("„{title}“ und alle zugehörigen Dateien werden aus der Bibliothek gelöscht."), delete)}
     </div>}
 }

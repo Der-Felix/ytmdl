@@ -1,7 +1,7 @@
 use super::{
     Act, Load, Overlay, Page,
     format::{
-        MIX_GROUPS, duration, genre_first, list, mix_group, mix_label, n, s, sorted, tracks_of,
+        MIX_GROUPS, duration, list, mix_group, mix_label, mix_order, n, s, sorted, tracks_of,
     },
     tracks::TrackTable,
     ui::{Cover, artwork, empty, failure, icon, release_cover, skeleton},
@@ -92,7 +92,7 @@ pub fn overview() -> Html {
         <>
             <header class="listen-head">
                 <h1>{ icon("sparkles") }{ "Für dich" }</h1>
-                <p class="muted">{ "Täglich neu gemischt aus deiner Mediathek und deinem Hörverlauf · " }<span>{ today() }</span></p>
+                <p class="muted">{ "Neu gemischt aus deiner Mediathek und deinem Hörverlauf · " }<span>{ today() }</span></p>
             </header>
             if !page.play_error.is_empty() { <p class="error" role="alert">{ &page.play_error }</p> }
             { match &state {
@@ -102,7 +102,7 @@ pub fn overview() -> Html {
                     "Mixe entstehen aus der Musik in deiner Mediathek und aus dem, was du hörst. Jeder Mix braucht mindestens zehn passende Titel – mit mehr Musik und Hörverlauf erscheinen sie hier und wechseln täglich.",
                     html! { <a class="listen-button" href="/library">{ "Zur Bibliothek" }</a> }),
                 Load::Ready(data) => {
-                    let mixes = genre_first(list(data));
+                    let mixes = mix_order(list(data));
                     MIX_GROUPS.iter().map(|(group, title)| {
                         let mixes: Vec<_> = mixes.iter().filter(|m| mix_group(m) == *group).cloned().collect();
                         html! {

@@ -23,3 +23,5 @@ python3 tests/lyrics_providers.py
 python3 tests/worker_flow.py
 python3 tests/cover_providers.py
 python3 tests/staging_flow.py
+python3 tests/mix_cache.py
+python3 tests/mixes_flow.py

@@ -9,6 +9,7 @@ pub struct PageProps {
 mod account;
 mod collections;
 mod downloads;
+pub mod errors;
 mod library;
 mod listen;
 mod login;
@@ -44,6 +45,15 @@ fn area(path: &str) -> Option<&'static str> {
             Some("download")
         }
         _ => None,
+    }
+}
+/// The title of an address without its own navigation entry.
+fn untitled(path: &str) -> &'static str {
+    match path.split('/').nth(1) {
+        Some("" | "login" | "dashboard" | "settings") => "Musik",
+        Some("error") => "Fehler",
+        _ if area(path).is_some() => "Musik",
+        _ => "Seite nicht gefunden",
     }
 }
 fn section(path: &str) -> &str {
@@ -98,7 +108,7 @@ fn on_link(event: MouseEvent) {
 enum Session {
     Loading,
     Ready(Value),
-    Failed(String),
+    Failed(errors::Failure),
 }
 #[component(App)]
 fn app() -> Html {
@@ -113,7 +123,7 @@ fn app() -> Html {
             let number = *generation.borrow();
             let (generation, session) = (generation.clone(), session.clone());
             spawn_local(async move {
-                let result = api::get("/auth/status").await;
+                let result = api::session().await;
                 if *generation.borrow() == number {
                     session.set(match result {
                         Ok(data) => Session::Ready(data),
@@ -170,12 +180,19 @@ fn app() -> Html {
                 }
                 let title = nav()
                     .find(|(to, _)| active(section(route), to))
-                    .map_or("Musik", |(_, label)| label);
+                    .map_or_else(|| untitled(section(route)), |(_, label)| label);
                 doc.set_title(&format!("{title} · YTMDL"));
             }
         });
     }
-    let retry = refresh.reform(|_: MouseEvent| ());
+    let retry = {
+        let (refresh, session) = (refresh.clone(), session.clone());
+        Callback::from(move |_: ()| {
+            // Otherwise a repeated failure would look as if nothing had happened.
+            session.set(Session::Loading);
+            refresh.emit(());
+        })
+    };
     let done = {
         let session = session.clone();
         Callback::from(move |user: Value| {
@@ -186,7 +203,9 @@ fn app() -> Html {
             }
         })
     };
-    let view = if requested == "/offline" {
+    let view = if let Some(failure) = errors::route(requested) {
+        html! {<main class="entry"><errors::Fault {failure}/></main>}
+    } else if requested == "/offline" {
         html! {<main id="main"><offline::Offline path={route} {admin} {user}/></main>}
     } else if signed {
         html! {<Shell path={route} {admin} {user}/>}
@@ -198,8 +217,8 @@ fn app() -> Html {
             Session::Loading => {
                 html! {<main class="entry" role="status">{"Bibliothek wird geladen …"}</main>}
             }
-            Session::Failed(message) => {
-                html! {<main class="entry"><div class="card signin"><h1>{"Verbindung fehlgeschlagen"}</h1><p role="alert">{message}</p><button class="primary" onclick={retry}>{"Erneut versuchen"}</button><a href="/offline">{"Offline gespeicherte Musik"}</a></div></main>}
+            Session::Failed(failure) => {
+                html! {<main class="entry"><errors::Fault failure={failure.clone()} {retry}/></main>}
             }
         }
     };
@@ -322,7 +341,7 @@ fn shell(props: &PageProps) -> Html {
             html! {<player::full::Full query={query.to_owned()} back={player_back.borrow().clone()} />}
         }
         _ => {
-            html! {<div class="page"><h1>{"Seite nicht gefunden"}</h1><a href="/listen">{"Zur Startseite"}</a></div>}
+            html! {<div class="page"><errors::Fault failure={errors::missing_page()}/></div>}
         }
     };
     html! {<div class="shell">

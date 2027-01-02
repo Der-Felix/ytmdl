@@ -24,7 +24,7 @@ mod lyrics;
 pub(crate) mod lyrics_index;
 mod media;
 mod metadata;
-mod mixes;
+pub(crate) mod mixes;
 pub(crate) mod naming;
 mod password;
 mod providers;
@@ -138,6 +138,7 @@ pub struct Auth {
     pub lrclib: Option<std::sync::Arc<lyrics::Provider>>,
     scans: scan::Scans,
     stations: radio::Stations,
+    mixes: mixes::cache::Feeds,
     syncs: subscriptions::sync::Runtime,
     naming: naming::Progress,
     completion: completion::State,
@@ -573,6 +574,7 @@ impl Auth {
             diagnostics: Default::default(),
             scans: Default::default(),
             stations: Default::default(),
+            mixes: mixes::cache::Feeds::load(config.is_some())?,
             syncs: subscriptions::sync::Runtime::load()?,
             naming: Default::default(),
             completion: Default::default(),
@@ -864,7 +866,9 @@ impl Auth {
                     )
                     .await?
                 }
-                Route::Mixes => mixes::handle(&self.db, &s.user.id, &parts, id).await?,
+                Route::Mixes => {
+                    mixes::handle(&self.db, &self.mixes, &s.user.id, &parts, id).await?
+                }
                 Route::Radio => {
                     self.stations
                         .handle(&self.db, &s.user.id, &parts.uri, id)

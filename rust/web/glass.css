@@ -5,16 +5,32 @@
   --muted: #d0cce2;
   --accent: #ff8ad1;
   --brand: linear-gradient(125deg, #e72080, #932ad8);
+  /* Surfaces: glass lets the light through, glass-solid covers what lies below it. */
+  --glass: linear-gradient(122deg, #ffffff17, #ffffff07 42%, #ffffff12), #15121f80;
+  --glass-solid: linear-gradient(122deg, #302640, #1d1928 45%, #272035);
+  --glass-edge: #ffffff2b;
+  --glass-light: inset 0 1px 1px #ffffff26;
+  --control: #ffffff17;
+  --control-hover: #ffffff2b;
+  --field: #0907109e;
+  --aurora:
+    radial-gradient(ellipse at 1% 76%, #53204a, transparent 43%),
+    radial-gradient(ellipse at 90% 4%, #3a2a6b, transparent 50%),
+    radial-gradient(ellipse at 82% 102%, #3c1d52, transparent 45%), #0b0a13;
+}
+/* Less transparency keeps the light and the glass edges. Only the surfaces become opaque. */
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass: var(--glass-solid); --control: #353043; --control-hover: #463f58; --field: #14111d }
+}
+@media (forced-colors: active) {
+  :root { --aurora: Canvas; --glass: Canvas; --glass-solid: Canvas; --control: ButtonFace; --control-hover: ButtonFace; --field: Field }
 }
 .shell {
   position: relative;
   isolation: isolate;
   padding: 14px;
   gap: 14px;
-  background:
-    radial-gradient(ellipse at 2% 72%, #32182e, transparent 37%),
-    radial-gradient(ellipse at 88% 8%, #251f40, transparent 45%),
-    radial-gradient(ellipse at 84% 98%, #18233c, transparent 44%), #0a0b12;
+  background: var(--aurora);
 }
 .shell::before {
   content: "";
@@ -22,7 +38,7 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  opacity: .19;
+  opacity: .3;
   background:
     radial-gradient(ellipse 66% 60% at 88% -9%, transparent 53%, #bc7bf531 66%, #e0c1ff63 66.3%, #8763ff57 66.9%, transparent 83%),
     radial-gradient(ellipse 72% 83% at -16% 105%, #190e31 42%, #c82b8866 61%, #ff91c991 62%, #d632914a 62.5%, transparent 72%),
@@ -43,22 +59,27 @@
 .rail nav a { color: #e0ddec; border-radius: 28px }
 .nav-group { color: #c3b9d1 }
 .rail-toggle { border-radius: 24px }
-.rail nav [aria-current=page], .subs .sub-btn.main, .player-bar .player-play {
+.rail nav [aria-current=page], .st-tabs button[aria-current=page], .subs .sub-btn.main, .player-bar .player-play {
   box-shadow: inset 0 1px 1px #ffffff80, inset 0 -1px 1px #ffffff28, 0 3px 14px #df2aa528;
   border-radius: 28px;
 }
-.rail nav [aria-current=page] {
+.rail nav [aria-current=page], .settings .st-tabs button[aria-current=page] {
   background: linear-gradient(120deg, #ff70b84a, #c578ff27);
   color: white;
 }
 .rail nav [aria-current=page] svg { color: #ff9bd0 }
 .subs .sub-btn:not(.ghost,.main,.small,.bad), .subs .sub-filters :is(input,select) {
   border-radius: 22px;
-  border: 1px solid #ffffff29;
-  background: #ffffff0d;
+  border: 1px solid #ffffff59;
+  background: var(--control);
   box-shadow: inset 0 1px #ffffff19;
 }
-.subs .sub-btn:not(.ghost,.main,.small,.bad):enabled:hover { background: #ffffff1a }
+.subs .sub-btn:not(.ghost,.main,.small,.bad):enabled:hover { background: var(--control-hover) }
+.collections :is(.tile, .tracks, .table, .download, .bulk) {
+  border-color: var(--glass-edge);
+  background: var(--glass);
+  box-shadow: var(--glass-light);
+}
 .sub-search svg { z-index: 1; pointer-events: none }
 .sub-search input::placeholder { color: #d1cadf }
 .sub-table { border-radius: 22px; background-color: #0e0e178c }
@@ -83,9 +104,12 @@
   .subs .sub-btn { font-size: 12px }
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  .shell { background: var(--bg) }
+  .rail, .player-bar, .sub-table { background: var(--glass-solid); backdrop-filter: none }
+}
+@media (forced-colors: active) {
   .shell::before { display: none }
-  .rail, .player-bar, .sub-table { background: var(--panel); backdrop-filter: none; box-shadow: none }
+  .rail nav [aria-current=page], .settings .st-tabs button[aria-current=page] { forced-color-adjust: none; background: Highlight; color: HighlightText }
+  .rail nav [aria-current=page] svg { color: HighlightText }
 }
 
 /* Paused playback docks below the desktop navigation, outside the content. */
@@ -140,4 +164,178 @@
   .sub-head p { font-size: .8rem }
   .subs .sub-tools-toggle { display: inline-flex; min-height: 40px }
   .sub-head .sub-actions:not(.open) { display: none }
+}
+
+/* Form controls stay native elements: keyboard, labels and screen readers keep
+   working, only their drawing is ours. Ranges are drawn in player.css. */
+input[type=checkbox] {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #a096b8;
+  border-radius: .38rem;
+  background: var(--field);
+  vertical-align: middle;
+  cursor: pointer;
+  transition: border-color .12s, background-color .12s;
+}
+input[type=checkbox]:enabled:hover { border-color: var(--accent) }
+input[type=checkbox]:is(:checked, :indeterminate) { border-color: #ffffff59; background: var(--brand) border-box }
+input[type=checkbox]::before {
+  content: "";
+  width: .72rem;
+  height: .72rem;
+  background: white;
+  clip-path: polygon(13% 47%, 0 61%, 39% 98%, 100% 21%, 86% 8%, 38% 70%);
+  scale: 0;
+  transition: scale .12s;
+}
+input[type=checkbox]:is(:checked, :indeterminate)::before { scale: 1 }
+input[type=checkbox]:indeterminate::before { clip-path: inset(40% 5%) }
+input[type=checkbox][role=switch] {
+  place-content: center start;
+  width: 2.5rem;
+  height: 1.45rem;
+  padding-inline: .17rem;
+  border-radius: 1rem;
+}
+input[type=checkbox][role=switch]::before {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: #d0cce2;
+  clip-path: none;
+  scale: 1;
+  transition: translate .15s, background-color .15s;
+}
+input[type=checkbox][role=switch]:checked::before { translate: 1.02rem; background: white }
+@media (forced-colors: active) {
+  input[type=checkbox], input[type=checkbox][role=switch] { appearance: auto; width: 1.15rem; height: 1.15rem }
+  input[type=checkbox]::before, input[type=checkbox][role=switch]::before { content: none }
+}
+
+/* Engines without base-select keep the list of the system. */
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select }
+  select {
+    position: relative;
+    display: inline-block;
+    align-content: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    /* Keeps the arrow free, whatever padding a page sets. */
+    padding-inline-end: 2.3rem !important;
+  }
+  select:enabled { cursor: pointer }
+  /* Long choices end in an ellipsis where a select repeats its choice in a button. */
+  select > button:first-child { display: block; width: 100%; min-height: 0; padding: 0; border: 0; background: none; font-weight: inherit; text-align: inherit }
+  selectedcontent { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  select:enabled:hover { border-color: #ffffff4d }
+  select::picker-icon {
+    content: "";
+    position: absolute;
+    top: calc(50% - .36rem);
+    right: 1rem;
+    width: .5rem;
+    height: .5rem;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    translate: 0 -.12rem;
+    rotate: 45deg;
+  }
+  select:open::picker-icon { translate: 0 .12rem; rotate: 225deg }
+  ::picker(select) {
+    max-width: calc(100vw - 1rem);
+    margin-block: .35rem;
+    padding: .35rem;
+    border: 1px solid var(--glass-edge);
+    border-radius: 1.25rem;
+    background: var(--glass-solid);
+    color: var(--text);
+    box-shadow: var(--glass-light), 0 1rem 2.5rem #000a;
+  }
+  option { min-height: 2.4rem; padding: .4rem .8rem; border-radius: .9rem; white-space: normal }
+  option:enabled:is(:hover, :focus-visible) { background: var(--control-hover) }
+  option:focus-visible { outline-offset: -2px }
+  option:checked { background: linear-gradient(120deg, #ff70b84a, #c578ff27); font-weight: 650 }
+  option::checkmark { color: var(--accent) }
+}
+
+input[type=number] { appearance: textfield }
+input[type=number]::-webkit-inner-spin-button { appearance: none; margin: 0 }
+input[type=search]::-webkit-search-cancel-button {
+  appearance: none;
+  width: .7rem;
+  height: .7rem;
+  margin-left: .5rem;
+  background: #d0cce2;
+  clip-path: polygon(0 14%, 14% 0, 50% 36%, 86% 0, 100% 14%, 64% 50%, 100% 86%, 86% 100%, 50% 64%, 14% 100%, 0 86%, 36% 50%);
+  cursor: pointer;
+}
+input[type=file] { padding: .35rem }
+::file-selector-button {
+  margin-right: .8rem;
+  padding: .35rem .9rem;
+  border: 1px solid var(--line);
+  border-radius: 1.4rem;
+  background: var(--control);
+  color: inherit;
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+}
+input:enabled::file-selector-button:hover { background: var(--control-hover) }
+input:autofill { box-shadow: inset 0 0 0 9rem #241d31; -webkit-text-fill-color: var(--text); caret-color: var(--text) }
+summary::marker { color: var(--accent) }
+
+progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: .5rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 1rem;
+  background: #ffffff21;
+}
+progress::-webkit-progress-bar { background: transparent }
+progress::-webkit-progress-value { border-radius: 1rem; background: var(--brand) }
+progress::-moz-progress-bar { border-radius: 1rem; background: var(--brand) }
+progress:indeterminate { background: var(--brand); animation: waiting 1.4s ease-in-out infinite alternate }
+progress:indeterminate::-moz-progress-bar { background: transparent }
+.st-skeleton, .lib-skeleton, .dl-skeleton, .sub-skeleton {
+  background: var(--control);
+  animation: waiting 1.4s ease-in-out infinite alternate;
+}
+@keyframes waiting { to { opacity: .45 } }
+@media (prefers-reduced-motion: reduce) {
+  progress:indeterminate, .st-skeleton, .lib-skeleton, .dl-skeleton, .sub-skeleton { animation: none }
+}
+@media (forced-colors: active) { progress { appearance: auto } }
+
+/* The same glass for every dialog. [open] wins over the single class of the page styles. */
+dialog[open] {
+  border-color: var(--glass-edge);
+  background: var(--glass-solid);
+  color: var(--text);
+  box-shadow: var(--glass-light), 0 1.5rem 5rem #000b;
+}
+dialog { border: 1px solid; border-radius: 1.4rem }
+dialog::backdrop { background: #07050db8 }
+
+/* Touch devices keep their overlay scrollbars. */
+@media (pointer: fine) {
+  ::-webkit-scrollbar { width: 12px; height: 12px }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent }
+  ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 9px; background: #a99bc766 content-box }
+  ::-webkit-scrollbar-thumb:hover { background-color: #ff8ad1b3 }
+}
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: #a99bc766 transparent }
 }

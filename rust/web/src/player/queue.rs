@@ -74,7 +74,7 @@ pub fn queue_panel() -> Html {
             } else {
                 <div class="row">
                     <label title="Spielt am Ende der Warteschlange ähnliche Titel aus deiner Bibliothek">
-                        <input type="checkbox" checked={autoplay} onchange={|_| act(|s| s.autoplay = !s.autoplay)} />
+                        <input type="checkbox" role="switch" checked={autoplay} onchange={|_| act(|s| s.autoplay = !s.autoplay)} />
                         {" Automatisch weiterspielen"}
                     </label>
                     <button type="button" onclick={save(true).reform(|_| ())}>{"Als Playlist speichern"}</button>

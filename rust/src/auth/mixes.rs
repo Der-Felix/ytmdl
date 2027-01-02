@@ -1,3 +1,5 @@
+pub(crate) mod cache;
+mod extra;
 mod score;
 use super::{
     Result,
@@ -10,7 +12,7 @@ use chrono::{Datelike, NaiveDateTime, Timelike, Utc};
 use score::Candidate;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use std::collections::{HashMap, HashSet};
 use ytmdl_server::{
     apperr::{AppError, Code},
@@ -302,8 +304,17 @@ fn describe(spec: &Spec, picked: &[&Candidate], number: usize) -> Value {
     }
     item
 }
+/// Everything read in one of these sees the same library and history.
+async fn begin(db: &PgPool) -> Result<Transaction<'static, Postgres>> {
+    let mut tx = db.begin().await?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        .execute(&mut *tx)
+        .await?;
+    Ok(tx)
+}
 pub(super) async fn handle(
     db: &PgPool,
+    feeds: &cache::Feeds,
     user: &str,
     parts: &Parts,
     id: &RequestId,
@@ -317,13 +328,64 @@ pub(super) async fn handle(
     if key.len() > 100 {
         return Err(missing());
     }
-    let mut tx = db.begin().await?;
-    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-        .execute(&mut *tx)
-        .await?;
+    if !key.is_empty() {
+        let mut tx = begin(db).await?;
+        let tz = zone(&mut tx, parts).await?;
+        let mut result = generate(&mut tx, user, &tz, key, false).await?;
+        tx.commit().await?;
+        return Ok(id.ok(result.pop().ok_or_else(missing)?));
+    }
+    // The preview is the start of the full feed.
+    let preview = param(parts, "preview") == "1";
+    let size = if preview { 4 } else { usize::MAX };
+    let requested = param(parts, "tz");
+    let cached = async || {
+        let mut feed = feeds.get(db, user, &requested).await?;
+        feed.truncate(size);
+        Some(feed)
+    };
+    if let Some(feed) = cached().await {
+        return Ok(id.ok(feed));
+    }
+    let _permit = match feeds.gate.try_acquire() {
+        Ok(permit) => permit,
+        Err(_) => {
+            let permit = feeds.gate.acquire().await.map_err(|_| internal())?;
+            // Another request may have computed it while this one waited.
+            if let Some(feed) = cached().await {
+                return Ok(id.ok(feed));
+            }
+            permit
+        }
+    };
+    let mut tx = begin(db).await?;
     let tz = zone(&mut tx, parts).await?;
+    let mark = if feeds.enabled && !preview {
+        Some(cache::Mark::read(&mut tx, user, &tz).await?)
+    } else {
+        None
+    };
+    let result = generate(&mut tx, user, &tz, "", preview).await?;
+    tx.commit().await?;
+    if let Some(mark) = mark {
+        if mark.store(db, user, &tz, &result).await.is_err() {
+            eprintln!("mix cache unavailable");
+        }
+    } else if feeds.enabled {
+        feeds.ask(db, user, &tz).await;
+    }
+    Ok(id.ok(result))
+}
+/// All mixes, the first four (`preview`) or the one with the id `key`.
+async fn generate(
+    tx: &mut PgConnection,
+    user: &str,
+    tz: &str,
+    key: &str,
+    preview: bool,
+) -> Result<Vec<Value>> {
     let clock: NaiveDateTime = sqlx::query_scalar("SELECT now() AT TIME ZONE $1")
-        .bind(&tz)
+        .bind(tz)
         .fetch_one(&mut *tx)
         .await?;
     let now = Utc::now();
@@ -340,9 +402,8 @@ pub(super) async fn handle(
     let mut result = vec![];
     // The home shelf shows the first four valid mixes. Only discover other
     // categories if the genre candidates did not fill it.
-    let preview = key.is_empty() && param(parts, "preview") == "1";
     let mut pending = if key.is_empty() || key.starts_with("genre-") {
-        genres(&mut tx, user).await?
+        genres(tx, user).await?
     } else {
         vec![]
     }
@@ -354,9 +415,7 @@ pub(super) async fn handle(
                 break;
             }
             include_others = false;
-            pending = other_specs(&mut tx, user, &tz, clock, key)
-                .await?
-                .into_iter();
+            pending = other_specs(tx, user, tz, clock, key).await?.into_iter();
             continue;
         };
         let mix_id = spec.id();
@@ -399,13 +458,19 @@ pub(super) async fn handle(
         let mut item = describe(&spec, &picked, *count);
         if !key.is_empty() {
             let ids = picked.iter().map(|t| t.id.clone()).collect();
-            item["tracks"] = json!(tracks(&mut tx, user, "", Some(ids)).await?);
+            item["tracks"] = json!(tracks(tx, user, "", Some(ids)).await?);
         }
         result.push(item);
         if !key.is_empty() {
             break;
         }
     }
+    let room = match (key.is_empty(), preview) {
+        (true, false) => usize::MAX,
+        (true, true) => 4 - result.len(),
+        (false, _) => 1 - result.len(),
+    };
+    result.extend(extra::mixes(tx, user, clock, &affinities, key, room).await?);
     let covers: Vec<_> = result
         .iter()
         .flat_map(|m| {
@@ -440,10 +505,5 @@ pub(super) async fn handle(
             m["cover_hashes"] = json!(values);
         }
     }
-    tx.commit().await?;
-    if key.is_empty() {
-        Ok(id.ok(result))
-    } else {
-        Ok(id.ok(result.pop().ok_or_else(missing)?))
-    }
+    Ok(result)
 }

@@ -13,6 +13,8 @@ const HISTORY: usize = 100;
 const AUTOPLAY_LOOKAHEAD: usize = 2;
 const AUTOPLAY_BATCH: usize = 12;
 pub const MAX_FILTERS: usize = 10;
+/// 200 %. Everything above 1 is amplified ahead of the limiter.
+pub const MAX_VOLUME: f64 = 2.;
 
 pub fn id(t: &Value) -> &str {
     t["id"].as_str().unwrap_or_default()
@@ -279,11 +281,16 @@ impl Sound {
             }
         }
         let mut sound: Self = serde_json::from_value(good).unwrap_or_default();
+        // A broken value must not come back as the loudest one.
+        if sound.volume > MAX_VOLUME {
+            sound.volume = 1.;
+        }
         sound.clamp();
         sound
     }
     fn clamp(&mut self) {
-        self.volume = self.volume.clamp(0., 1.);
+        // Whole percent, so that steps of 0.05 meet 100 % exactly.
+        self.volume = (self.volume.clamp(0., MAX_VOLUME) * 100.).round() / 100.;
         self.playback_rate = self.playback_rate.clamp(0.5, 2.);
         self.crossfade_seconds = self.crossfade_seconds.clamp(0., 12.);
         self.preamp = self.preamp.clamp(-12., 6.);
@@ -374,6 +381,9 @@ pub struct State {
     pub favorites: Rc<HashSet<String>>,
     #[serde(skip)]
     pub loudness: String,
+    /// Whether the browser can amplify; without Web Audio 100 % is the most.
+    #[serde(skip)]
+    pub boost: bool,
     #[serde(skip)]
     pub notice: Option<Notice>,
     #[serde(skip)]
@@ -401,6 +411,7 @@ impl Default for State {
             presets: Rc::default(),
             favorites: Rc::default(),
             loudness: String::new(),
+            boost: true,
             notice: None,
             cmd: Cmd::None,
         }

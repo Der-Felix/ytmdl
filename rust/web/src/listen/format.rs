@@ -78,6 +78,11 @@ pub fn mix_label(mix: &Value) -> &str {
         "rediscover" => "Aus deinem Verlauf",
         "unheard" => "Entdecken",
         "new" => "Neuzugänge",
+        "daily" => "Jeden Tag neu",
+        "weekly" => "Jeden Montag neu",
+        "releases" => "Neue Musik",
+        "mood" => "Stimmung",
+        "language" => "Sprache",
         _ => "Mix",
     }
 }
@@ -103,9 +108,13 @@ pub fn mix_group(mix: &Value) -> &'static str {
     }
 }
 
-/// Genre mixes first, otherwise in the server's order.
-pub fn genre_first(mut mixes: Vec<Value>) -> Vec<Value> {
-    mixes.sort_by_key(|m| s(m, "kind") != "genre");
+/// The mix of the day and the genre mixes first, otherwise in the server's order.
+pub fn mix_order(mut mixes: Vec<Value>) -> Vec<Value> {
+    mixes.sort_by_key(|m| match s(m, "kind") {
+        "daily" => 0,
+        "genre" => 1,
+        _ => 2,
+    });
     mixes
 }
 
@@ -188,12 +197,13 @@ mod tests {
         );
         assert_eq!(mix_group(&json!({"kind":"daypart"})), "made_for_you");
         assert_eq!(mix_group(&json!({"kind":"future"})), "more");
-        let mixes = genre_first(vec![
+        let mixes = mix_order(vec![
             json!({"id":"a","kind":"new"}),
             json!({"id":"b","kind":"genre"}),
             json!({"id":"c","kind":"genre"}),
+            json!({"id":"d","kind":"daily"}),
         ]);
-        assert_eq!(ids(&mixes), ["b", "c", "a"]);
+        assert_eq!(ids(&mixes), ["d", "b", "c", "a"]);
     }
 
     #[test]

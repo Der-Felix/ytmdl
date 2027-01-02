@@ -25,7 +25,7 @@ const step = async (name, run) => {
 try {
   const csp = await watchViolations(ctx, 'Rust web audio')
   await ctx.addInitScript(() => {
-    const probe = window.__audio = { plays: 0, elements: [], outputs: 0, master: null, context: null }
+    const probe = window.__audio = { plays: 0, elements: [], outputs: 0, master: null, context: null, links: new Map() }
     const add = element => { if (!probe.elements.includes(element)) probe.elements.push(element) }
     const { play } = HTMLMediaElement.prototype
     HTMLMediaElement.prototype.play = function () {
@@ -42,8 +42,13 @@ try {
       add(element)
       return createMediaElementSource.call(this, element)
     }
-    const { connect } = AudioNode.prototype
+    const { connect, disconnect } = AudioNode.prototype
+    AudioNode.prototype.disconnect = function (...rest) {
+      probe.links.delete(this)
+      return disconnect.apply(this, rest)
+    }
     AudioNode.prototype.connect = function (to, ...rest) {
+      probe.links.set(this, to)
       if (!(to instanceof AudioDestinationNode) || !(this.context instanceof AudioContext)) return connect.call(this, to, ...rest)
       const gate = this.context.createGain()
       gate.gain.value = 0
@@ -86,6 +91,11 @@ try {
   const start = async format => {
     await page.getByRole('button', { name: `Stille ${format}`, exact: true }).click()
     return only(format)
+  }
+  // Opens the drawer of the large player; a second click would close it.
+  const panel = async name => {
+    if (await button(name).getAttribute('aria-expanded') !== 'true') await button(name).click()
+    await page.locator('.player-panel').getByRole('heading', { name, exact: true }).waitFor()
   }
   const plays = () => page.evaluate(() => window.__audio.plays)
   const titles = async () => {
@@ -172,16 +182,154 @@ try {
     const volume = slider('Lautstärke')
     const rail = value => page.waitForFunction(v =>
       document.querySelector('.player-volume input')?.style.getPropertyValue('--fraction') === v, value)
+    // The rail reaches to 200 %.
     await volume.fill('0.3')
-    await rail('0.3')
+    await rail('0.15')
     await volume.press('ArrowRight')
-    await rail('0.31')
+    await rail('0.155')
     await volume.press('ArrowLeft')
-    await rail('0.3')
+    await rail('0.15')
     await gain(0.3)
     await button('Stummschalten').click()
     await gain(0)
     await rail('0')
+  })
+  // Only the graph's settings are read: every sample that runs through it is silent.
+  const chain = () => page.evaluate(() => {
+    const { links, master, elements } = window.__audio
+    const limiter = [...links.values()].find(n => n instanceof DynamicsCompressorNode)
+    return {
+      boost: Math.max(...[...links.keys()].filter(n => n instanceof GainNode).map(n => n.gain.value)),
+      master: master.gain.value,
+      limited: !!limiter,
+      ceiling: limiter?.threshold.value,
+      decks: elements.every(e => e.volume === 1 && !e.muted),
+    }
+  })
+  const settled = async (volume, limited) => {
+    let now
+    for (const end = Date.now() + 5000; Date.now() < end; await page.waitForTimeout(50)) {
+      now = await chain()
+      // Above 100 % the master only takes back the limiter's own makeup gain.
+      const master = volume > 1 ? 10 ** (-0.57 / 20) : volume
+      if (Math.abs(now.boost - Math.max(volume, 1)) < 0.01 && Math.abs(now.master - master) < 0.01
+        && now.limited === limited && now.decks && (volume <= 1 || now.ceiling === -1)) return
+    }
+    assert.fail(`${volume} (limited: ${limited}) became ${JSON.stringify(now)}`)
+  }
+  await step('200 % in both players, always limited, saved for the account', async () => {
+    const volume = slider('Lautstärke')
+    await start('mp3')
+    await volume.fill('1')
+    await settled(1, true)
+    assert.equal(await volume.getAttribute('max'), '2')
+    await volume.fill('2')
+    await settled(2, true)
+    assert.equal(await volume.getAttribute('aria-valuetext'), '200 %')
+    await page.getByRole('link', { name: 'Player öffnen', exact: true }).last().click()
+    assert.equal(await volume.inputValue(), '2')
+    await page.locator('.player-mark').getByText('100 %').waitFor()
+    await panel('Audio')
+    const limiter = page.getByRole('switch', { name: /^Limiter/ })
+    await limiter.uncheck()
+    await settled(2, true)
+    await volume.fill('1')
+    await settled(1, false)
+    await limiter.check()
+    await volume.fill('1.5')
+    await settled(1.5, true)
+    await button('Pause').click()
+    // Saved every few seconds, under the account's own key. The next step's page reads it.
+    await page.waitForFunction(() => Object.entries(localStorage).some(([key, value]) =>
+      /^ytmdl\.player\.v2\.[^.]+\.state$/.test(key) && JSON.parse(value).volume === 1.5))
+  })
+  await step('without Web Audio the volume ends at 100 %', async () => {
+    const plain = await ctx.newPage()
+    plain.on('pageerror', error => errors.push(error.message))
+    await plain.addInitScript(() => { delete window.AudioContext; delete window.webkitAudioContext })
+    await plain.goto(origin + '/player')
+    await plain.getByRole('button', { name: 'Wiedergabe', exact: true }).click()
+    await plain.waitForFunction(() => window.__audio.elements.some(e => !e.paused && e.currentTime > 0.2))
+    assert.ok(await plain.evaluate(() => window.__audio.elements.every(e => e.volume === 1)))
+    const volume = plain.getByRole('slider', { name: 'Lautstärke', exact: true })
+    assert.deepEqual([await volume.getAttribute('max'), await volume.inputValue()], ['1', '1'])
+    assert.equal(await plain.locator('.player-mark').count(), 0)
+    await volume.fill('0.4')
+    await plain.waitForFunction(() => window.__audio.elements.every(e => Math.abs(e.volume - 0.4) < 0.01))
+    await plain.close()
+  })
+  await step('the large player opens its panels on request and fits every screen', async () => {
+    await page.goto(origin + '/listen')
+    await page.goto(origin + '/player')
+    const drawer = page.locator('.player-panel')
+    const names = ['Songtext', 'Warteschlange', 'Equalizer', 'Audio']
+    await button('Wiedergabe').waitFor()
+    try {
+      for (const [width, height] of [[1440, 900], [1280, 800], [1041, 800], [800, 1000], [390, 844], [320, 568], [844, 390]]) {
+        const size = `${width}x${height}`
+        await page.setViewportSize({ width, height })
+        await page.waitForTimeout(450) // The cover changes its size gradually.
+        assert.ok(await drawer.isHidden(), 'drawer starts open at ' + size)
+        const centered = await page.evaluate(() => {
+          const box = s => document.querySelector(s).getBoundingClientRect()
+          const [art, main] = [box('.player-art'), box('.player-main')]
+          return Math.abs(art.left + art.right - main.left - main.right) / 2
+        })
+        const play = await button('Wiedergabe').boundingBox()
+        assert.ok(play.y + play.height < height - 50, 'play is out of sight at ' + size)
+        if (height > 520) assert.ok(centered < 8, `cover off centre by ${centered}px at ${size}`)
+        for (const name of names) {
+          await panel(name)
+          await page.waitForTimeout(450)
+          const faults = await page.evaluate(() => {
+            const found = []
+            // Not .player-page: its blurred backdrop reaches over the edge on purpose.
+            for (const s of ['html', '#main', '.player-main', '.player-controls', '.player-dock', '.player-panel-body']) {
+              const e = document.querySelector(s)
+              if (e.scrollWidth > e.clientWidth) found.push(`${s} overflows by ${e.scrollWidth - e.clientWidth}`)
+            }
+            const box = document.querySelector('.player-panel').getBoundingClientRect()
+            if (box.left < 0 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1 || box.width < 220 || box.height < 120)
+              found.push('drawer ' + JSON.stringify(box))
+            for (const s of ['.player-play', '#player-open-audio']) {
+              const b = document.querySelector(s).getBoundingClientRect()
+              if (!document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest(s)) found.push(s + ' is covered')
+            }
+            return found
+          })
+          assert.deepEqual(faults, [], `${name} at ${size}`)
+        }
+        await page.keyboard.press('Escape')
+        await drawer.waitFor({ state: 'hidden' })
+        assert.equal(await page.evaluate(() => document.activeElement.id), 'player-open-audio')
+        assert.equal(new URL(page.url()).pathname, '/player')
+      }
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 800 })
+    }
+    await panel('Warteschlange')
+    await button('Bereich schließen').click()
+    await drawer.waitFor({ state: 'hidden' })
+    // The content leaves with the drawer, so a closed one loads nothing.
+    await page.waitForFunction(() => !document.querySelector('.player-panel').childElementCount)
+    if (await button('Vollbild').count()) {
+      await button('Vollbild').click()
+      await button('Vollbild beenden').waitFor()
+      assert.ok(await page.locator('.rail').isHidden())
+      await button('Vollbild beenden').click()
+      await button('Vollbild').waitFor()
+      assert.ok(await page.locator('.rail').isVisible())
+    }
+    await page.goto(origin + '/player?tab=eq')
+    await drawer.getByRole('heading', { name: 'Equalizer', exact: true }).waitFor()
+    await page.keyboard.press('Escape')
+    await drawer.waitFor({ state: 'hidden' })
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => location.pathname !== '/player')
+    await titles()
+    await start('mp3')
+    await slider('Lautstärke').fill('1')
+    assert.ok(await page.locator('.player-bar').evaluate(e => e.getBoundingClientRect().height < 90))
   })
   await step('speed, natural end, next track and history', async () => {
     // The following track must start by itself. Check playback speed
@@ -211,12 +359,12 @@ try {
     assert.ok(await history, 'no successful MP3 history response')
   })
   await step('sound sliders have accessible names', async () => {
-    await page.getByRole('tab', { name: 'Audio', exact: true }).click()
+    await panel('Audio')
     for (const name of ['Überblendung zwischen Liedern', 'Vorverstärkung', 'Balance'])
       assert.equal(await page.getByRole('slider', { name }).count(), 1, name)
   })
   await step('crossfade overlaps both decks', async () => {
-    await page.getByRole('tab', { name: 'Audio', exact: true }).click()
+    await panel('Audio')
     await page.locator('label.player-slider', { hasText: 'Überblendung' }).locator('input').fill('3')
     await titles()
     await start('mp3')
@@ -224,12 +372,13 @@ try {
     await page.waitForFunction(() => window.__audio.elements.filter(e => !e.paused).length === 2)
     await only('flac')
   })
-  await step('reload restores the position paused', async () => {
+  await step('reload restores the position paused, and the volume', async () => {
     await titles()
     await start('mp3')
     await button('Pause').click()
     await button('Leiste ausklappen').click()
     await slider('Fortschritt').fill('5')
+    await slider('Lautstärke').fill('1.5')
     await page.reload()
     await button('Wiedergabe').waitFor()
     await page.waitForTimeout(500)
@@ -237,6 +386,10 @@ try {
     await button('Wiedergabe').click()
     const { time } = await only('mp3', 5)
     assert.ok(time < 6.5, 'restored at ' + time)
+    await settled(1.5, true)
+    await slider('Lautstärke').fill('1')
+    // The offline copy below takes the level over and has to stay muted.
+    await button('Stummschalten').click()
   })
   await step('a broken file reports an error and the next one plays', async () => {
     await titles()

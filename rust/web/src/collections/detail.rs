@@ -315,7 +315,10 @@ pub fn playlist_detail(props: &DetailProps) -> Html {
                     <input type="search" aria-label="In dieser Playlist suchen" placeholder="Titel, Künstler oder Album suchen …"
                         value={(*query).clone()} oninput={on_text({ let query = query.clone(); move |value| query.set(value) })} />
                 </header>
-                if tracks.is_empty() {
+                if tracks.is_empty() && smart {
+                    {empty("Noch keine passenden Titel", "Neue Titel erscheinen hier, sobald sie zu allen Regeln passen. Du kannst die Regeln jederzeit lockern.",
+                        html! { <button type="button" onclick={show(Open::Edit)}>{"Regeln bearbeiten"}</button> })}
+                } else if tracks.is_empty() {
                     {empty("Noch keine Titel", "Füge Musik aus der Bibliothek über „Zur Playlist hinzufügen“ hinzu.",
                         html! { <a href="/library">{"Bibliothek öffnen"}</a> })}
                 } else if visible.is_empty() {

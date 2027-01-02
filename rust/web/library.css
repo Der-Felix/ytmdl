@@ -1,5 +1,5 @@
 /* Library. Card paddings and text heights belong to Shape::layout in virtual_list.rs. */
-.lib { --soft: #ffffff0b; --good: #8fe6a8; --warn: #f2ca7d; --row: 56px }
+.lib { --soft: #ffffff0b; --good: #c7b5f8; --warn: #f2ca7d; --row: 56px }
 .lib h1, .lib h2, .lib h3, .lib h4, .lib p, .lib dl, .lib dd, .lib ul, .lib ol { margin: 0 }
 .lib ul, .lib ol { padding: 0; list-style: none }
 .lib small { font-size: .84rem }
@@ -16,9 +16,9 @@
 .lib fieldset { border: 0; margin: 0; padding: 0; min-width: 0 }
 .lib-center { text-align: center; padding: 1.25rem .5rem }
 
-.lib-b { flex: none; max-width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.5rem; padding: .4rem .95rem; border: 1px solid var(--line); border-radius: .6rem; background: #282833; color: var(--text); font-weight: 550; cursor: pointer }
+.lib-b { flex: none; max-width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.5rem; padding: .4rem .95rem; border: 1px solid var(--line); border-radius: 1.4rem; background: var(--control); color: var(--text); font-weight: 550; cursor: pointer }
 .lib-b:hover { text-decoration: none }
-.lib a.lib-b:hover, .lib label.lib-b:hover { background: #363642 }
+.lib a.lib-b:hover, .lib label.lib-b:hover { background: var(--control-hover) }
 .lib label.lib-b:focus-within { outline: 2px solid var(--accent); outline-offset: 3px }
 .lib .lib-b.small { min-height: 2.1rem; padding: .25rem .75rem; font-size: .92rem }
 .lib .lib-b.quiet { background: transparent; border-color: transparent; color: var(--muted) }
@@ -32,8 +32,8 @@
 .lib-b.heart.on .lib-icon { fill: currentColor }
 .lib-b.off { opacity: .5; pointer-events: none }
 
-.lib-badge { display: inline-block; padding: .08rem .5rem; border-radius: .4rem; background: #ffffff12; color: #cad4d6; font-size: .78rem; font-weight: 600; white-space: nowrap }
-.lib-badge.good { color: var(--good); background: #8fe6a81c }
+.lib-badge { display: inline-block; padding: .08rem .5rem; border-radius: .4rem; background: #ffffff12; color: #d0cce2; font-size: .78rem; font-weight: 600; white-space: nowrap }
+.lib-badge.good { color: var(--good); background: #c7b5f81c }
 .lib-badge.accent { color: var(--accent); background: #ff8ad11c }
 .lib-badge.warn { color: var(--warn); background: #f2ca7d1c }
 .lib-badge.bad { color: var(--danger); background: #ff98941c }
@@ -44,12 +44,11 @@
 .lib-box { min-width: 0; padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; background: #ffffff05 }
 .lib section.lib-box { display: grid; gap: .6rem; grid-template-columns: minmax(0,1fr) }
 .lib section.lib-box > .lib-b { justify-self: start }
-.lib-skeleton { display: block; min-height: 1rem; border-radius: .5rem; background: #ffffff12; animation: lib-pulse 1.4s ease-in-out infinite alternate }
+.lib-skeleton { display: block; min-height: 1rem; border-radius: .5rem }
 .lib-stack > .lib-skeleton { height: 3rem }
 .lib-skeleton.w1 { width: 62% }
 .lib-skeleton.w2 { width: 45% }
 .lib-skeleton.w3 { width: 54% }
-@keyframes lib-pulse { to { opacity: .45 } }
 .lib-empty { display: grid; justify-items: center; gap: .6rem; padding: 3rem 1.25rem; text-align: center }
 .lib-empty > .lib-icon { width: 2.2rem; height: 2.2rem; color: var(--muted) }
 .lib-empty p { max-width: 34rem }
@@ -58,7 +57,6 @@
 .lib-figures dt { color: var(--muted); font-size: .84rem }
 .lib-figures dd { font-size: 1.1rem; font-weight: 650; overflow-wrap: anywhere }
 .lib-progress { display: grid; gap: .35rem }
-.lib progress { width: 100%; height: .5rem; accent-color: var(--accent) }
 
 .lib-cover { display: grid; place-items: center; width: 2.75rem; aspect-ratio: 1; flex: none; overflow: hidden; border-radius: .45rem; background: #ffffff0d; color: var(--muted) }
 .lib-cover.round { border-radius: 50% }
@@ -84,7 +82,7 @@
 .lib-search input::-webkit-search-cancel-button { display: none }
 .lib-search form > button { position: absolute; right: .25rem }
 .lib-search > p { margin-top: .35rem; font-size: .84rem }
-.lib-flyout { position: absolute; z-index: 30; top: 3.1rem; left: 0; right: 0; max-height: min(34rem,65vh); overflow: auto; padding: .6rem; border: 1px solid var(--line); border-radius: .8rem; background: var(--panel); box-shadow: 0 1rem 3rem #0009 }
+.lib-flyout { position: absolute; z-index: 30; top: 3.1rem; left: 0; right: 0; max-height: min(34rem,65vh); overflow: auto; padding: .6rem; border: 1px solid var(--glass-edge); border-radius: 1.25rem; background: var(--glass-solid); box-shadow: var(--glass-light), 0 1rem 3rem #0009 }
 .lib-flyout h3 { padding: .55rem .5rem .25rem; color: var(--muted); font-size: .84rem; letter-spacing: 0 }
 .lib-hit { display: flex; align-items: center; gap: .7rem; padding: .35rem .5rem; border-radius: .55rem; color: var(--text) }
 .lib-hit:hover { background: var(--soft); text-decoration: none }
@@ -112,13 +110,12 @@ div.lib-hit { padding: 0 .35rem 0 0 }
 .lib-tracks > .end { text-align: right; font-variant-numeric: tabular-nums }
 .lib-tracks > .end > .lib-sort { margin-left: auto }
 .lib-tracks > .center > .lib-sort { margin-inline: auto }
-.lib-head { position: sticky; z-index: 4; top: var(--lib-bar,0px); height: 40px; background: var(--bg); border-bottom: 1px solid var(--line); color: var(--muted); font-size: .84rem; font-weight: 600 }
+.lib-head { position: sticky; z-index: 4; top: var(--lib-bar,0px); height: 40px; background: var(--glass-solid); border-bottom: 1px solid var(--line); color: var(--muted); font-size: .84rem; font-weight: 600 }
 .lib-sort { display: flex; align-items: center; gap: .3rem; padding: .2rem 0; border: 0; background: transparent; font-weight: 600 }
 .lib .lib-sort:enabled:hover { background: transparent; color: var(--text) }
-.lib-stick { position: sticky; z-index: 5; top: 0; display: flex; align-items: center; justify-content: space-between; gap: .75rem; height: 56px; background: var(--bg); overflow-x: auto; scrollbar-width: none }
+.lib-stick { position: sticky; z-index: 5; top: 0; display: flex; align-items: center; justify-content: space-between; gap: .75rem; height: 56px; padding-inline: .5rem; border-radius: 1rem 1rem 0 0; background: var(--glass-solid); overflow-x: auto; scrollbar-width: none }
 .lib-stick .lib-tools { flex-wrap: nowrap; white-space: nowrap }
 .lib-check { display: grid; place-items: center; min-height: 2.25rem; cursor: pointer }
-.lib input[type=checkbox] { width: 1.05rem; height: 1.05rem; padding: 0; flex: none }
 .lib-number { display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border: 0; background: transparent; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 450 }
 .lib-number > * { grid-area: 1/1 }
 .lib-number > .lib-icon { opacity: 0 }
@@ -138,7 +135,7 @@ div.lib-hit { padding: 0 .35rem 0 0 }
 .lib-letters button:disabled { opacity: .3 }
 .lib-letter-bubble { position: absolute; right: 2.2rem; top: 40%; display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 1rem; background: var(--brand); color: white; font-size: 2rem; font-weight: 750; pointer-events: none }
 
-.lib-card { height: 100%; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); transition: border-color .12s }
+.lib-card { height: 100%; min-width: 0; overflow: hidden; border: 1px solid var(--glass-edge); border-radius: 1rem; background: var(--glass); box-shadow: var(--glass-light); transition: border-color .12s }
 .lib-card:hover { border-color: #675278 }
 .lib-card > a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; color: var(--text); font-size: .95rem; font-weight: 620; line-height: 20px }
 .lib-card > p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .86rem; line-height: 20px }
@@ -188,7 +185,7 @@ div.lib-hit { padding: 0 .35rem 0 0 }
 .lib-findings > li { display: grid; gap: .45rem }
 
 .lib-arena { display: grid; gap: 1rem; grid-template-columns: repeat(2,minmax(0,1fr)); max-width: 54rem; margin-inline: auto; width: 100%; overflow: hidden; padding: .5rem }
-.lib-version { position: relative; display: grid; gap: .5rem; align-content: start; min-width: 0; padding: 1rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); overflow-wrap: anywhere }
+.lib-version { position: relative; display: grid; gap: .5rem; align-content: start; min-width: 0; padding: 1rem; border: 1px solid var(--glass-edge); border-radius: 1rem; background: var(--glass-solid); overflow-wrap: anywhere }
 .lib-box > .lib-version { width: min(24rem,100%) }
 .lib-version .lib-cover { width: min(13rem,100%); border-radius: .7rem }
 .lib-version dl { display: grid; grid-template-columns: auto minmax(0,1fr); gap: .15rem .8rem; font-size: .88rem }
@@ -204,9 +201,8 @@ div.lib-hit { padding: 0 .35rem 0 0 }
 
 .lib .lib-dialog { margin: auto }
 .lib .lib-menu-layer { margin: 0 }
-.lib-dialog { width: min(34rem,calc(100vw - 1.5rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); color: var(--text); overflow: hidden }
+.lib-dialog { width: min(34rem,calc(100vw - 1.5rem)); max-height: calc(100dvh - 2rem); padding: 0; overflow: hidden }
 .lib-dialog.wide { width: min(50rem,calc(100vw - 1.5rem)) }
-.lib-dialog::backdrop { background: #000a }
 .lib-dialog-body { display: flex; flex-direction: column; gap: .8rem; max-height: calc(100dvh - 2.2rem); padding: 1.2rem }
 .lib-dialog-body > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem }
 .lib-dialog-body h2 { overflow-wrap: anywhere }
@@ -223,9 +219,9 @@ div.lib-hit { padding: 0 .35rem 0 0 }
 .lib-lyrics.plain { white-space: pre-wrap }
 
 .lib-menu-layer { position: fixed; inset: 0; z-index: 60 }
-.lib-menu { position: fixed; width: 288px; max-width: calc(100vw - 16px); overflow: auto; padding: .4rem; border: 1px solid var(--line); border-radius: .8rem; background: #20282b; box-shadow: 0 1rem 3rem #000a }
+.lib-menu { position: fixed; width: 288px; max-width: calc(100vw - 16px); overflow: auto; padding: .4rem; border: 1px solid var(--glass-edge); border-radius: 1.25rem; background: var(--glass-solid); box-shadow: var(--glass-light), 0 1rem 3rem #000a }
 .lib-menu > p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .35rem .65rem; font-size: .86rem }
-.lib-menu [role=menuitem] { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 2.5rem; padding: .35rem .65rem; border: 0; border-radius: .5rem; background: transparent; color: var(--text); text-align: left; font-weight: 500 }
+.lib-menu [role=menuitem] { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 2.5rem; padding: .35rem .65rem; border: 0; border-radius: .9rem; background: transparent; color: var(--text); text-align: left; font-weight: 500 }
 .lib-menu [role=menuitem]:hover, .lib-menu [role=menuitem]:focus { background: #ffffff14; text-decoration: none }
 .lib-toast { position: fixed; z-index: 55; right: 1.25rem; bottom: 7rem; max-width: min(26rem,calc(100vw - 2.5rem)) }
 .lib-toast > div { display: flex; align-items: center; gap: .75rem; padding: .6rem .6rem .6rem 1rem; border: 1px solid #5d4872; border-radius: .75rem; background: #292033; box-shadow: 0 .6rem 2rem #0008; overflow-wrap: anywhere }

@@ -149,7 +149,7 @@ pub fn collections(props: &crate::PageProps) -> Html {
             Some(id) if !id.is_empty() && !id.contains('/') => {
                 html! { <detail::PlaylistDetail key={id.to_owned()} id={id.to_owned()} /> }
             }
-            _ => ui::empty("Seite nicht gefunden", "", html! {}),
+            _ => html! { <crate::errors::Fault failure={crate::errors::missing_page()}/> },
         },
     };
     html! {

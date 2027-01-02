@@ -21,6 +21,10 @@ const EVENTS: [&str; 9] = [
     "ended",
     "error",
 ];
+/// The limiter while the volume is above 100 %. Its threshold, and the makeup gain
+/// Web Audio adds by itself: 0.6 of the reduction at full scale, 1 dB * (1 - 1/20).
+const BOOST_CEILING: f64 = -1.;
+const BOOST_MAKEUP: f64 = 0.57;
 /// Loudness measurements kept in the browser; the server remembers them all.
 const MEASUREMENTS: usize = 200;
 
@@ -76,8 +80,6 @@ impl Graph {
             g.set(node.frequency(), hz);
             g.set(node.q(), 1.41);
         }
-        g.set(g.limiter.threshold(), -0.5);
-        g.set(g.limiter.knee(), 3.);
         g.set(g.limiter.ratio(), 20.);
         g.set(g.limiter.attack(), 0.003);
         g.set(g.limiter.release(), 0.1);
@@ -90,8 +92,22 @@ impl Graph {
         param.set_at(value, self.ctx.now());
     }
     fn apply(&self, s: &Sound) {
-        self.set(self.master.level(), if s.muted { 0. } else { s.volume });
-        self.set(self.preamp.level(), linear(s.headroom()));
+        // Amplified ahead of the limiter, so the limiter holds the peaks.
+        let boosted = s.volume > 1.;
+        let volume = match s.volume {
+            _ if s.muted => 0.,
+            _ if boosted => linear(-BOOST_MAKEUP),
+            volume => volume,
+        };
+        self.set(self.master.level(), volume);
+        self.set(self.preamp.level(), linear(s.headroom()) * s.volume.max(1.));
+        let (ceiling, knee) = if boosted {
+            (BOOST_CEILING, 0.)
+        } else {
+            (-0.5, 3.)
+        };
+        self.set(self.limiter.threshold(), ceiling);
+        self.set(self.limiter.knee(), knee);
         // One channel is the mean of both; the nodes behind it play it on both sides.
         self.mono.set_channels(if s.mono { 1 } else { 2 });
         let graphic = s.eq_enabled && s.eq_mode != "parametric";
@@ -120,7 +136,7 @@ impl Graph {
         }
         self.set(self.balance.pan(), s.balance);
         self.balance.disconnect();
-        self.balance.connect(if s.limiter_enabled {
+        self.balance.connect(if s.limiter_enabled || boosted {
             &self.limiter
         } else {
             &self.analyser
@@ -144,6 +160,8 @@ pub struct Engine {
     decks: [HtmlAudioElement; 2],
     active: usize,
     graph: Option<Graph>,
+    /// False once the browser refused the graph.
+    pub boost: bool,
     sound: Sound,
     crossfade: f64,
     /// Where to start, until the deck knows its duration.
@@ -174,6 +192,7 @@ impl Engine {
             decks,
             active: 0,
             graph: None,
+            boost: true,
             sound: Sound::default(),
             crossfade: 0.,
             start: None,
@@ -230,6 +249,7 @@ impl Engine {
     fn wake(&mut self) {
         if self.graph.is_none() {
             self.graph = Graph::new(&self.decks);
+            self.boost = self.graph.is_some();
             self.apply(None);
             self.level(self.active);
         }
@@ -251,10 +271,10 @@ impl Engine {
         }
         for deck in &self.decks {
             rate(deck, self.sound.playback_rate);
-            if self.graph.is_none() {
-                deck.set_volume(self.sound.volume);
-                deck.set_muted(self.sound.muted);
-            }
+            // The element's own level multiplies with the graph's, and it ends at 1.
+            let plain = self.graph.is_none();
+            deck.set_volume(if plain { self.sound.volume.min(1.) } else { 1. });
+            deck.set_muted(plain && self.sound.muted);
         }
         if let Some(g) = &self.graph {
             g.apply(&self.sound);
