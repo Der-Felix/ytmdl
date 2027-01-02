@@ -277,6 +277,7 @@ pub fn subscriptions(props: &crate::PageProps) -> Html {
     });
     let query = use_state(Query::default);
     let expanded = use_state_eq(|| false);
+    let actions = use_state_eq(|| false);
     let open = use_state(|| Open::None);
     let busy = use_state_eq(|| false);
     let notice = use_state_eq(|| None::<String>);
@@ -600,7 +601,9 @@ pub fn subscriptions(props: &crate::PageProps) -> Html {
                     </p>
                 </div>
                 if ready && total > 0 {
-                    <div class="sub-actions">
+                    <button type="button" class="sub-btn sub-tools-toggle" aria-expanded={actions.to_string()} aria-controls="sub-tools"
+                        onclick={{let actions=actions.clone(); move |_| actions.set(!*actions)}}>{"Aktionen"}</button>
+                    <div id="sub-tools" class={classes!("sub-actions", (*actions).then_some("open"))}>
                         if admin {
                             <button type="button" class="sub-btn" onclick={show(Open::Ai)}>{icon(SPARKLES)}{"Mit KI ergänzen"}</button>
                             {import()}

@@ -321,6 +321,12 @@ fn shell(props: &PageProps) -> Html {
     html! {<div class="shell">
         <aside class="rail" onkeydown={escape}>
             <a href="/" class="brand" onclick={close.clone()}><img src="/logo-mark.png" alt=""/>{"YTMDL"}</a>
+            <div class="rail-shortcuts">
+                {for [2,8,9].into_iter().map(|i| {
+                    let (to,label) = nav().nth(i).unwrap();
+                    html! {<a href={to} aria-label={label} title={label} onclick={close.clone()} aria-current={active(route,to).then_some("page")}>{icon(i)}</a>}
+                })}
+            </div>
             <button type="button" class="rail-toggle" ref={menu_button} aria-controls="navigation" aria-expanded={menu.to_string()} onclick={toggle}>
                 {if *menu { "Schließen" } else { "Menü" }}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
