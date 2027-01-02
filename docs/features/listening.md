@@ -70,7 +70,10 @@ own `TZ` setting, else UTC. An unknown zone is `400 INVALID_REQUEST`.
 
 ### `GET /library/mixes`
 
-Query: `tz` (optional).
+Both `tz` and `preview` are optional. The Rust web home page requests
+`GET /library/mixes?preview=1` to get up to four mixes in the same order
+as the full list. The server stops once four mixes qualify. Omit
+`preview` for the full selection shown on “Für dich”.
 
 Returns an array of mixes. Each mix is stable for the user's calendar day
 (the same `id` lists the same tracks all day) and changes the next day. A mix

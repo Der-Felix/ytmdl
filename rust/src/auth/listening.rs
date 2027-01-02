@@ -18,7 +18,7 @@ fn invalid(s: &str) -> AppError {
 fn conflict(s: &str) -> AppError {
     AppError::new(Code::Conflict, s)
 }
-fn param(parts: &Parts, key: &str) -> String {
+pub(super) fn param(parts: &Parts, key: &str) -> String {
     url::form_urlencoded::parse(parts.uri.query().unwrap_or_default().as_bytes())
         .find(|(k, _)| k == key)
         .map(|(_, v)| v.into_owned())

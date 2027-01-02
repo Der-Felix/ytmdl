@@ -42,7 +42,7 @@ pub fn home() -> Html {
     let session = use_memo((page.user.clone(), page.now.clone()), |(user, now)| {
         last_session(user, &now.0)
     });
-    let (mixes, retry_mixes) = use_load("/library/mixes".into());
+    let (mixes, retry_mixes) = use_load("/library/mixes?preview=1".into());
     let (history, retry_history) = use_load("/history?sort=recent".into());
     let (releases, retry_releases) =
         use_load("/library/releases?in_library=true&sort=recent&order=desc&limit=6".into());

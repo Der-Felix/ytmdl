@@ -19,7 +19,11 @@ pub(super) struct Candidate {
     shuffle: String,
 }
 impl Candidate {
-    pub(super) fn read(row: PgRow, now: DateTime<Utc>) -> Result<Self> {
+    pub(super) fn read(
+        row: PgRow,
+        now: DateTime<Utc>,
+        affinities: &HashMap<String, f64>,
+    ) -> Result<Self> {
         let age = |i: usize| -> Result<Option<f64>> {
             Ok(row
                 .try_get::<Option<DateTime<Utc>>, _>(i)?
@@ -33,9 +37,11 @@ impl Candidate {
         } else {
             3.0 * skips.min(4) as f64 + if skipped < 7.0 { 4.0 } else { 0.0 }
         };
+        let artist: String = row.try_get(1)?;
         Ok(Self {
             id: row.try_get(0)?,
-            artist: row.try_get(1)?,
+            affinity: affinities.get(&artist).copied().unwrap_or_default(),
+            artist,
             title: row.try_get(2)?,
             release: row.try_get(3)?,
             plays: row.try_get(4)?,
@@ -43,9 +49,8 @@ impl Candidate {
             skips,
             days,
             penalty,
-            affinity: row.try_get(9)?,
-            weight: row.try_get(10)?,
-            shuffle: row.try_get(11)?,
+            weight: row.try_get(9)?,
+            shuffle: row.try_get(10)?,
         })
     }
     pub(super) fn liked(&self) -> bool {
