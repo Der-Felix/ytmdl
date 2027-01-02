@@ -49,7 +49,7 @@ button.primary:enabled:hover { background:var(--brand); filter:brightness(1.08) 
 .nav-group { text-transform:uppercase; font-weight:650; letter-spacing:.12em; font-size:.69rem; padding:1.4rem .8rem .35rem; color:#9896a8 }
 .rail nav a, .identity button, .rail-toggle { display:flex; align-items:center; gap:.8rem; color:#c1c1cf; padding:.68rem .8rem; font-size:.94rem; font-weight:500; border-radius:.6rem; min-width:0 }
 .rail nav a svg { flex:none }
-.rail nav a:hover, .identity button:hover { color:var(--text); background:#ffffff0b }
+.rail nav a:not([aria-current=page]):hover, .identity button:hover { color:var(--text); background:#ffffff0b }
 .rail nav [aria-current=page] { color:#ff82cd; font-weight:650; background:linear-gradient(100deg,#fa007d26,#ab21f012) }
 .rail nav [aria-current=page] svg { color:#ff4eac }
 .rail-tools,.identity { display:flex; gap:.3rem; align-items:center; justify-content:space-between }

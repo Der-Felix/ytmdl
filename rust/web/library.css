@@ -34,13 +34,13 @@
 
 .lib-badge { display: inline-block; padding: .08rem .5rem; border-radius: .4rem; background: #ffffff12; color: #cad4d6; font-size: .78rem; font-weight: 600; white-space: nowrap }
 .lib-badge.good { color: var(--good); background: #8fe6a81c }
-.lib-badge.accent { color: var(--accent); background: #88e4bf1c }
+.lib-badge.accent { color: var(--accent); background: #ff8ad11c }
 .lib-badge.warn { color: var(--warn); background: #f2ca7d1c }
 .lib-badge.bad { color: var(--danger); background: #ff98941c }
 .lib h3 > .lib-badge { margin-left: .6rem; vertical-align: middle; letter-spacing: 0 }
 .lib .good { color: var(--good) }
 .lib-warning { color: var(--warn) }
-.lib-note { padding: .7rem 1rem; border: 1px solid #3b6b5a; border-radius: .65rem; background: #1b302a }
+.lib-note { padding: .7rem 1rem; border: 1px solid #5d4872; border-radius: .65rem; background: #292033 }
 .lib-box { min-width: 0; padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; background: #ffffff05 }
 .lib section.lib-box { display: grid; gap: .6rem; grid-template-columns: minmax(0,1fr) }
 .lib section.lib-box > .lib-b { justify-self: start }
@@ -139,7 +139,7 @@ div.lib-hit { padding: 0 .35rem 0 0 }
 .lib-letter-bubble { position: absolute; right: 2.2rem; top: 40%; display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 1rem; background: var(--brand); color: white; font-size: 2rem; font-weight: 750; pointer-events: none }
 
 .lib-card { height: 100%; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); transition: border-color .12s }
-.lib-card:hover { border-color: #506264 }
+.lib-card:hover { border-color: #675278 }
 .lib-card > a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; color: var(--text); font-size: .95rem; font-weight: 620; line-height: 20px }
 .lib-card > p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .86rem; line-height: 20px }
 .lib-card.release { padding: 12px }
@@ -193,7 +193,7 @@ div.lib-hit { padding: 0 .35rem 0 0 }
 .lib-version .lib-cover { width: min(13rem,100%); border-radius: .7rem }
 .lib-version dl { display: grid; grid-template-columns: auto minmax(0,1fr); gap: .15rem .8rem; font-size: .88rem }
 .lib-version dt { color: var(--muted) }
-.lib-version.new { border-color: #3b6b5a; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none }
+.lib-version.new { border-color: #5d4872; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none }
 .lib-version.leave-left, .lib-version.leave-right { transition: transform .18s ease-in, opacity .18s; opacity: 0 }
 .lib-version.leave-left { transform: translateX(-120%) !important }
 .lib-version.leave-right { transform: translateX(120%) !important }
@@ -228,7 +228,7 @@ div.lib-hit { padding: 0 .35rem 0 0 }
 .lib-menu [role=menuitem] { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 2.5rem; padding: .35rem .65rem; border: 0; border-radius: .5rem; background: transparent; color: var(--text); text-align: left; font-weight: 500 }
 .lib-menu [role=menuitem]:hover, .lib-menu [role=menuitem]:focus { background: #ffffff14; text-decoration: none }
 .lib-toast { position: fixed; z-index: 55; right: 1.25rem; bottom: 7rem; max-width: min(26rem,calc(100vw - 2.5rem)) }
-.lib-toast > div { display: flex; align-items: center; gap: .75rem; padding: .6rem .6rem .6rem 1rem; border: 1px solid #3b6b5a; border-radius: .75rem; background: #1b302a; box-shadow: 0 .6rem 2rem #0008; overflow-wrap: anywhere }
+.lib-toast > div { display: flex; align-items: center; gap: .75rem; padding: .6rem .6rem .6rem 1rem; border: 1px solid #5d4872; border-radius: .75rem; background: #292033; box-shadow: 0 .6rem 2rem #0008; overflow-wrap: anywhere }
 .lib-toast > .failed { border-color: #6b3735; background: #351f23 }
 
 @media (min-width:1024px) {
