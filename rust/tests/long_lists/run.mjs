@@ -284,10 +284,18 @@ async function favorites() {
   await page.getByRole('button', { name: 'Zur Warteschlange', exact: true }).click()
   const bar = page.locator('.player-bar')
   await bar.waitFor()
-  for (const width of [320, 390, 800, 1050, 1280]) {
+  for (const width of [320, 390, 800, 801, 1041, 1280]) {
     await page.setViewportSize({ width, height: 800 })
     assert.ok(await bar.evaluate(el => el.scrollWidth <= el.clientWidth), 'player overflow at ' + width)
     assert.ok(await bar.locator('.player-play').isVisible())
+    const dock = await bar.boundingBox()
+    const main = await page.locator('#main').boundingBox()
+    if (width > 800) assert.ok(dock.x + dock.width <= main.x, 'dock overlaps content')
+    else assert.ok(dock.height < 70, 'paused player needs a single row')
+    await bar.getByRole('button', { name: 'Leiste ausklappen' }).click()
+    await bar.locator('.player-seek').waitFor()
+    assert.ok(await bar.evaluate(el => el.scrollWidth <= el.clientWidth), 'expanded overflow at ' + width)
+    await bar.getByRole('button', { name: 'Leiste einklappen' }).click()
   }
   await page.getByRole('button', { name: /^Warteschlange öffnen/ }).click()
   await page.getByText(`Titel (${COUNT})`).waitFor()

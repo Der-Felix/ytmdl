@@ -13,6 +13,8 @@ use yew::prelude::*;
 /// Shapes from Lucide (ISC licence).
 pub fn icon(name: &str) -> Html {
     let d = match name {
+        "up" => "m6 15 6-6 6 6",
+        "down" => "m6 9 6 6 6-6",
         "play" => "M6 4.5v15a1 1 0 0 0 1.5.9l12.4-7.5a1 1 0 0 0 0-1.8L7.5 3.6A1 1 0 0 0 6 4.5z",
         "pause" => {
             "M6 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM15 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"
