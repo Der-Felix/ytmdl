@@ -26,18 +26,15 @@ const TOOLS: [(&str, &str); 7] = [
 pub fn tools_panel(p: &ToolsProps) -> Html {
     let ctx = use_ctx();
     let allowed = move |tool: &str| ctx.admin || !matches!(tool, "trash" | "audio");
-    let open = use_state(|| {
-        TOOLS
-            .iter()
-            .find(|x| x.0 == p.tool && allowed(x.0))
-            .map_or("history", |x| x.0)
-    });
+    let open = TOOLS
+        .iter()
+        .find(|x| x.0 == p.tool && allowed(x.0))
+        .map_or("history", |x| x.0);
     html! {<section class="card lib-stack">
         <div class="lib-tools small">{for TOOLS.into_iter().filter(|x| allowed(x.0)).map(|(id, label)| {
-            let to = open.clone();
-            choice(label, *open == id, click(move || to.set(id)))
+            choice(label, open == id, click(move || super::lists::update(&[("tool", id)])))
         })}</div>
-        {match *open {
+        {match open {
             "radio" => html! {<RadioPanel/>},
             "handoff" => html! {<HandoffPanel/>},
             "duplicates" => html! {<DuplicatePanel/>},
@@ -332,7 +329,9 @@ fn artwork_panel() -> Html {
     {
         let missing = missing.clone();
         use_effect_with(
-            (*kind, answer.clone(), *version),
+            // The thumbnails already load the local artwork. Only probe every
+            // file when the user explicitly filters for missing originals.
+            (*kind, answer.clone().filter(|_| *only), *version),
             move |(kind, answer, _)| {
                 let alive = Rc::new(Cell::new(true));
                 missing.set(None);
@@ -371,13 +370,18 @@ fn artwork_panel() -> Html {
     html! {<><div class="lib-tools small">{choice("Künstlerbilder", *kind == "artists", pick("artists"))}{choice("Albumcover", *kind == "releases", pick("releases"))}</div>
         <input type="search" aria-label="Cover nach Namen suchen" placeholder="Name suchen …" value={(*text).clone()} oninput={let t = text.clone(); move |e: InputEvent| t.set(input_value(&e))}/>
         <label class="lib-tick"><input type="checkbox" checked={*only} onchange={let o = only.clone(); move |e: Event| o.set(checked(&e))}/>{"Auf dieser Seite nur fehlende lokale Bilder"}</label>
-        {fetched.status()}if let Some(Err(e)) = &*missing {{failure(e, {let v = version.clone(); click(move || v.set(*v + 1))})}}
+        {fetched.status()}
+        if *only && missing.is_none() && answer.is_some() {
+            <p role="status">{"Lokale Bilder werden geprüft …"}</p>
+        }
+        if let Some(Err(e)) = &*missing {{failure(e, {let v = version.clone(); click(move || v.set(*v + 1))})}}
         if let Some(answer) = &answer {
             <div class="lib-pairs">{for arr(answer, "data").iter().filter(|x| !*only || gone(s(x, "id"))).map(|x| {
                 let id = s(x, "id").to_owned();
                 let label = or(s(x, "name"), s(x, "title")).to_owned();
                 html! {<div class="lib-box lib-pair" key={id.clone()}><Cover round={*kind == "artists"} src={format!("{}?v={}", artwork(*kind, &id), *version)} alt={label.clone()}/>
-                    <div><strong>{label}</strong><p class="muted">{match &*missing {Some(Ok(_)) if gone(&id) => "Kein lokales Bild vorhanden", Some(Ok(_)) => "Lokales Bild vorhanden", _ => "Bild wird geprüft …"}}</p>
+                    <div><strong>{label}</strong>
+                    if *only {<p class="muted">{"Kein lokales Bild vorhanden"}</p>}
                     if ctx.admin {<ArtworkEditor kind={*kind} {id} saved={let v = version.clone(); Callback::from(move |()| v.set(*v + 1))}/>}</div></div>}
             })}</div>
             <div class="lib-tools small"><button type="button" class="lib-b small" disabled={*offset == 0} onclick={move_to(offset.saturating_sub(20))}>{"Zurück"}</button>

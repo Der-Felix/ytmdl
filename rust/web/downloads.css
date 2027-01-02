@@ -60,6 +60,10 @@ a.dl-btn.primary:hover { background:var(--brand); filter:brightness(1.08) }
 .dl-empty p { max-width:32rem }
 .dl-tile { display:grid; place-items:center; flex:none; width:2.35rem; height:2.35rem; border:1px solid var(--line); border-radius:.65rem; background:var(--dl-soft); color:var(--muted) }
 .dl-skeleton { height:4rem; border-radius:.8rem; background:var(--panel); animation:dl-pulse 1.6s ease-in-out infinite }
+@media (min-width:1024px) {
+  .dl-summary-loading .dl-skeleton { height:11rem }
+  .dl-summary-loading .dl-fold { height:15rem }
+}
 .dl-skeleton.square { height:auto; aspect-ratio:1 }
 .dl-skeleton.button { width:10rem; height:2.5rem }
 

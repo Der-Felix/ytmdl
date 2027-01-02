@@ -6,7 +6,11 @@ use super::{
 };
 use crate::{api, player};
 use serde_json::Value;
-use std::{cmp::Ordering, collections::HashSet, rc::Rc};
+use std::{
+    cmp::{Ordering, Reverse},
+    collections::HashSet,
+    rc::Rc,
+};
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::{Element, HtmlElement};
@@ -245,7 +249,7 @@ const SORTS: [(Sort, &str, &str); 5] = [
     (Sort::Duration, "duration", "Dauer"),
     (Sort::Number, "track_number", "Nummer"),
 ];
-pub fn sorted(tracks: &[Value], sort: Sort, descending: bool) -> Vec<Value> {
+pub fn sorted(mut tracks: Vec<Value>, sort: Sort, descending: bool) -> Vec<Value> {
     let name = |track: &Value| match sort {
         Sort::Title => text(track, "title").to_lowercase(),
         Sort::Album => text(track, "album").to_lowercase(),
@@ -256,7 +260,6 @@ pub fn sorted(tracks: &[Value], sort: Sort, descending: bool) -> Vec<Value> {
             .to_lowercase(),
     };
     let order = |by: Ordering| if descending { by.reverse() } else { by };
-    let mut tracks = tracks.to_vec();
     match sort {
         Sort::Duration | Sort::Number => {
             let key = if sort == Sort::Duration {
@@ -266,7 +269,9 @@ pub fn sorted(tracks: &[Value], sort: Sort, descending: bool) -> Vec<Value> {
             };
             tracks.sort_by(|a, b| order(num(a, key).total_cmp(&num(b, key))));
         }
-        _ => tracks.sort_by(|a, b| order(name(a).cmp(&name(b)))),
+        // Each name is folded once, not on every comparison.
+        _ if descending => tracks.sort_by_cached_key(|track| Reverse(name(track))),
+        _ => tracks.sort_by_cached_key(name),
     }
     tracks
 }
@@ -502,17 +507,18 @@ mod tests {
 
     #[test]
     fn sorts_by_name_and_number_in_both_directions() {
-        let tracks = [
+        let tracks = vec![
             json!({"id":"1","title":"b","artists":["Z"],"duration_ms":10}),
             json!({"id":"2","title":"A","artists":[],"album_artist":"a","duration_ms":9}),
         ];
         let ids = |sort, down| {
-            sorted(&tracks, sort, down)
+            sorted(tracks.clone(), sort, down)
                 .iter()
                 .map(|track| text(track, "id").to_owned())
                 .collect::<Vec<_>>()
         };
         assert_eq!(ids(Sort::Title, false), ["2", "1"]);
+        assert_eq!(ids(Sort::Title, true), ["1", "2"]);
         assert_eq!(ids(Sort::Artist, true), ["1", "2"]);
         assert_eq!(ids(Sort::Duration, false), ["2", "1"]);
     }

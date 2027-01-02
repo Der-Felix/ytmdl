@@ -14,6 +14,9 @@ cargo build --locked --bin ytmdl-server
 for browser in ${WEB_BROWSERS:-chromium firefox webkit}; do
   WEB_BROWSER="$browser" WEB_TEST_SCOPE=full python3 tests/web_flow.py
   WEB_BROWSER="$browser" WEB_TEST_SCOPE=audio python3 tests/web_flow.py
+  if [ "$browser" = chromium ]; then
+    WEB_BROWSER=chromium WEB_TEST_SCOPE=pages python3 tests/web_flow.py
+  fi
 done
 node --test tests/subscriptions_ui/compare.test.mjs
 node tests/subscriptions_ui/run.mjs web/dist --runs=5 --compare=tests/subscriptions_ui/baseline.json
