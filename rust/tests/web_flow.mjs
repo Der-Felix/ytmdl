@@ -38,7 +38,16 @@ try {
   await input('confirm',password)
   await page.locator('button[type=submit]').click()
   await page.locator('nav a[aria-current=page]').waitFor()
+  // The navigation appears before the second subscription page is requested.
+  // Verify the complete initial load before invalidating its session.
+  const total = page.locator('#main [data-mode="all"] span')
+  await total.waitFor()
+  assert.equal(await total.innerText(), '1000')
+  const logout = page.waitForResponse(r => r.request().method() === 'POST' &&
+    new URL(r.url()).pathname === '/api/v1/auth/logout')
   await page.getByRole('button',{name:'Abmelden',exact:true}).click()
+  assert.ok((await logout).ok())
+  await page.waitForURL(origin+'/login')
   await input('username','local-test')
   await input('password',password)
   await page.locator('button[type=submit]').click()
