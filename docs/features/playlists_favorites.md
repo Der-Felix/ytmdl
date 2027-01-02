@@ -13,6 +13,13 @@ YTMDL provides user-managed playlists and track favorites, fully integrated with
 - **Duplicate Prevention:** The database enforces uniqueness per playlist and track (`UNIQUE(playlist_id, track_id)`), preventing accidental duplicate entries.
 
 ### Track Favorites
+
+The permanent **Favoriten** playlist uses the same hearts as the sidebar and
+player. Play it in order, shuffle it or add it to the queue. Removing a heart
+also removes that track from the list. To keep a separate selection, create
+an [intelligent playlist](./library-tools#intelligent-playlists) with a
+favorites filter and your own rules.
+
 - **One-Click Favoriting:** Quick-action heart toggle on every track row and player view to mark tracks as favorites.
 - **Dedicated Favorites View:** Dedicated navigation item and library view displaying all favorited tracks with instant playback and management.
 - **Dynamic Updates:** Adding or removing favorites immediately synchronizes across the user interface without page reloads.

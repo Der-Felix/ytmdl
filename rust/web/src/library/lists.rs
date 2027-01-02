@@ -204,6 +204,7 @@ fn genre_select(p: &GenreProps) -> Html {
     };
     html! {<>
         <label class="lib-foldable">{"Genre"}<select aria-label="Genre" onchange={pick}>
+            <button type="button"><selectedcontent></selectedcontent></button>
             <option value="" selected={filters.genre.is_empty() && !filters.genre_missing}>{"Alle Genres"}</option>
             <option value="missing" selected={filters.genre_missing}>{"Ohne Genre"}</option>
             {for names.iter().map(|g| html!{<option key={g.clone()} value={format!("genre:{g}")} selected={*g == filters.genre}>{g}</option>})}

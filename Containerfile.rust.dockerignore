@@ -11,6 +11,7 @@
 !rust/web/Cargo.lock
 !rust/web/src/**
 !rust/web/*.css
+!rust/web/error.svg
 !rust/web/index.html
 !rust/web/start.js
 !rust/web/build.sh

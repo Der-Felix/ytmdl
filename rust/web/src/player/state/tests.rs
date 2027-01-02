@@ -375,3 +375,21 @@ fn late_library_page_preserves_order_and_ignores_replaced_queue() {
     s.extend_list(&token, &ts("f"));
     assert_eq!(shown(&s), "a b c d e");
 }
+
+#[test]
+fn volume_reaches_200_percent_and_is_saved() {
+    let mut s = playing("a", 0);
+    assert_eq!(s.sound.volume, 1.);
+    s.tune(|s| s.volume = 3.);
+    assert_eq!(s.sound.volume, MAX_VOLUME);
+    s.tune(|s| s.volume = 1.5);
+    let saved = serde_json::to_value(&s).unwrap();
+    let back = State::restore(&saved, vec![], vec![]);
+    assert_eq!((back.sound.volume, back.boost), (1.5, true));
+    // Steps of a key press meet 100 % exactly, which needs no amplifier.
+    s.tune(|s| s.volume = 0.3);
+    for _ in 0..14 {
+        s.tune(|s| s.volume += 0.05);
+    }
+    assert_eq!(s.sound.volume, 1.);
+}

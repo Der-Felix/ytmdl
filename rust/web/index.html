@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101416">
+  <meta name="theme-color" content="#0b0a13">
   <link rel="icon" href="/favicon.svg">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -12,5 +12,16 @@
   <script type="module" src="/assets/VERSION/start.js"></script>
   <title>YTMDL</title>
 </head>
-<body><noscript>Für die Weboberfläche sind JavaScript und WebAssembly erforderlich.</noscript></body>
+<body>
+  <!-- The application empties the body when it starts. Until then errors.css keeps this hidden. -->
+  <main id="boot" class="entry">
+    <section class="fault">
+      <div class="fault-figure">ERROR_ART</div>
+      <h1 tabindex="-1">YTMDL ist noch nicht bereit</h1>
+      <p class="scripted">Das Laden dauert ungewöhnlich lange. Prüfe deine Verbindung und lade die Seite neu. Hilft das nicht, aktualisiere deinen Browser.</p>
+      <noscript><p>YTMDL braucht JavaScript und WebAssembly. Aktiviere beides und lade die Seite neu.</p></noscript>
+      <div class="fault-actions"><a class="primary" href="">Neu laden</a><a href="/">Zur Startseite</a></div>
+    </section>
+  </main>
+</body>
 </html>

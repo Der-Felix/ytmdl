@@ -11,13 +11,13 @@ public = Path("../../frontend/public")
 out = Path("dist")
 # Keep the cascade deterministic and local editor copies out of the bundle.
 css = [Path(name) for name in (
-    "base.css", "account.css", "collections.css", "downloads.css", "library.css",
+    "base.css", "account.css", "collections.css", "downloads.css", "errors.css", "library.css",
     "listen.css", "offline.css", "player.css", "settings.css", "subscriptions.css",
     "glass.css",
 )]
 (source / "app.css").write_text("\n".join(p.read_text() for p in css))
 digest = sha256()
-for path in [Path("index.html"), *sorted(source.iterdir()), *sorted(public.iterdir())]:
+for path in [Path("index.html"), Path("error.svg"), *sorted(source.iterdir()), *sorted(public.iterdir())]:
     if path.is_file():
         digest.update(path.name.encode())
         digest.update(sha256(path.read_bytes()).digest())
@@ -36,6 +36,7 @@ manifest = ["/", "/offline", "/logo-mark.png", "/favicon.svg"]
 manifest.extend("/" + str(p.relative_to(out)) for p in sorted(assets.iterdir()) if p.is_file() and p.suffix != ".gz")
 (out / "offline-shell.json").write_text(json.dumps(dict(version=version, assets=manifest)))
 (out / "offline-sw.js").write_text((public / "offline-sw.js").read_text().replace("__YTMDL_SHELL_VERSION__",version))
-(out / "index.tmp").write_text(Path("index.html").read_text().replace("VERSION", version))
+index = Path("index.html").read_text().replace("VERSION", version)
+(out / "index.tmp").write_text(index.replace("ERROR_ART", Path("error.svg").read_text()))
 (out / "index.tmp").replace(out / "index.html")
 print(f"Built {out.resolve()} ({version})")

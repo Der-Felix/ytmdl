@@ -834,6 +834,7 @@ pub fn track_dialog(p: &DetailProps) -> Html {
     let detail = use_get(path.clone());
     let task = use_task();
     let lyrics = use_state(|| false);
+    let asking = use_state(|| false);
     let answer = detail.answer();
     let data = answer.as_ref().map_or(&Value::Null, |x| &x["data"]);
     let (track, file) = (&data["track"], &data["file"]);
@@ -855,12 +856,8 @@ pub fn track_dialog(p: &DetailProps) -> Html {
     let delete = {
         let (task, path, deleted) = (task.clone(), path.clone(), p.deleted.clone());
         click(move || {
-            if confirm(
-                "Möchtest du diesen Titel wirklich aus der Bibliothek löschen? Die Audiodatei wird gelöscht.",
-            ) {
-                let deleted = deleted.clone();
-                task.send("DELETE", path.clone(), None, move |_| deleted.emit(()));
-            }
+            let deleted = deleted.clone();
+            task.send("DELETE", path.clone(), None, move |_| deleted.emit(()));
         })
     };
     let of = |no: &str, total: &str, none: &str| {
@@ -880,7 +877,7 @@ pub fn track_dialog(p: &DetailProps) -> Html {
     let actions = html! {<>
         <button type="button" class="lib-b" disabled={off} onclick={act("retag", "Tags wurden neu geschrieben.")}>{"Retag"}</button>
         <button type="button" class="lib-b" disabled={off} onclick={act("redownload", "Der Titel wird neu geladen.")}>{"Neu laden"}</button>
-        if ctx.admin {<button type="button" class="lib-b danger" disabled={off} onclick={delete}>{"Löschen"}</button>}
+        if ctx.admin {<button type="button" class="lib-b danger" disabled={off} onclick={ask_delete(&asking, &task)}>{"Löschen"}</button>}
         <button type="button" class="lib-b quiet" disabled={*task.busy} onclick={p.close.reform(|_| ())}>{"Schließen"}</button>
     </>};
     let title = or(s(track, "title"), "Titel-Details").to_owned();
@@ -920,6 +917,7 @@ pub fn track_dialog(p: &DetailProps) -> Html {
         }
     </Dialog>
     if *lyrics {<LyricsDialog id={p.id.clone()} title={s(track, "title").to_owned()} close={let l = lyrics.clone(); Callback::from(move |()| l.set(false))} changed={detail.reload.clone()}/>}
+    {confirm_delete(&asking, &task, "Titel löschen?", format!("„{}“ und die zugehörige Audiodatei werden aus der Bibliothek gelöscht.", s(track, "title")), delete)}
     </>}
 }
 

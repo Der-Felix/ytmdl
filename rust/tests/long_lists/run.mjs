@@ -281,7 +281,7 @@ async function favorites() {
 
   // The whole selection reaches the queue, paused.
   await page.covered(list, 0, 'favorites')
-  await page.getByRole('button', { name: 'Zur Warteschlange', exact: true }).click()
+  await page.getByRole('region', { name: 'Ausgewählte Titel' }).getByRole('button', { name: 'Zur Warteschlange', exact: true }).click()
   const bar = page.locator('.player-bar')
   await bar.waitFor()
   for (const width of [320, 390, 800, 801, 1041, 1280]) {
@@ -331,6 +331,7 @@ async function queue() {
   await page.goto(origin + '/playlists/p')
   await page.getByRole('button', { name: /^Warteschlange öffnen/ }).click()
   await page.getByText(`Titel (${QUEUE})`).waitFor()
+  await page.getByRole('switch', { name: 'Automatisch weiterspielen' }).waitFor()
   await sweep(page, list, QUEUE, 'queue')
 
   const entry = (at) => page.locator(`${list} [data-row="${at}"]`)

@@ -351,10 +351,16 @@ def check_mixes(port, go, sql, admin):
     actual = admin.send(port, base + "?tz=UTC")
     assert admin.send(port, base + "?tz=UTC&preview=1") == actual[:4]
     assert len(expected) >= 10, len(expected)
-    assert actual == expected, (
+    # Mixes that only the Rust server has come last.
+    extra = actual[len(expected) :]
+    assert actual[: len(expected)] == expected, (
         [m["kind"] for m in actual],
         [m["kind"] for m in expected],
     )
+    assert "daily" in [m["id"] for m in extra]
+    for mix in extra:
+        data = admin.send(port, base + "/" + mix["id"] + "?tz=UTC")
+        assert len(data["tracks"]) == mix["track_count"], mix["kind"]
     for mix in expected:
         path = base + "/" + mix["id"] + "?tz=UTC"
         data = admin.send(port, path)

@@ -122,6 +122,7 @@ pub fn Select(p: &SelectProps) -> Html {
     });
     html! {
         <select ref={node} class="sub-select" aria-label={p.label.clone()} aria-describedby={p.describedby.clone()} {onchange}>
+            <button type="button"><selectedcontent></selectedcontent></button>
             { for p.options.iter().map(|(value, label)| html! { <option value={value.clone()}>{label}</option> }) }
         </select>
     }

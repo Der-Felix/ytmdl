@@ -45,13 +45,13 @@ pub fn favorites_page() -> Html {
         let sort = sort.clone();
         Callback::from(move |field| sort.set((field, sort.0 == field && !sort.1)))
     };
-    let (play, shuffle) = (tracks.clone(), tracks.clone());
+    let (play, shuffle, queue) = (tracks.clone(), tracks.clone(), tracks.clone());
     html! {
         <>
             <header class="hero favorites">
                 {artwork(&tracks, "Cover deiner Lieblingstitel".into(), "heart")}
                 <div>
-                    <span class="kind">{"Sammlung"}</span>
+                    <span class="kind">{"Playlist · immer dabei"}</span>
                     <h1>{"Lieblingstitel"}</h1>
                     <p>{"Deine persönlich markierten Favoriten auf einen Blick."}</p>
                     if state.value().is_some() {
@@ -63,6 +63,7 @@ pub fn favorites_page() -> Html {
                             <button type="button" class="primary" onclick={move |_| player::play(play.to_vec(), 0)}>
                                 {icon("play")}{"Favoriten abspielen"}</button>
                             <button type="button" onclick={move |_| player::play_shuffled(shuffle.to_vec())}>{icon("shuffle")}{"Zufall"}</button>
+                            <button type="button" onclick={move |_| player::enqueue(queue.to_vec())}>{icon("queue")}{"Zur Warteschlange"}</button>
                         </div>
                     }
                 </div>

@@ -1,0 +1,28 @@
+<svg class="fault-art" viewBox="0 0 320 232" fill="none" aria-hidden="true">
+  <defs>
+    <radialGradient id="fault-vinyl" cx="38%" cy="28%" r="82%"><stop stop-color="#4b2f63"/><stop offset=".5" stop-color="#211832"/><stop offset="1" stop-color="#0d0b17"/></radialGradient>
+    <linearGradient id="fault-label" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff8ad1"/><stop offset="1" stop-color="#8a35e0"/></linearGradient>
+    <linearGradient id="fault-rim" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".85"/><stop offset=".45" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#ff9bd8" stop-opacity=".55"/></linearGradient>
+    <linearGradient id="fault-glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".34"/><stop offset=".5" stop-color="#d9c2ff" stop-opacity=".1"/><stop offset="1" stop-color="#fff" stop-opacity=".2"/></linearGradient>
+    <radialGradient id="fault-glow"><stop stop-color="#d33a9c" stop-opacity=".5"/><stop offset="1" stop-color="#6c2bd0" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse cx="146" cy="124" rx="144" ry="106" fill="url(#fault-glow)"/>
+  <g class="fault-disc">
+    <circle cx="142" cy="116" r="90" fill="url(#fault-vinyl)" stroke="url(#fault-rim)" stroke-width="2"/>
+    <g stroke="#fff" stroke-opacity=".1"><circle cx="142" cy="116" r="79"/><circle cx="142" cy="116" r="70"/><circle cx="142" cy="116" r="61"/><circle cx="142" cy="116" r="52"/><circle cx="142" cy="116" r="43"/></g>
+    <path d="M142 116 90 46a87 87 0 0 1 34-15Zm0 0 52 70a87 87 0 0 1-34 15Z" fill="#fff" fill-opacity=".09"/>
+    <path d="m68 75 21 5-4 14 20 2-5 11" stroke="#ffb3e1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <circle cx="142" cy="116" r="33" fill="url(#fault-label)" stroke="#fff" stroke-opacity=".5" stroke-width="1.5"/>
+  <path d="M117 105a27 27 0 0 1 36-14" stroke="#fff" stroke-opacity=".65" stroke-width="3" stroke-linecap="round"/>
+  <g class="fault-arm">
+    <path d="M266 44 250 118 214 150" stroke="#e9def8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="m220 138-17 15 9 10 17-15Z" fill="#ff8ad1" stroke="#fff" stroke-opacity=".6"/>
+    <circle cx="266" cy="44" r="17" fill="#2c2140" stroke="url(#fault-rim)" stroke-width="2"/><circle cx="266" cy="44" r="6" fill="#e9def8"/>
+  </g>
+  <rect x="168" y="168" width="128" height="50" rx="25" fill="#1b1429" fill-opacity=".72"/>
+  <rect x="168" y="168" width="128" height="50" rx="25" fill="url(#fault-glass)" stroke="url(#fault-rim)" stroke-width="1.5"/>
+  <g class="fault-wave" stroke="#fff" stroke-width="4" stroke-linecap="round">
+    <path d="M192 187v12"/><path d="M203 181v24"/><path d="M214 185v16"/><path d="M225 191v4"/><path d="M236 193h.01"/><path d="M247 193h.01"/><path d="M258 193h.01"/><path d="M269 193h.01"/>
+  </g>
+</svg>

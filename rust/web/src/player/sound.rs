@@ -56,7 +56,7 @@ struct SwitchProps {
 fn switch(p: &SwitchProps) -> Html {
     html! {
         <label class="player-switch">
-            <input type="checkbox" checked={p.on} onchange={p.flip.reform(|_| ())} />
+            <input type="checkbox" role="switch" checked={p.on} onchange={p.flip.reform(|_| ())} />
             <span>{&p.label}<small class="muted">{&p.hint}</small></span>
         </label>
     }
@@ -218,7 +218,7 @@ pub fn audio() -> Html {
             <Switch label="Auto Headroom" on={s.auto_headroom}
                 hint="Senkt die Vorverstärkung bei angehobenen Bändern, damit nichts übersteuert."
                 flip={|()| tune(|s| s.auto_headroom = !s.auto_headroom)} />
-            <Switch label="Limiter" on={s.limiter_enabled} hint="Schützt ab -0,5 dBFS vor Übersteuerung."
+            <Switch label="Limiter" on={s.limiter_enabled} hint="Schützt ab -0,5 dBFS vor Übersteuerung. Über 100 % Lautstärke immer aktiv."
                 flip={|()| tune(|s| s.limiter_enabled = !s.limiter_enabled)} />
             <Switch label="Mono" on={s.mono} hint="Spielt auf beiden Seiten die Summe aus links und rechts."
                 flip={|()| tune(|s| s.mono = !s.mono)} />

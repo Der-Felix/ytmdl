@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- The standalone Rust server prepares personal mixes in the background. New selections include daily and weekly mixes, recent releases from subscriptions, energy and calm mixes, and language mixes.
+- Smart playlists can combine multiple artists, genres, song languages and a range of release years. Favorites appear as a permanent playlist with play, shuffle and queue controls.
+- The full player puts artwork and playback first. Lyrics, queue, equalizer and audio settings open on demand. Web Audio supports a gain of up to 200% with the limiter active above 100%.
+- The web interface keeps the subdued background when transparency is reduced, rounds the settings tabs and uses matching controls, confirmation dialogs and error screens.
+
+Back up the database before applying schema 31. See the [smart playlist compatibility notes](docs/features/library-tools.md#intelligent-playlists) before reverting to 2.0.1.
+
 ## 2.0.1 — 2027-01-02
 
 ### Changes

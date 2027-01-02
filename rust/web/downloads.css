@@ -28,7 +28,7 @@
 @keyframes dl-spin { to { transform:rotate(360deg) } }
 @keyframes dl-pulse { 50% { opacity:.45 } }
 
-.dl-btn { display:inline-flex; align-items:center; justify-content:center; gap:.45rem; min-height:2.5rem; padding:.5rem .95rem; border:1px solid var(--line); border-radius:.6rem; background:#282833; color:var(--text); font-weight:550; white-space:nowrap }
+.dl-btn { display:inline-flex; align-items:center; justify-content:center; gap:.45rem; min-height:2.5rem; padding:.5rem .95rem; border:1px solid var(--line); border-radius:1.4rem; background:var(--control); color:var(--text); font-weight:550; white-space:nowrap }
 .dl-btn.small { min-height:2.1rem; padding:.3rem .7rem; font-size:.87rem }
 .dl-btn.icon { width:2.5rem; padding:0 }
 .dl-btn.icon.small { width:2.1rem }
@@ -37,7 +37,7 @@
 .dl-btn.danger { color:var(--danger); border-color:#6b3735; background:#351f23 }
 .dl-btn.good { color:var(--accent); border-color:#ff8ad155; background:#ff8ad114 }
 .dl-btn[aria-pressed=true], .dl-btn[aria-current=page] { color:var(--accent); background:#392038 }
-a.dl-btn:hover { text-decoration:none; background:#363642 }
+a.dl-btn:hover { text-decoration:none; background:var(--control-hover) }
 a.dl-btn.primary:hover { background:var(--brand); filter:brightness(1.08) }
 
 .dl-badge { display:inline-flex; align-items:center; gap:.3rem; flex:none; max-width:100%; padding:.1rem .5rem; border:1px solid var(--line); border-radius:.45rem; background:var(--dl-soft); color:var(--muted); font-size:.77rem; font-weight:600; line-height:1.5; letter-spacing:0 }
@@ -59,7 +59,7 @@ a.dl-btn.primary:hover { background:var(--brand); filter:brightness(1.08) }
 .dl-empty { display:grid; justify-items:center; gap:.5rem; padding:1.6rem 1rem; text-align:center }
 .dl-empty p { max-width:32rem }
 .dl-tile { display:grid; place-items:center; flex:none; width:2.35rem; height:2.35rem; border:1px solid var(--line); border-radius:.65rem; background:var(--dl-soft); color:var(--muted) }
-.dl-skeleton { height:4rem; border-radius:.8rem; background:var(--panel); animation:dl-pulse 1.6s ease-in-out infinite }
+.dl-skeleton { height:4rem; border-radius:1rem }
 @media (min-width:1024px) {
   .dl-summary-loading .dl-skeleton { height:11rem }
   .dl-summary-loading .dl-fold { height:15rem }
@@ -106,8 +106,8 @@ a.dl-btn.primary:hover { background:var(--brand); filter:brightness(1.08) }
 
 .dl-search { position:relative; display:flex; gap:.6rem }
 .dl-search > .dl-icon { position:absolute; left:1rem; top:50%; translate:0 -50%; color:var(--muted); pointer-events:none }
-.dl-search input { flex:1; min-height:2.9rem; padding-left:2.7rem; font-size:1rem; border-radius:.8rem }
-.dl-search .dl-btn { border-radius:.8rem }
+.dl-search input { flex:1; min-height:2.9rem; padding-left:2.7rem; font-size:1rem; border-radius:1.8rem }
+.dl-search .dl-btn { border-radius:1.8rem }
 .hero .dl-search input { min-height:3.5rem }
 
 .dl-job { display:grid; gap:.8rem }
@@ -143,9 +143,9 @@ a.dl-btn.primary:hover { background:var(--brand); filter:brightness(1.08) }
 .dl-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.7rem; padding-bottom:.8rem; border-bottom:1px solid var(--line) }
 .dl-tabs { display:flex; flex-wrap:wrap; gap:.25rem }
 .dl-select { display:inline-flex; flex-wrap:wrap; align-items:center; gap:.5rem; font-size:.87rem; color:var(--muted) }
-.dl-select select { padding:.35rem .6rem; color:var(--text) }
+.dl-select select { padding-block:.35rem; color:var(--text) }
 .dl-check { display:flex; align-items:flex-start; gap:.7rem; padding:.45rem 0; cursor:pointer }
-.dl-check input { width:1.1rem; height:1.1rem; flex:none; margin:.2rem 0 0 }
+.dl-check input { margin-top:.2rem }
 .dl-check:has(:disabled) { opacity:.55; cursor:default }
 .dl-check span > span { display:block }
 .dl-pager { flex-wrap:wrap }
@@ -157,8 +157,7 @@ a.dl-btn.primary:hover { background:var(--brand); filter:brightness(1.08) }
 .dl-tracks li:hover { background:var(--dl-soft) }
 .dl-number { width:1.6rem; flex:none; text-align:center }
 
-.dl-dialog { width:min(34rem,calc(100vw - 2rem)); max-height:calc(100dvh - 2rem); padding:1.4rem; overflow:auto; border:1px solid var(--line); border-radius:1rem; background:var(--panel); color:var(--text); overscroll-behavior:contain }
-.dl-dialog::backdrop { background:#0009 }
+.dl-dialog { width:min(34rem,calc(100vw - 2rem)); max-height:calc(100dvh - 2rem); padding:1.4rem; overflow:auto; overscroll-behavior:contain }
 .dl-dialog footer { justify-content:flex-end }
 .dl-lyrics { max-height:50dvh; min-height:10rem; overflow:auto; padding:1rem; border:1px solid var(--line); border-radius:.7rem; white-space:pre-wrap; overflow-wrap:anywhere }
 .dl-toast { position:fixed; z-index:50; right:1rem; bottom:6rem; display:flex; align-items:flex-start; gap:.8rem; width:min(24rem,calc(100vw - 2rem)); padding:.9rem 1rem; border:1px solid #6b3735; border-radius:.8rem; background:#351f23; box-shadow:0 .8rem 2.5rem #0008 }
@@ -176,4 +175,4 @@ a.dl-btn.primary:hover { background:var(--brand); filter:brightness(1.08) }
   .dl-tracks li { gap:.6rem; padding-inline:.75rem }
 }
 @media (pointer:coarse) { .dl-btn.small { min-height:2.5rem } .dl-btn.icon.small { width:2.5rem } }
-@media (prefers-reduced-motion:reduce) { .dl-icon-loader-circle, .dl-skeleton, .dl-progress:indeterminate { animation:none } }
+@media (prefers-reduced-motion:reduce) { .dl-icon-loader-circle, .dl-progress:indeterminate { animation:none } }

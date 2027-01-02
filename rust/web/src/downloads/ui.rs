@@ -161,6 +161,7 @@ pub fn select(props: &SelectProps) -> Html {
         <label class="dl-select">
             <span>{props.label.clone()}</span>
             <select ref={node} {onchange} disabled={props.disabled}>
+                <button type="button"><selectedcontent></selectedcontent></button>
                 {for props.options.iter().map(|(value, label)| html! {
                     <option value={value.clone()}>{label.clone()}</option>
                 })}

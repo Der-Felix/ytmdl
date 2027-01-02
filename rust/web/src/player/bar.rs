@@ -1,6 +1,6 @@
 //! The bar at the bottom edge, and the controls it shares with the large player.
 use super::queue::QueuePanel;
-use super::state::{Key, Repeat, Status, id, text};
+use super::state::{Key, MAX_VOLUME, Repeat, Status, id, text};
 use super::ui::{Cover, IconButton, Modal, artist_link, clock, icon, length, number};
 use super::{act, control, toggle_favorite, use_player};
 use yew::prelude::*;
@@ -65,15 +65,20 @@ pub fn seek_bar() -> Html {
 
 #[component(Volume)]
 pub fn volume() -> Html {
-    let (volume, muted) = *use_player(|s| (s.sound.volume, s.sound.muted));
-    let heard = if muted { 0. } else { volume };
+    let (volume, muted, boost) = *use_player(|s| (s.sound.volume, s.sound.muted, s.boost));
+    let max = if boost { MAX_VOLUME } else { 1. };
+    let heard = if muted { 0. } else { volume.min(max) };
+    let shown = format!("{:.0} %", heard * 100.);
     html! {
         <div class="player-volume">
             <IconButton icon={if heard == 0. { "muted" } else { "volume" }} pressed={muted}
                 label="Stummschalten" onclick={|()| control(Key::Mute)} />
-            <crate::range::Range max={1.0} step={0.01} value={heard} label="Lautstärke"
-                text={format!("{:.0} %", heard * 100.)}
-                oninput={|e: InputEvent| act(|s| s.tune(|s| { s.volume = number(&e); s.muted = false; }))} />
+            <span class={classes!("player-level", (heard > 1.).then_some("boosted"))} title={shown.clone()}>
+                <crate::range::Range {max} step={0.01} value={heard} label="Lautstärke" text={shown.clone()}
+                    oninput={|e: InputEvent| act(|s| s.tune(|s| { s.volume = number(&e); s.muted = false; }))} />
+                if boost { <span class="player-mark" aria-hidden="true">{"100 %"}</span> }
+            </span>
+            <span class="player-percent" aria-hidden="true">{shown}</span>
         </div>
     }
 }

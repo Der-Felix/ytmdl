@@ -90,7 +90,7 @@ pub fn downloads(props: &crate::PageProps) -> Html {
             <JobsPage id={segments.get(1).map(|id| decode(id))} view={param("view")} priority={param("priority")}
                 page={param("page").parse().unwrap_or(1)} {admin} />
         },
-        _ => html! { <p class="muted">{"Seite nicht gefunden."}</p> },
+        _ => html! { <crate::errors::Fault failure={crate::errors::missing_page()}/> },
     };
     let close = {
         let toast = toast.setter();

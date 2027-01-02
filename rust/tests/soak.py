@@ -14,7 +14,7 @@ from media_flow import signed_in
 from worker_flow import isolated, free_port
 
 
-def run(root, env):
+def run(root, env, *, scenario=None):
     profile = os.environ.get("SOAK_SERVER_PROFILE", "release")
     assert profile in ("debug", "release")
     binary = (Path("target") / profile / "ytmdl-server").resolve(strict=True)
@@ -55,6 +55,9 @@ def run(root, env):
         """)
         headers = {"Cookie": "; ".join(f"{k}={v}" for k, v in cookies.items()),
                    "X-CSRF-Token": cookies["ytmdl_csrf"], "Content-Type": "application/json"}
+        if scenario is not None:
+            scenario(sql, port, headers)
+            return
         seconds = int(os.getenv("SOAK_SECONDS", "300"))
         assert seconds >= 1
         start = time.monotonic()
@@ -105,4 +108,8 @@ def run(root, env):
 
 
 if __name__ == "__main__":
-    isolated(run)
+    if os.getenv("SOAK_MIXES") == "1":
+        from mix_latency import measure
+        isolated(lambda root, env: run(root, env, scenario=measure))
+    else:
+        isolated(run)

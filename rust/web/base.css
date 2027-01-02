@@ -16,10 +16,12 @@ h3 { font-size: 1.05rem }
 a { color: var(--accent); text-decoration: none }
 a:hover { text-decoration: underline }
 a, button, input, select, textarea { -webkit-tap-highlight-color: transparent; touch-action: manipulation }
-input, button, select, textarea { font: inherit; color: inherit; max-width: 100%; min-width: 0; border: 1px solid var(--line); background: #111117; border-radius: .6rem; padding: .55rem .85rem; accent-color: var(--accent) }
-button { background: #282833; font-weight: 550; cursor: pointer; transition: background-color .08s, border-color .08s }
-button:enabled:hover { background: #363642; border-color: #666477 }
-button:disabled { opacity: .5; cursor: default }
+input, button, select, textarea { font: inherit; color: inherit; max-width: 100%; min-width: 0; border: 1px solid var(--line); background: var(--field); border-radius: 1.4rem; padding: .55rem 1rem; accent-color: var(--accent) }
+input, select, textarea { border-color: #ffffff59 }
+textarea { border-radius: 1rem }
+button { background: var(--control); font-weight: 550; cursor: pointer; transition: background-color .08s, border-color .08s }
+button:enabled:hover { background: var(--control-hover); border-color: #ffffff4d }
+:is(button,input,select,textarea):disabled { opacity: .5; cursor: default }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
 button.primary, .primary { color: white; background: var(--brand); border-color: transparent; font-weight: 680 }
 button.primary:enabled:hover { background:var(--brand); filter:brightness(1.08) }
@@ -30,9 +32,9 @@ button.primary:enabled:hover { background:var(--brand); filter:brightness(1.08) 
 .grid { display:grid; gap:1rem; grid-template-columns: repeat(auto-fit,minmax(min(18rem,100%),1fr)) }
 .page { width:100%; max-width: 1480px; margin-inline:auto; padding:clamp(1rem,3vw,2.8rem) }
 .page > * + * { margin-top:1.25rem }
-.card { min-width:0; border:1px solid var(--line); border-radius:1rem; padding:1.2rem; background: var(--panel) }
-.entry { min-height:100dvh; display:grid; place-items:center; padding: 1rem; background:radial-gradient(ellipse at 50% 20%,#432039 0,transparent 58%) }
-.signin { width:min(26rem,100%); display:grid; gap:1.1rem; padding:clamp(1.25rem,4vw,2.4rem); box-shadow:0 1.2rem 5rem #0004 }
+.card { min-width:0; border:1px solid var(--glass-edge); border-radius:1.25rem; padding:1.2rem; background: var(--glass); box-shadow:var(--glass-light) }
+.entry { min-height:100dvh; display:grid; place-items:center; padding: 1rem; background:var(--aurora) }
+.signin { width:min(26rem,100%); display:grid; gap:1.1rem; padding:clamp(1.25rem,4vw,2.4rem); box-shadow:var(--glass-light), 0 1.2rem 5rem #0004 }
 .signin label { display:grid; gap:.35rem; font-size:.94rem }
 .signin input { font-size:1.06rem }
 .signin > a { text-align:center; font-size:.92rem }
@@ -59,7 +61,7 @@ button.primary:enabled:hover { background:var(--brand); filter:brightness(1.08) 
 .rail .identity a { flex:1; color:var(--text); font-weight:600 }
 .identity a span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 .identity button { border:0; background:transparent }
-#main { min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-color:#555262 transparent; scrollbar-width:thin; background:var(--bg) }
+#main { min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; background:var(--bg) }
 .home-link { display:inline-block; margin:1rem }
 input::placeholder, textarea::placeholder { color:#9896a5 }
 :is(input,select,textarea):focus-visible { outline-offset:1px }

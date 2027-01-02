@@ -31,7 +31,7 @@ for arch in arm64 amd64 macos; do
     fi
   done
 done
-COPYFILE_DISABLE=1 tar -czf "$out/local-compose.tar.gz" compose.rust.yaml rust/docker/init.sh rust/docker/README.md
+COPYFILE_DISABLE=1 tar -czf "$out/local-compose.tar.gz" compose.rust.yaml rust/docker/init.sh rust/docker/README.md rust/docker/proxy-errors/{502.html,503.html,504.html,error.css}
 cd "$out"
 chmod 755 ytmdlctl-*
 "${sha[@]}" -- * > SHA256SUMS

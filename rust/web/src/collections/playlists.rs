@@ -13,6 +13,18 @@ use yew::prelude::*;
 
 const PAGE: usize = 12;
 
+fn is_favorites(playlist: &Value) -> bool {
+    playlist["kind"] == "favorites"
+}
+/// The address of a playlist, in the page and in the API.
+fn path(playlist: &Value) -> String {
+    if is_favorites(playlist) {
+        "/favorites".into()
+    } else {
+        format!("/playlists/{}", api::encode(text(playlist, "id")))
+    }
+}
+
 fn by_name(a: &Value, b: &Value) -> std::cmp::Ordering {
     js_sys::JsString::from(text(a, "name"))
         .locale_compare(
@@ -27,6 +39,14 @@ fn by_name(a: &Value, b: &Value) -> std::cmp::Ordering {
 pub fn playlists() -> Html {
     let ctx = use_context::<Ctx>().expect("collections context");
     let (state, reload) = use_load("/playlists?covers=1".into());
+    {
+        // A heart changes the favorites and every playlist that is built from them.
+        let reload = reload.clone();
+        use_effect_with((), move |_| {
+            let listener = api::favorite_updates(move |_, _| reload.emit(()));
+            move || drop(listener)
+        });
+    }
     let query = use_state(String::new);
     let sort = use_state(|| "recent".to_owned());
     let page = use_state(|| 1usize);
@@ -46,21 +66,32 @@ pub fn playlists() -> Html {
         })
         .collect::<Vec<_>>();
     if *sort == "name" {
-        found.sort_by(|a, b| by_name(a, b));
+        // The favorites stay in front.
+        found.sort_by(|a, b| {
+            is_favorites(b)
+                .cmp(&is_favorites(a))
+                .then_with(|| by_name(a, b))
+        });
     }
     let visible = found.iter().skip((*page - 1) * PAGE).take(PAGE);
     let play = {
         let (ctx, playing) = (ctx.clone(), playing.clone());
-        Callback::from(move |id: String| {
+        Callback::from(move |(path, run): (String, fn(Vec<Value>))| {
             let (ctx, playing) = (ctx.clone(), playing.clone());
-            playing.set(Some(id.clone()));
+            playing.set(Some(path.clone()));
             spawn_local(async move {
-                match api::get(&format!("/playlists/{}", api::encode(&id))).await {
+                match api::get(&path).await {
                     Ok(mut detail) => {
-                        if let Value::Array(tracks) = detail["tracks"].take()
+                        // The favorites answer with the titles alone.
+                        let tracks = if detail.is_array() {
+                            detail
+                        } else {
+                            detail["tracks"].take()
+                        };
+                        if let Value::Array(tracks) = tracks
                             && !tracks.is_empty()
                         {
-                            player::play(tracks, 0);
+                            run(tracks);
                         }
                     }
                     Err(error) => ctx.failure("Playlist konnte nicht geladen werden", error),
@@ -78,23 +109,38 @@ pub fn playlists() -> Html {
             text(playlist, "id").to_owned(),
             text(playlist, "name").to_owned(),
         );
-        let href = format!("/playlists/{}", api::encode(&id));
+        let (href, favorites) = (path(playlist), is_favorites(playlist));
         let count = num(playlist, "track_count");
         let covers = list(&playlist["covers"]);
-        let busy = playing.as_deref() == Some(id.as_str());
+        let busy = playing.as_deref() == Some(href.as_str());
+        let run = |run: fn(Vec<Value>)| {
+            let path = href.clone();
+            play.reform(move |_: MouseEvent| (path.clone(), run))
+        };
+        let blocked = count == 0. || playing.is_some();
         html! {
-            <article key={id.clone()} class="tile">
-                <a {href}>
-                    {artwork(covers, format!("Cover der Playlist {name}"), "list")}
+            <article key={id} class={classes!("tile", favorites.then_some("favorites"))}>
+                <a href={href.clone()}>
+                    {artwork(covers, format!("Cover der Playlist {name}"), if favorites { "heart" } else { "list" })}
                     <h2>{&name}</h2>
                     <p class="muted">{format!("{count} Titel · {}", duration(num(playlist, "duration_ms")))}</p>
+                    if favorites { <span class="kind">{"Immer dabei"}</span> }
                     if !playlist["smart_rules"].is_null() { <span class="kind">{"Intelligente Playlist"}</span> }
                     if !text(playlist, "description").is_empty() { <p class="muted clamp">{text(playlist, "description")}</p> }
                 </a>
                 <footer>
-                    <span class="muted">{since(text(playlist, "updated_at"))}</span>
-                    <button type="button" aria-label={format!("{name} abspielen")} disabled={count == 0. || playing.is_some()}
-                        onclick={play.reform(move |_| id.clone())}>{icon("play")}{if busy { "Lädt …" } else { "Abspielen" }}</button>
+                    if favorites {
+                        <span class="buttons">
+                            <button type="button" class="icon" title="Zufall" aria-label={format!("{name} zufällig abspielen")} disabled={blocked}
+                                onclick={run(player::play_shuffled)}>{icon("shuffle")}</button>
+                            <button type="button" class="icon" title="Zur Warteschlange" aria-label={format!("{name} zur Warteschlange hinzufügen")} disabled={blocked}
+                                onclick={run(player::enqueue)}>{icon("queue")}</button>
+                        </span>
+                    } else {
+                        <span class="muted">{since(text(playlist, "updated_at"))}</span>
+                    }
+                    <button type="button" aria-label={format!("{name} abspielen")} disabled={blocked}
+                        onclick={run(|tracks| player::play(tracks, 0))}>{icon("play")}{if busy { "Lädt …" } else { "Abspielen" }}</button>
                 </footer>
             </article>
         }
@@ -125,16 +171,11 @@ pub fn playlists() -> Html {
         <>
             <header class="head">
                 <div><h1>{icon("list")}{"Playlists"}</h1><p class="muted">{"Deine persönlichen Wiedergabelisten"}</p></div>
-                <button type="button" class="primary" onclick={create.clone()}>{icon("plus")}{"Neue Playlist"}</button>
+                <button type="button" class="primary" onclick={create}>{icon("plus")}{"Neue Playlist"}</button>
             </header>
             {match &*state {
                 Load::Loading => skeleton("Playlists werden geladen", 8, "tiles"),
                 Load::Failed(message) => failure(message, reload),
-                Load::Ready(_) if all.is_empty() => empty(
-                    "Keine Playlists vorhanden",
-                    "Erstelle deine erste Playlist, um deine Lieblingstitel individuell zu organisieren.",
-                    html! { <button type="button" class="primary" onclick={create}>{icon("plus")}{"Playlist erstellen"}</button> },
-                ),
                 Load::Ready(_) => html! {
                     <>
                         <div class="tools">
@@ -158,5 +199,20 @@ pub fn playlists() -> Html {
                     onsaved={|created: Value| api::navigate(&format!("/playlists/{}", api::encode(text(&created, "id"))))} />
             }
         </>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn favorites_have_their_own_address() {
+        assert_eq!(
+            path(&json!({"id":"favorites","kind":"favorites"})),
+            "/favorites"
+        );
+        assert!(!is_favorites(&json!({"id":"a"})));
     }
 }

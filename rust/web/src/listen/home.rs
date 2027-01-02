@@ -1,6 +1,6 @@
 use super::{
     Act, Load, Page,
-    format::{ago, artists, duration, genre_first, list, n, s},
+    format::{ago, artists, duration, list, mix_order, n, s},
     mixes::MixCard,
     tracks::{ArtistLink, menu_events},
     ui::{Cover, empty, failure, icon, release_cover, skeleton, track_cover},
@@ -35,7 +35,7 @@ fn last_session(user: &str, current: &str) -> Option<(Value, usize, usize, f64)>
 
 // Only retain the last four cards in this tab. The server still decides
 // membership and track order on every visit and when a card is opened.
-const PREVIEW: &str = "ytmdl.home.mixes.v1";
+pub(super) const PREVIEW: &str = "ytmdl.home.mixes.v1";
 
 fn saved_preview(user: &str) -> Option<Load> {
     let store = web_sys::window()?.session_storage().ok()??;
@@ -118,7 +118,7 @@ pub fn home() -> Html {
                             <>
                                 if !page.play_error.is_empty() { <p class="error" role="alert">{ &page.play_error }</p> }
                                 <div class="listen-mix-row">
-                                    { for genre_first(list(data)).into_iter().take(4).map(|mix| html! {
+                                    { for mix_order(list(data)).into_iter().take(4).map(|mix| html! {
                                         <MixCard key={s(&mix, "id").to_owned()} mix={mix.clone()} />
                                     }) }
                                 </div>

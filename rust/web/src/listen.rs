@@ -19,6 +19,12 @@ use std::{
 use wasm_bindgen_futures::spawn_local;
 use yew::prelude::*;
 
+pub(crate) fn forget_preview() {
+    if let Some(store) = web_sys::window().and_then(|w| w.session_storage().ok().flatten()) {
+        let _ = store.remove_item(home::PREVIEW);
+    }
+}
+
 /// What a card, row or dialog asks the page to do.
 enum Act {
     Notify(String),

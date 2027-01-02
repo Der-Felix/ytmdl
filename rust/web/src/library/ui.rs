@@ -14,9 +14,6 @@ pub fn win() -> web_sys::Window {
 pub fn click(f: impl Fn() + 'static) -> Callback<MouseEvent> {
     Callback::from(move |_| f())
 }
-pub fn confirm(text: &str) -> bool {
-    win().confirm_with_message(text).unwrap_or(false)
-}
 pub fn input_value(e: &impl AsRef<web_sys::Event>) -> String {
     let target = e.as_ref().target();
     let Some(target) = target else {
@@ -412,6 +409,35 @@ pub fn dialog(p: &DialogProps) -> Html {
             <footer>{p.actions.clone()}</footer>
         </div>
     </dialog>}
+}
+
+/// Opens the question below without the error of an earlier action.
+pub fn ask_delete(asking: &UseStateHandle<bool>, task: &Task) -> Callback<MouseEvent> {
+    let (asking, task) = (asking.clone(), task.clone());
+    click(move || {
+        task.error.set(String::new());
+        asking.set(true);
+    })
+}
+/// Asks before something is deleted. The question stays until the server has answered.
+pub fn confirm_delete(
+    asking: &UseStateHandle<bool>,
+    task: &Task,
+    title: &str,
+    text: String,
+    delete: Callback<MouseEvent>,
+) -> Html {
+    if !**asking {
+        return Html::default();
+    }
+    let close = {
+        let asking = asking.clone();
+        Callback::from(move |()| asking.set(false))
+    };
+    let busy = *task.busy;
+    html! {<Dialog title={title.to_owned()} {text} close={close.clone()} {busy} actions={html!{<>
+    <button type="button" class="lib-b" disabled={busy} onclick={close.reform(|_| ())}>{"Abbrechen"}</button>
+    <button type="button" class="lib-b danger" disabled={busy} onclick={delete}>{if busy {"Wird gelöscht …"} else {"Endgültig löschen"}}</button></>}}>{task.alert()}</Dialog>}
 }
 
 pub fn track_href(id: &str) -> String {

@@ -7,8 +7,8 @@
 .listen h1 .listen-icon { width: 1.75rem; height: 1.75rem; color: var(--accent) }
 .listen ul { list-style: none; margin: 0; padding: 0 }
 .listen button, .listen-button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem }
-.listen-button { border: 1px solid var(--line); border-radius: .6rem; padding: .55rem 1rem; background: #282833; color: var(--text); font-weight: 550 }
-.listen-button:hover { text-decoration: none; background: #363642 }
+.listen-button { border: 1px solid var(--line); border-radius: 1.4rem; padding: .55rem 1rem; background: var(--control); color: var(--text); font-weight: 550 }
+.listen-button:hover { text-decoration: none; background: var(--control-hover) }
 .listen-button.primary { color: white; background: var(--brand) }
 .listen-button.primary:hover { background: var(--brand); filter:brightness(1.08) }
 .listen-icon { width: 1.15rem; height: 1.15rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }

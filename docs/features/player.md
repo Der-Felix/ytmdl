@@ -6,6 +6,17 @@ YTMDL features a persistent, in-browser HTML5 audio player designed for seamless
 
 ![Ten-band equalizer with the Bass Boost preset](/screenshots/equalizer.webp)
 
+## Full player
+
+Open the player to see the artwork and transport controls. Select **Songtext**,
+**Warteschlange**, **Equalizer** or **Audio** to open a panel. Press Escape
+to close it and return focus to its button.
+
+Start at a low volume. With Web Audio available, both volume controls can
+boost quiet recordings up to 200%. The limiter stays active above 100%.
+The percentage describes gain, not perceived loudness. If Web Audio is
+unavailable, the control stops at 100%.
+
 ## Playback & Streaming Architecture
 
 - **Persistent Playback:** The player context remains persistent throughout in-app navigation and browser history traversal (Back/Forward). State updates are isolated so audio progress ticks do not trigger re-renders of the application view.

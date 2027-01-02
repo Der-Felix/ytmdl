@@ -92,8 +92,7 @@ pub fn settings(props: &PageProps) -> Html {
     if !props.admin {
         return html! {
             <div class="page settings">
-                <h1>{"Seite nicht gefunden"}</h1>
-                <p class="muted">{"Die Servereinstellungen sind nur für Administratoren verfügbar."}</p>
+                <crate::errors::Fault failure={crate::errors::missing_page()}/>
             </div>
         };
     }
@@ -134,7 +133,6 @@ fn AdminSettings(props: &PathProps) -> Html {
                 { for TABS.iter().map(|&(tab, label, target)| html! {
                     <button
                         type="button"
-                        class={(tab == active).then_some("primary")}
                         aria-current={(tab == active).then_some("page")}
                         onclick={move |_: MouseEvent| {
                             if let Some(window) = web_sys::window()

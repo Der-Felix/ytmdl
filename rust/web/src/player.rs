@@ -180,6 +180,12 @@ impl Core {
             Cmd::Seek if loaded => engine.seek(self.state.time),
             Cmd::Seek => {}
             Cmd::Play if loaded => engine.play(),
+            // Replaying the active stream only needs a seek. Replacing its src
+            // while WebKit is decoding can stall a subsequent rate change.
+            Cmd::Load if loaded && engine.advancing_past(0.) => {
+                engine.seek(self.state.time);
+                self.state.status = Status::Playing;
+            }
             Cmd::Restart if loaded => {
                 engine.seek(0.);
                 engine.play();
@@ -195,6 +201,7 @@ impl Core {
         self.measure();
         self.continue_similar();
         self.announce();
+        self.state.boost = self.engine.as_ref().is_none_or(|e| e.boost);
     }
     fn load(&mut self) {
         let Some(track) = self.state.current().cloned() else {

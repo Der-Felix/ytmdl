@@ -16,8 +16,11 @@
 .settings legend { padding: 0; font-size: .85rem; font-weight: 600; margin-bottom: .5rem; }
 .settings summary { cursor: pointer; width: fit-content; }
 
-.st-tabs { display: flex; gap: .5rem; overflow-x: auto; padding: 1rem .15rem .75rem; border-bottom: 1px solid var(--line); }
-.st-tabs button { flex: none; }
+.st-tabs { display: flex; gap: .35rem; width: fit-content; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: .35rem; border: 1px solid var(--glass-edge); border-radius: 1.8rem; background: var(--glass); box-shadow: var(--glass-light); }
+.st-tabs button { flex: none; padding-inline: 1.15rem; border-color: transparent; background: transparent; color: #e0ddec; }
+.st-tabs button:enabled:hover { border-color: #ffffff29; background: var(--control-hover); color: var(--text); }
+.st-tabs button[aria-current=page], .st-tabs button[aria-current=page]:enabled:hover { border-color: transparent; }
+.settings .st-tabs button:focus-visible { outline-offset: 0; }
 .st-heading { margin-bottom: .75rem; }
 .st-end { margin-left: auto; }
 .st-grow { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
@@ -51,8 +54,7 @@
 #health > .st-skeleton { height: 12.5rem }
 #updates > .st-skeleton { height: 18rem }
 #startup > .st-skeleton, #maintenance > .st-skeleton { height: 11rem }
-.st-skeleton { height: 5rem; border-radius: .6rem; background: var(--panel); border: 1px solid var(--line); animation: st-pulse 1.4s ease-in-out infinite; }
-@keyframes st-pulse { 50% { opacity: .5; } }
+.st-skeleton { height: 5rem; border-radius: 1rem; }
 
 .st-tile, .st-pair { display: flex; justify-content: space-between; align-items: start; gap: .75rem; }
 .st-tile { padding: .7rem .85rem; border: 1px solid var(--line); border-radius: .6rem; overflow-wrap: anywhere; }
@@ -66,7 +68,6 @@
 .st-figure dt { font-size: .75rem; color: var(--muted); }
 .st-figure dd { font-weight: 600; font-variant-numeric: tabular-nums; }
 .st-figure.warning dd { color: var(--warn); }
-.settings progress { width: 100%; height: .5rem; accent-color: var(--accent); }
 
 .st-form { display: grid; gap: 1rem; }
 .st-form h3:not(:first-child) { padding-top: 1rem; border-top: 1px solid var(--line); }
@@ -78,7 +79,6 @@
 .st-indent { padding-left: 1.75rem; }
 .st-switch { display: flex; gap: .75rem; align-items: start; padding: .35rem 0; cursor: pointer; }
 .st-switch span { display: grid; gap: .2rem; }
-.settings input[type="checkbox"] { width: 1.1rem; height: 1.1rem; flex: none; accent-color: var(--accent); }
 .st-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: .6rem; margin-top: .5rem; }
 .st-checks label { display: flex; gap: .5rem; align-items: center; }
 .st-actions { display: flex; justify-content: end; }
@@ -95,14 +95,12 @@
 .st-nested { margin-left: 1rem; list-style: circle; }
 .st-clip { max-height: 14rem; overflow: hidden; mask-image: linear-gradient(#000 70%, transparent); }
 
-.st-dialog { width: min(34rem, calc(100vw - 2rem)); max-height: 85dvh; overflow-y: auto; box-sizing: border-box; padding: 1.25rem; border: 1px solid var(--line); border-radius: .9rem; background: var(--panel); color: var(--text); }
+.st-dialog { width: min(34rem, calc(100vw - 2rem)); max-height: 85dvh; overflow-y: auto; box-sizing: border-box; padding: 1.25rem; }
 .st-dialog[open] { display: grid; gap: 1rem; }
 .st-dialog > header { justify-content: space-between; display: flex; flex-wrap: nowrap; }
-.st-dialog::backdrop { background: rgb(0 0 0 / .65); }
 
 @media (max-width: 40rem) {
   .st-session { grid-template-columns: minmax(0, 1fr); }
   .st-indent { padding-left: 0; }
   .settings button { min-height: 2.75rem; }
 }
-@media (prefers-reduced-motion: reduce) { .st-skeleton { animation: none; } }

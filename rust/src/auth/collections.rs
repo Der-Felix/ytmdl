@@ -24,13 +24,66 @@ fn track_missing() -> AppError {
     AppError::new(Code::TrackNotFound, "Track nicht gefunden.")
 }
 
+/// Frequent words that the other listed languages do not share, as the lyrics index stores them:
+/// lower case and without diacritics.
+pub(super) const LANGUAGES: [(&str, &str); 9] = [
+    (
+        "de",
+        "ich und nicht das ist mit auf wir sie der ein mich mein dich wenn auch",
+    ),
+    (
+        "en",
+        "the and you your that with this when what of they have just know never from",
+    ),
+    (
+        "fr",
+        "je les est pas dans que une pour mais avec sur moi qui tout nous mon",
+    ),
+    (
+        "es",
+        "el los una pero yo con cuando porque muy las hay ella quiero donde estoy mi",
+    ),
+    (
+        "it",
+        "che non il di sono questo perche piu della anche quando cosi io tutto come gli",
+    ),
+    (
+        "pt",
+        "nao voce eu uma meu minha pra mais quando vou tudo sem mas isso ele tem",
+    ),
+    (
+        "nl",
+        "ik niet een het van je dat met zijn maar voor heb mijn naar ook wat",
+    ),
+    (
+        "tr",
+        "bir bu ne ben sen beni seni icin gibi cok yok bana sana ama kadar degil",
+    ),
+    (
+        "pl",
+        "nie jest jak mnie tylko juz moje gdy kiedy przez dla czy mam ciebie wiem bede",
+    ),
+];
+
+/// All categories must match; within one, any value does. A single genre or artist
+/// stays in `genre`/`artist_id`, the only fields the other clients know.
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Rules {
     #[serde(skip_serializing_if = "String::is_empty")]
     genre: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    genres: Vec<String>,
     #[serde(skip_serializing_if = "String::is_empty")]
     artist_id: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    artist_ids: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    languages: Vec<String>,
+    #[serde(skip_serializing_if = "zero")]
+    year_from: i32,
+    #[serde(skip_serializing_if = "zero")]
+    year_to: i32,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     favorites: bool,
     #[serde(skip_serializing_if = "zero")]
@@ -41,13 +94,60 @@ struct Rules {
 fn zero(n: &i32) -> bool {
     *n == 0
 }
+fn merge(single: &mut String, many: &mut Vec<String>) {
+    let mut seen = HashSet::new();
+    *many = std::iter::once(std::mem::take(single))
+        .chain(many.drain(..))
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty() && seen.insert(value.clone()))
+        .collect();
+    if many.len() == 1 {
+        *single = many.remove(0);
+    }
+}
+fn all<'a>(single: &'a str, many: &'a [String]) -> Vec<&'a str> {
+    std::iter::once(single)
+        .filter(|value| !value.is_empty())
+        .chain(many.iter().map(String::as_str))
+        .collect()
+}
 impl Rules {
+    fn genres(&self) -> Vec<&str> {
+        all(&self.genre, &self.genres)
+    }
+    fn artists(&self) -> Vec<&str> {
+        all(&self.artist_id, &self.artist_ids)
+    }
     fn validated(mut self) -> Result<Self> {
-        self.genre = self.genre.trim().into();
-        self.artist_id = self.artist_id.trim().into();
-        if self.genre.chars().count() > 80
-            || self.genre.chars().any(char::is_control)
-            || self.artist_id.len() > 200
+        merge(&mut self.genre, &mut self.genres);
+        merge(&mut self.artist_id, &mut self.artist_ids);
+        self.languages.sort();
+        self.languages.dedup();
+        if self.genres.len() > 50 || self.artist_ids.len() > 100 {
+            return Err(invalid(
+                "Bitte höchstens 50 Genres und 100 Künstler wählen.",
+            ));
+        }
+        if !self
+            .languages
+            .iter()
+            .all(|code| LANGUAGES.iter().any(|(known, _)| known == code))
+        {
+            return Err(invalid("Unbekannte Sprache in den Playlist-Regeln."));
+        }
+        if !(0..=9999).contains(&self.year_from)
+            || !(0..=9999).contains(&self.year_to)
+            || self.year_to != 0 && self.year_from > self.year_to
+        {
+            return Err(invalid(
+                "Ungültiger Zeitraum: „Jahr von“ darf nicht nach „Jahr bis“ liegen.",
+            ));
+        }
+        if self
+            .genres()
+            .iter()
+            .any(|genre| genre.chars().count() > 80 || genre.chars().any(char::is_control))
+            || self.artists().iter().any(|artist| artist.len() > 200)
             || !(0..=3650).contains(&self.added_days)
             || !(1..=500).contains(&self.limit)
         {
@@ -64,20 +164,41 @@ impl Rules {
         Ok(self)
     }
     async fn members(&self, conn: &mut PgConnection, user: &str) -> Result<Vec<(String, i32)>> {
-        Ok(sqlx::query_as(r#"SELECT t.id,t.duration_ms FROM tracks t
-            LEFT JOIN listening_history h ON h.track_id=t.id AND h.user_id=$1
-            WHERE EXISTS(SELECT 1 FROM files WHERE track_id=t.id)
-            AND ($2='' OR t.artist_id=$2)
-            AND ($3::text='' OR EXISTS (SELECT 1 FROM artists a,jsonb_array_elements_text(a.genres_json) g
-                WHERE a.id=t.artist_id AND lower(g COLLATE "pg_c_utf8")=lower($3 COLLATE "pg_c_utf8")))
-            AND (NOT $4 OR EXISTS (SELECT 1 FROM favorite_tracks WHERE track_id=t.id AND user_id=$1))
-            AND ($5::int=0 OR t.created_at>=now()-$5::int*interval '1 day')
-            ORDER BY CASE WHEN $6='title' THEN lower(t.title) END,
-            CASE WHEN $6='recent' THEN t.created_at END DESC,
-            CASE WHEN $6='frequent' THEN COALESCE(h.play_count,0) END DESC,
-            CASE WHEN $6='last_played' THEN h.last_played_at END DESC NULLS LAST,t.id LIMIT $7"#)
-            .bind(user).bind(&self.artist_id).bind(&self.genre).bind(self.favorites).bind(self.added_days)
-            .bind(&self.sort).bind(self.limit).fetch_all(conn).await?)
+        let (codes, words): (Vec<&str>, Vec<&str>) = LANGUAGES
+            .iter()
+            .flat_map(|(code, words)| words.split(' ').map(move |word| (*code, word)))
+            .unzip();
+        // Two words of a wanted language: a single one, such as "ne", is common elsewhere too.
+        let plausible = LANGUAGES
+            .iter()
+            .filter(|(code, _)| self.languages.iter().any(|wanted| wanted == code))
+            .flat_map(|(_, words)| {
+                words
+                    .match_indices(' ')
+                    .map(move |(at, _)| words.split_at(at))
+            })
+            .map(|(before, rest)| {
+                let word = before.rsplit(' ').next().unwrap_or(before);
+                format!("{word}&({})", rest.trim_start().replace(' ', "|"))
+            })
+            .collect::<Vec<_>>()
+            .join("|");
+        Ok(sqlx::query_as(include_str!("playlist_members.sql"))
+            .bind(user)
+            .bind(self.artists())
+            .bind(self.genres())
+            .bind(self.favorites)
+            .bind(self.added_days)
+            .bind(&self.sort)
+            .bind(self.limit)
+            .bind(self.year_from)
+            .bind(self.year_to)
+            .bind(&self.languages)
+            .bind((!plausible.is_empty()).then_some(plausible))
+            .bind(codes)
+            .bind(words)
+            .fetch_all(conn)
+            .await?)
     }
 }
 
@@ -168,24 +289,59 @@ async fn read(
             "description":row.try_get::<&str,_>(2)?,"created_at":timestamp(row.try_get(3)?),
             "updated_at":timestamp(row.try_get(4)?),"track_count":row.try_get::<i64,_>(6)?,"duration_ms":row.try_get::<i64,_>(7)?});
         let mut members = None;
+        let mut artists = None;
         if let Some(raw) = row.try_get::<Option<&str>, _>(5)? {
             let rules = serde_json::from_str::<Rules>(raw)
                 .map_err(|_| internal())?
                 .validated()?;
             let selected = rules.members(conn, user).await?;
             item["smart_rules"] = json!(rules);
+            artists = Some(
+                rules
+                    .artists()
+                    .into_iter()
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>(),
+            )
+            .filter(|ids| !ids.is_empty());
             item["track_count"] = json!(selected.len());
             item["duration_ms"] = json!(selected.iter().map(|(_, ms)| i64::from(*ms)).sum::<i64>());
             members = Some(selected.into_iter().map(|(id, _)| id).collect());
         }
         if detail {
+            if let Some(ids) = artists {
+                item["smart_artists"] = sqlx::query_as::<_, (String, String)>(
+                    "SELECT id,name FROM artists WHERE id=ANY($1) ORDER BY name,id",
+                )
+                .bind(ids)
+                .fetch_all(&mut *conn)
+                .await?
+                .into_iter()
+                .map(|(id, name)| json!({"id":id,"name":name}))
+                .collect();
+            }
             item["tracks"] = Value::Array(tracks(conn, user, key, members).await?)
         } else if covers && let Some(ids) = members {
             smart[item["id"].as_str().ok_or_else(internal)?] = json!(ids);
         }
         result.push(item);
     }
-    if covers && !result.is_empty() {
+    if covers {
+        // The overview always starts with the favorites; the hearts are their only source.
+        let (count, ms, newest): (i64, i64, Vec<String>) = sqlx::query_as(
+            "SELECT count(*),COALESCE(sum(t.duration_ms),0)::bigint,
+                COALESCE((array_agg(t.id ORDER BY f.created_at DESC,t.id))[1:50],'{}')
+            FROM favorite_tracks f JOIN tracks t ON t.id=f.track_id WHERE f.user_id=$1",
+        )
+        .bind(user)
+        .fetch_one(&mut *conn)
+        .await?;
+        smart["favorites"] = json!(newest);
+        result.insert(
+            0,
+            json!({"id":"favorites","kind":"favorites","user_id":user,"name":"Favoriten",
+            "description":"Alle Titel mit deinem Herz","track_count":count,"duration_ms":ms}),
+        );
         let mut previews: std::collections::HashMap<String, String> =
             sqlx::query_as::<_, (String, String)>(include_str!("playlist_covers.sql"))
                 .bind(user)
@@ -460,4 +616,51 @@ pub async fn handle(
     } else {
         id.ok(item)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rules_keep_single_values_compatible_and_reject_nonsense() {
+        let rules = |value: Value| serde_json::from_value::<Rules>(value).unwrap().validated();
+        let stored = |value: Value| json!(rules(value).ok().unwrap());
+        let base = json!({"sort":"title","limit":20});
+        let with = |key: &str, value: Value| {
+            let mut all = base.clone();
+            all[key] = value;
+            all
+        };
+        assert_eq!(stored(base.clone()), base);
+        assert_eq!(
+            stored(with("genres", json!([" Pop ", "Pop", ""]))),
+            with("genre", json!("Pop"))
+        );
+        let mut both = with("artist_id", json!("a"));
+        both["artist_ids"] = json!(["b", "a"]);
+        assert_eq!(stored(both), with("artist_ids", json!(["a", "b"])));
+        assert_eq!(
+            stored(with("languages", json!(["de", "de"]))),
+            with("languages", json!(["de"]))
+        );
+        assert!(rules(with("languages", json!(["xx"]))).is_err());
+        assert!(rules(with("languages", json!(["de", "xx"]))).is_err());
+        assert!(rules(with("year_from", json!(-1))).is_err());
+        let mut years = with("year_from", json!(2000));
+        assert!(rules(years.clone()).is_ok());
+        years["year_to"] = json!(1999);
+        assert!(rules(years).is_err());
+    }
+
+    #[test]
+    fn language_words_match_the_index_form() {
+        for (code, words) in LANGUAGES {
+            let words = words.split(' ').collect::<Vec<_>>();
+            assert_eq!(words.iter().collect::<HashSet<_>>().len(), 16, "{code}");
+            for word in words {
+                assert_eq!(super::super::library::search::fold(word).0, word);
+            }
+        }
+    }
 }

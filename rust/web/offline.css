@@ -43,8 +43,6 @@
 }
 .offline input[type='range'] {
   width: 100%;
-  margin: 0;
-  accent-color: var(--accent);
 }
 .offline .offline-current {
   flex-wrap: nowrap;
@@ -93,6 +91,7 @@
   width: 100%;
   padding: 0.75rem 0.5rem;
   border: 0;
+  border-radius: 0.75rem;
   background: none;
   color: var(--text);
   text-align: left;
@@ -123,14 +122,10 @@
 .offline dialog {
   width: min(32rem, calc(100vw - 2rem));
   margin: auto;
-  color: var(--text);
 }
 .offline dialog[open] {
   display: grid;
   gap: 1rem;
-}
-.offline dialog::backdrop {
-  background: rgb(0 0 0 / 0.6);
 }
 /* The device buttons set the volume on touch screens. */
 @media (pointer: coarse) {
