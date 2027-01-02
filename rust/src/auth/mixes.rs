@@ -1,5 +1,10 @@
 mod score;
-use super::{Result, collections::tracks, internal, listening::zone};
+use super::{
+    Result,
+    collections::tracks,
+    internal,
+    listening::{param, zone},
+};
 use axum::{http::request::Parts, response::Response};
 use chrono::{Datelike, NaiveDateTime, Timelike, Utc};
 use score::Candidate;
@@ -156,7 +161,7 @@ async fn genres(conn: &mut PgConnection, user: &str) -> Result<Vec<Spec>> {
         .map(|(g, _)| Spec::new("genre", query!("genre"), "", "", &g))
         .collect())
 }
-async fn specs(
+async fn other_specs(
     conn: &mut PgConnection,
     user: &str,
     tz: &str,
@@ -165,9 +170,6 @@ async fn specs(
 ) -> Result<Vec<Spec>> {
     let wants = |kind: &str| key.is_empty() || key.split_once('-').is_some_and(|(k, _)| k == kind);
     let mut result = vec![];
-    if wants("genre") {
-        result.extend(genres(conn, user).await?);
-    }
     if wants("daypart") {
         result.extend(daypart(conn, user, tz, clock, key).await?);
     }
@@ -325,9 +327,38 @@ pub(super) async fn handle(
         .fetch_one(&mut *tx)
         .await?;
     let now = Utc::now();
+    // Every mix in this transaction sees the same listening history.
+    let affinities: HashMap<String, f64> = sqlx::query_as::<_, (String, f64)>(include_str!(
+        "../../../backend/internal/database/repository/mixes/affinity.sql"
+    ))
+    .bind(user)
+    .fetch_all(&mut *tx)
+    .await?
+    .into_iter()
+    .collect();
     let mut counts = HashMap::new();
     let mut result = vec![];
-    for spec in specs(&mut tx, user, &tz, clock, key).await? {
+    // The home shelf shows the first four valid mixes. Only discover other
+    // categories if the genre candidates did not fill it.
+    let preview = key.is_empty() && param(parts, "preview") == "1";
+    let mut pending = if key.is_empty() || key.starts_with("genre-") {
+        genres(&mut tx, user).await?
+    } else {
+        vec![]
+    }
+    .into_iter();
+    let mut include_others = !key.starts_with("genre-");
+    while !preview || result.len() < 4 {
+        let Some(spec) = pending.next() else {
+            if !include_others {
+                break;
+            }
+            include_others = false;
+            pending = other_specs(&mut tx, user, &tz, clock, key)
+                .await?
+                .into_iter();
+            continue;
+        };
         let mix_id = spec.id();
         let count = counts.entry(spec.kind).or_insert(0usize);
         let max = match spec.kind {
@@ -355,7 +386,7 @@ pub(super) async fn handle(
             .fetch_all(&mut *tx)
             .await?
             .into_iter()
-            .map(|r| Candidate::read(r, now))
+            .map(|r| Candidate::read(r, now, &affinities))
             .collect::<Result<Vec<_>>>()?;
         let picked = score::compose(&pool, spec.kind, &spec.key);
         if picked.len() < 10 {

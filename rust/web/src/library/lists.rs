@@ -10,7 +10,7 @@ use wasm_bindgen_futures::spawn_local;
 use yew::prelude::*;
 
 /// Changes the address's filters; an old page number goes with any change.
-fn update(changes: &[(&str, &str)]) {
+pub(super) fn update(changes: &[(&str, &str)]) {
     let (_, mut params) = location();
     params.set("page", "");
     for (key, value) in changes {
@@ -59,7 +59,6 @@ pub fn list_page(p: &PageProps) -> Html {
     let key = list_key(&params);
     let open_at = *use_memo(key.clone(), |_| opening(&params));
     let stats = use_get("/library/stats".into());
-    let genres = use_get("/library/genres".into());
     let manage = use_state(|| false);
     let unfolded = use_state(|| false);
     let task = use_task();
@@ -133,25 +132,11 @@ pub fn list_page(p: &PageProps) -> Html {
         {label}if let Some(total) = total {<small>{number(total)}</small>}</button>}
     };
     let search = { Callback::from(|q: String| update(&[("view", "tracks"), ("q", &q)])) };
-    let genre_answer = genres.answer();
-    let mut names: Vec<String> = genre_answer
-        .as_ref()
-        .map(|a| strings(a, "data"))
-        .unwrap_or_default();
-    if !filters.genre.is_empty() && !names.contains(&filters.genre) {
-        names.push(filters.genre.clone());
-    }
-    let pick_genre = |e: Event| match input_value(&e) {
-        v if v == "missing" => update(&[("genre", ""), ("genre_missing", "true")]),
-        v => update(&[
-            ("genre", v.strip_prefix("genre:").unwrap_or_default()),
-            ("genre_missing", ""),
-        ]),
-    };
     html! {<div class={classes!("lib-stack", unfolded.then_some("lib-unfolded"))}>
         <header class="lib-page-head"><div><h1>{"Bibliothek"}</h1>
-            if answer.is_some() {<p class="muted">{[stat("total_releases").map(albums), stat("total_tracks").map(titles), stat("total_artists").map(|x| count(x, "Künstler", "Künstler")), stat("total_bytes").map(bytes)]
-                .into_iter().flatten().collect::<Vec<_>>().join(" · ")}</p>}</div>
+            // The line stands from the start, so the page below does not jump.
+            <p class="muted">{if answer.is_some() {[stat("total_releases").map(albums), stat("total_tracks").map(titles), stat("total_artists").map(|x| count(x, "Künstler", "Künstler")), stat("total_bytes").map(bytes)]
+                .into_iter().flatten().collect::<Vec<_>>().join(" · ")} else {"\u{a0}".into()}}</p></div>
             <button type="button" class={classes!("lib-b", managing.then_some("on"))} aria-expanded={manage.to_string()} aria-controls="library-management"
                 onclick={let m = manage.clone(); click(move || m.set(!*m))}>{"Verwalten"}{icon("down")}</button></header>
         <div id="library-management" class="card lib-tools" hidden={!*manage}>
@@ -171,12 +156,7 @@ pub fn list_page(p: &PageProps) -> Html {
                 onclick={let u = unfolded.clone(); click(move || u.set(!*u))}>{icon("filter")}if active > 0 {{active}}</button>}
         </div>
         if !managing {<div class={classes!("lib-tools", (active == 0).then_some("lib-foldable"))}>
-            <label class="lib-foldable">{"Genre"}<select aria-label="Genre" onchange={pick_genre}>
-                <option value="" selected={filters.genre.is_empty() && !filters.genre_missing}>{"Alle Genres"}</option>
-                <option value="missing" selected={filters.genre_missing}>{"Ohne Genre"}</option>
-                {for names.iter().map(|g| html!{<option key={g.clone()} value={format!("genre:{g}")} selected={*g == filters.genre}>{g}</option>})}
-            </select></label>
-            if matches!(*genres.state, Load::Failed(_)) {<span class="muted" role="status">{"Genres konnten nicht geladen werden."}</span>}
+            <GenreSelect filters={filters.clone()}/>
             if !filters.genre.is_empty() || filters.genre_missing {{chip("Genre zurücksetzen", or(&filters.genre, "Ohne Genre").to_owned(), &["genre", "genre_missing"])}}
             if active > 0 {<button type="button" class="lib-b small quiet" onclick={click(|| update(&RESET))}>{"Filter zurücksetzen"}</button>}
         </div>}
@@ -196,6 +176,40 @@ pub fn list_page(p: &PageProps) -> Html {
             done={let (r, m, stats) = (report.clone(), message.clone(), stats.reload.clone()); Callback::from(move |v: Value| {
                 m.set(format!("Reorganisation abgeschlossen: {} Dateien verschoben.", number(n(&v, "moved")))); r.set(None); stats.emit(())})}/>}
     </div>}
+}
+
+#[derive(Properties, PartialEq)]
+struct GenreProps {
+    filters: Rc<Filters>,
+}
+
+/// On its own, so that the genres are only loaded where they can be chosen.
+#[component(GenreSelect)]
+fn genre_select(p: &GenreProps) -> Html {
+    let filters = &p.filters;
+    let genres = use_get("/library/genres".into());
+    let mut names: Vec<String> = genres
+        .answer()
+        .map(|a| strings(&a, "data"))
+        .unwrap_or_default();
+    if !filters.genre.is_empty() && !names.contains(&filters.genre) {
+        names.push(filters.genre.clone());
+    }
+    let pick = |e: Event| match input_value(&e) {
+        v if v == "missing" => update(&[("genre", ""), ("genre_missing", "true")]),
+        v => update(&[
+            ("genre", v.strip_prefix("genre:").unwrap_or_default()),
+            ("genre_missing", ""),
+        ]),
+    };
+    html! {<>
+        <label class="lib-foldable">{"Genre"}<select aria-label="Genre" onchange={pick}>
+            <option value="" selected={filters.genre.is_empty() && !filters.genre_missing}>{"Alle Genres"}</option>
+            <option value="missing" selected={filters.genre_missing}>{"Ohne Genre"}</option>
+            {for names.iter().map(|g| html!{<option key={g.clone()} value={format!("genre:{g}")} selected={*g == filters.genre}>{g}</option>})}
+        </select></label>
+        if matches!(*genres.state, Load::Failed(_)) {<span class="muted" role="status">{"Genres konnten nicht geladen werden."}</span>}
+    </>}
 }
 
 /// One active filter with the button that removes it.

@@ -3,31 +3,15 @@ use super::{
     rules::PlaylistForm,
     ui::{
         Load, Select, artwork, duration, empty, failure, icon, list, matches, num, number, on_text,
-        pagination, preview, since, skeleton, text, use_load,
+        pagination, since, skeleton, text, use_load,
     },
 };
 use crate::{api, player};
 use serde_json::Value;
-use std::{
-    cell::{Cell, RefCell},
-    collections::{HashMap, HashSet, VecDeque},
-    rc::Rc,
-};
 use wasm_bindgen_futures::spawn_local;
 use yew::prelude::*;
 
 const PAGE: usize = 12;
-
-#[derive(Default)]
-struct Previews(HashMap<String, Vec<Value>>);
-impl Reducible for Previews {
-    type Action = (String, Vec<Value>);
-    fn reduce(self: Rc<Self>, (id, tracks): Self::Action) -> Rc<Self> {
-        let mut next = self.0.clone();
-        next.insert(id, tracks);
-        Previews(next).into()
-    }
-}
 
 fn by_name(a: &Value, b: &Value) -> std::cmp::Ordering {
     js_sys::JsString::from(text(a, "name"))
@@ -42,15 +26,12 @@ fn by_name(a: &Value, b: &Value) -> std::cmp::Ordering {
 #[component(Playlists)]
 pub fn playlists() -> Html {
     let ctx = use_context::<Ctx>().expect("collections context");
-    let (state, reload) = use_load("/playlists".into());
+    let (state, reload) = use_load("/playlists?covers=1".into());
     let query = use_state(String::new);
     let sort = use_state(|| "recent".to_owned());
     let page = use_state(|| 1usize);
     let creating = use_state(|| false);
     let playing = use_state(|| None::<String>);
-    let previews = use_reducer(Previews::default);
-    let requested = use_mut_ref(HashSet::<String>::new);
-
     let value = state.value();
     let all = value.as_deref().map(list).unwrap_or_default();
     let mut found = all
@@ -68,51 +49,6 @@ pub fn playlists() -> Html {
         found.sort_by(|a, b| by_name(a, b));
     }
     let visible = found.iter().skip((*page - 1) * PAGE).take(PAGE);
-    {
-        // The list has no covers, so the shown playlists are read one by one: three at a
-        // time, once per change of a playlist, and only four tracks are kept of each.
-        let wanted = visible
-            .clone()
-            .filter(|playlist| num(playlist, "track_count") > 0.)
-            .map(|playlist| {
-                (
-                    text(playlist, "id").to_owned(),
-                    text(playlist, "updated_at").to_owned(),
-                )
-            })
-            .collect::<Vec<_>>();
-        let previews = previews.dispatcher();
-        use_effect_with(wanted, move |wanted| {
-            let queue = Rc::new(RefCell::new(VecDeque::from(wanted.clone())));
-            let stopped = Rc::new(Cell::new(false));
-            for _ in 0..3 {
-                let (queue, stopped) = (queue.clone(), stopped.clone());
-                let (requested, previews) = (requested.clone(), previews.clone());
-                spawn_local(async move {
-                    while !stopped.get() {
-                        let Some(entry) = queue.borrow_mut().pop_front() else {
-                            break;
-                        };
-                        let key = format!("{}:{}", entry.0, entry.1);
-                        if !requested.borrow_mut().insert(key.clone()) {
-                            continue;
-                        }
-                        match api::get(&format!("/playlists/{}", api::encode(&entry.0))).await {
-                            Ok(detail) => {
-                                previews.dispatch((entry.0, preview(list(&detail["tracks"]))))
-                            }
-                            // Retried later; the placeholder stays meanwhile.
-                            Err(_) => {
-                                requested.borrow_mut().remove(&key);
-                            }
-                        }
-                    }
-                });
-            }
-            move || stopped.set(true)
-        });
-    }
-
     let play = {
         let (ctx, playing) = (ctx.clone(), playing.clone());
         Callback::from(move |id: String| {
@@ -144,7 +80,7 @@ pub fn playlists() -> Html {
         );
         let href = format!("/playlists/{}", api::encode(&id));
         let count = num(playlist, "track_count");
-        let covers = previews.0.get(&id).map(Vec::as_slice).unwrap_or_default();
+        let covers = list(&playlist["covers"]);
         let busy = playing.as_deref() == Some(id.as_str());
         html! {
             <article key={id.clone()} class="tile">

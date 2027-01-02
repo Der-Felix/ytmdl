@@ -2,9 +2,68 @@
 
 **YTMDL** is a self-hosted music management platform that combines automated music downloading, discography tracking, library organization, and an in-browser web player.
 
-## High-Level Architecture
+## How It Fits Together
 
-YTMDL operates as a three-tier service stack orchestrated via Docker or Podman:
+YTMDL 2 runs as one server next to PostgreSQL. The Rust server contains the API,
+the download workers and the web player, which runs in the browser as WebAssembly.
+
+```text
+Browser ──> server :18080 ──> PostgreSQL 18
+               │
+               ├── /staging (scratch)
+               ├── /music   (library)
+               └── /data    (setup token and server state)
+```
+
+![YTMDL home page](/screenshots/listen.png)
+
+## Upgrade from 2.0.0
+
+Stop YTMDL and back up PostgreSQL, the configuration and the persistent volumes.
+Verify and load the 2.0.1 image as shown below. Keep the existing Compose project,
+volumes and password. Change only `YTMDL_V2_IMAGE` in your saved configuration to
+`ytmdl-rust:2.0.1-amd64` or `ytmdl-rust:2.0.1-arm64` and run the Compose command
+below with that file. Skip the fresh install steps that generate a new password.
+The supplied Compose file enables `YTMDL_RUST_MIGRATE=1`. For custom deployments,
+enable it on the server for this upgrade. Schema 30 builds two indexes, so a large
+download history can extend startup. Verify the database health and queue before
+resuming normal use.
+
+## Install YTMDL 2.0.1
+
+The standalone server and host CLI use Rust. The redesigned web player runs in WebAssembly. Use a fresh directory and Docker Compose. Download `SHA256SUMS`, `local-compose.tar.gz` and the Linux image matching your Docker architecture from the [official release](https://github.com/Der-Felix/ytmdl/releases/tag/v2.0.1). On Apple Silicon choose arm64. Verify both archives before extracting them.
+
+```sh
+set -e
+arch=arm64 # use amd64 on x86-64
+image="ytmdl-rust-2.0.1-linux-$arch.tar.gz"
+for file in local-compose.tar.gz "$image"; do
+  awk -v file="$file" '$2 == file { print }' SHA256SUMS | shasum -a 256 -c -
+done
+docker load --input "$image"
+tar -xzf local-compose.tar.gz
+umask 077
+config=$(mktemp "$HOME/.ytmdl-v2.XXXXXXXX")
+printf 'YTMDL_V2_DB_PASSWORD=%s\nYTMDL_V2_IMAGE=ytmdl-rust:2.0.1-%s\n' "$(openssl rand -hex 32)" "$arch" > "$config"
+printf 'Save this configuration path for restarts: %s\n' "$config"
+docker compose --env-file "$config" -f compose.rust.yaml up --no-build -d
+```
+
+Open <http://127.0.0.1:18080/> and transfer the private setup token from `/data/setup-token` inside the server container to the setup form. See the [Compose guide](https://github.com/Der-Felix/ytmdl/blob/main/rust/docker/README.md) for a clipboard example. Keep the environment file private and reuse it for restarts. To build from source see [Rust setup](https://github.com/Der-Felix/ytmdl/blob/main/rust/README.md).
+
+::: warning Moving from v1
+Version 2 needs an offline import into a new database and a separate copy of the
+media. Keep the old installation and verify the copy before switching. The v1
+installer, updater and split containers are incompatible with v2.
+:::
+
+## Version 1 Reference
+
+The rest of this page describes the previous Go and React distribution.
+
+### v1 Architecture
+
+YTMDL 1 operates as a three-tier service stack orchestrated via Docker or Podman:
 
 ```text
 ┌─────────────────┐       ┌────────────────────────┐       ┌─────────────────┐
@@ -21,7 +80,7 @@ YTMDL operates as a three-tier service stack orchestrated via Docker or Podman:
 2. **Backend (Go API & Queue):** Concurrency-controlled workers managing metadata searches, `yt-dlp` extraction processes, tag embedding, lyrics resolution, and storage operations.
 3. **Database (PostgreSQL 18):** Relational schema tracking users, artist discographies, albums, tracks, job queue tasks, and audit logs.
 
-## Install the Official Package
+### Install the v1 Package
 
 Download the versioned installation archive and checksums from the
 [v1.15.0 release](https://github.com/Der-Felix/ytmdl/releases/tag/v1.15.0).
@@ -46,7 +105,7 @@ configuration before startup. The package includes `INSTALL.md` and the correct
 Compose files for each engine. Existing installations use the [upgrade guide](/updates),
 not the fresh installer.
 
-## Create the Administrator
+### Create the v1 Administrator
 
 Wait for all three containers to become healthy, then open `http://localhost:8080`
 and create the first administrator. The setup page asks for a **setup token**: while

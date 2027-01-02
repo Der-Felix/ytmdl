@@ -138,6 +138,8 @@ pub fn artist_page(p: &PageProps) -> Html {
     let ctx = use_ctx();
     let path = format!("/library/artists/{}", api::encode(&p.id));
     let fetched = use_get(path.clone());
+    // Asked for here, beside the artist: the section stands above the albums.
+    let top = use_get(format!("{path}/top-tracks?limit=10"));
     let answer = fetched.answer();
     let tracks: Rc<Vec<Item>> = use_memo(answer.clone(), |a| {
         a.as_ref()
@@ -251,7 +253,7 @@ pub fn artist_page(p: &PageProps) -> Html {
             </form>}
             {task.alert()}if *saved {{note("Genres gespeichert.")}}
         </section>
-        <TopTracks id={p.id.clone()}/>
+        <TopTracks fetched={top}/>
         <section class="lib-stack"><div class="lib-between"><h2>{format!("Alben in der Bibliothek ({})", number(n(data, "release_count")))}</h2>
             if kinds.len() > 1 {<div class="lib-tools small">{choice(&format!("Alle ({})", all.len()), kind.is_empty(), pick(String::new()))}
                 {for kinds.iter().map(|k| choice(&format!("{} ({})", type_label(k), all.iter().filter(|r| s(r, "release_type") == *k).count()), *kind == *k, pick((*k).to_owned())))}</div>}</div>
@@ -274,17 +276,18 @@ fn details_dialog(open: &UseStateHandle<String>, fetched: &Fetched) -> Html {
     deleted={Callback::from(move |()| {gone.set(String::new()); reload.emit(())})}/>}
 }
 
+#[derive(Properties, PartialEq)]
+struct TopProps {
+    fetched: Fetched,
+}
+
 /// The listener's most played titles of one artist; missing without history.
 #[component(TopTracks)]
-fn top_tracks(p: &PageProps) -> Html {
+fn top_tracks(p: &TopProps) -> Html {
     let ctx = use_ctx();
-    let fetched = use_get(format!(
-        "/library/artists/{}/top-tracks?limit=10",
-        api::encode(&p.id)
-    ));
     let more = use_state(|| false);
     let tracks: Rc<Vec<Item>> = Rc::new(
-        fetched
+        p.fetched
             .answer()
             .map(|a| arr(&a, "data").iter().cloned().map(Rc::new).collect())
             .unwrap_or_default(),

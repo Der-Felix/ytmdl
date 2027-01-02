@@ -208,6 +208,42 @@ async fn shutdown() {
     let _ = tokio::signal::ctrl_c().await;
 }
 
+// Large listening queries can spend more time compiling a plan than using it.
+// Match the Go pool default and keep explicit SQLx or legacy URL overrides.
+fn application_options(url: &str) -> Result<PgConnectOptions, &'static str> {
+    let options = url
+        .parse::<PgConnectOptions>()
+        .map_err(|_| "invalid auth database URL")?
+        .options([("statement_timeout", "5000")]);
+    if options.get_options().is_some_and(|s| s.contains("jit=")) {
+        return Ok(options);
+    }
+    let parsed = url::Url::parse(url).map_err(|_| "invalid auth database URL")?;
+    let jit = parsed.query_pairs().find(|(k, _)| k == "jit");
+    let value = match jit.as_ref().map(|(_, v)| v.as_ref()) {
+        Some("on" | "1" | "true" | "yes") => "on",
+        Some("off" | "0" | "false" | "no") | None => "off",
+        _ => return Err("invalid jit setting"),
+    };
+    Ok(options.options([("jit", value)]))
+}
+
+#[test]
+fn application_pool_preserves_explicit_jit() {
+    for (query, expected) in [
+        ("", "off"),
+        ("jit=on", "on"),
+        ("options%5Bjit%5D=on", "on"),
+        ("options=-c%20jit%3Don", "on"),
+    ] {
+        let options = application_options(&format!("postgres://localhost/test?{query}")).unwrap();
+        let settings = options.get_options().unwrap();
+        assert!(settings.contains("statement_timeout=5000"));
+        assert_eq!(settings.matches("jit=").count(), 1);
+        assert!(settings.contains(&format!("jit={expected}")));
+    }
+}
+
 #[tokio::main]
 async fn main() -> Result<(), &'static str> {
     let args: Vec<_> = env::args_os().skip(1).collect();
@@ -311,10 +347,7 @@ async fn main() -> Result<(), &'static str> {
     };
     let auth = match auth_url {
         Ok(url) => {
-            let options = url
-                .parse::<PgConnectOptions>()
-                .map_err(|_| "invalid auth database URL")?
-                .options([("statement_timeout", "5000")]);
+            let options = application_options(&url)?;
             if migrate {
                 database::migrate(options.clone()).await?;
             }

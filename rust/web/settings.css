@@ -47,6 +47,10 @@
 .st-note.warning { border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
 .st-note.bad { border-color: color-mix(in srgb, var(--bad) 50%, transparent); }
 .st-empty { padding: 1.5rem; text-align: center; border: 1px dashed var(--line); border-radius: .6rem; }
+/* Reserve space for the cards while their independent requests finish. */
+#health > .st-skeleton { height: 12.5rem }
+#updates > .st-skeleton { height: 18rem }
+#startup > .st-skeleton, #maintenance > .st-skeleton { height: 11rem }
 .st-skeleton { height: 5rem; border-radius: .6rem; background: var(--panel); border: 1px solid var(--line); animation: st-pulse 1.4s ease-in-out infinite; }
 @keyframes st-pulse { 50% { opacity: .5; } }
 

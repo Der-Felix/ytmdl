@@ -149,12 +149,19 @@ async fn favorites(
     Ok(id.no_content())
 }
 
-async fn read(conn: &mut PgConnection, user: &str, key: &str, detail: bool) -> Result<Vec<Value>> {
+async fn read(
+    conn: &mut PgConnection,
+    user: &str,
+    key: &str,
+    detail: bool,
+    covers: bool,
+) -> Result<Vec<Value>> {
     let rows=sqlx::query("SELECT p.id,p.name,p.description,p.created_at,p.updated_at,p.smart_rules::text,
         count(pt.track_id),COALESCE(sum(t.duration_ms),0)::bigint FROM playlists p
         LEFT JOIN playlist_tracks pt ON pt.playlist_id=p.id LEFT JOIN tracks t ON t.id=pt.track_id
         WHERE p.user_id=$1 AND ($2='' OR p.id=$2) GROUP BY p.id ORDER BY p.updated_at DESC,p.created_at DESC,p.id")
         .bind(user).bind(key).fetch_all(&mut *conn).await?;
+    let mut smart = json!({});
     let mut result = Vec::with_capacity(rows.len());
     for row in rows {
         let mut item = json!({"id":row.try_get::<&str,_>(0)?,"user_id":user,"name":row.try_get::<&str,_>(1)?,
@@ -173,8 +180,27 @@ async fn read(conn: &mut PgConnection, user: &str, key: &str, detail: bool) -> R
         }
         if detail {
             item["tracks"] = Value::Array(tracks(conn, user, key, members).await?)
+        } else if covers && let Some(ids) = members {
+            smart[item["id"].as_str().ok_or_else(internal)?] = json!(ids);
         }
         result.push(item);
+    }
+    if covers && !result.is_empty() {
+        let mut previews: std::collections::HashMap<String, String> =
+            sqlx::query_as::<_, (String, String)>(include_str!("playlist_covers.sql"))
+                .bind(user)
+                .bind(smart.to_string())
+                .fetch_all(conn)
+                .await?
+                .into_iter()
+                .collect();
+        for item in &mut result {
+            let key = item["id"].as_str().ok_or_else(internal)?;
+            item["covers"] = match previews.remove(key) {
+                Some(raw) => serde_json::from_str(&raw).map_err(|_| internal())?,
+                None => json!([]),
+            };
+        }
     }
     Ok(result)
 }
@@ -421,7 +447,9 @@ pub async fn handle(
         tx.commit().await?;
         return Ok(id.no_content());
     }
-    let mut items = read(&mut tx, user, &key, detail).await?;
+    let covers =
+        key.is_empty() && *method == Method::GET && super::listening::param(parts, "covers") == "1";
+    let mut items = read(&mut tx, user, &key, detail, covers).await?;
     tx.commit().await?;
     if key.is_empty() {
         return Ok(id.ok(items));

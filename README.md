@@ -7,14 +7,65 @@ YTMDL lets you build, automate, and stream a personal music library from a moder
 [![Latest Release](https://img.shields.io/github/v/release/Der-Felix/ytmdl?label=release)](https://github.com/Der-Felix/ytmdl/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-## Install YTMDL 2.0.0
+![YTMDL home page with daily mixes, recently played tracks and the mini player](docs/public/screenshots/listen.png)
 
-The standalone server and host CLI use Rust. The redesigned web player runs in WebAssembly. Use a fresh directory and Docker Compose. Download `SHA256SUMS`, `local-compose.tar.gz` and the Linux image matching your Docker architecture from the [official release](https://github.com/Der-Felix/ytmdl/releases/tag/v2.0.0). On Apple Silicon choose arm64. Verify both archives before extracting them.
+## See it in action
+
+| Listen | Collect |
+| :---: | :---: |
+| [![Play the listening demo video](docs/public/screenshots/demo-listen.webp)](docs/public/videos/demo-listen.mp4) | [![Play the collecting demo video](docs/public/screenshots/demo-collect.webp)](docs/public/videos/demo-collect.mp4) |
+| Home, library, synced lyrics, equalizer and queue (28 s, silent) | Download queue, subscriptions and playlists (27 s, silent) |
+
+### Listen
+
+Synchronized lyrics follow the track, next to the queue, a 10-band or parametric equalizer and the audio settings.
+
+![Now Playing view with synchronized lyrics](docs/public/screenshots/player.webp)
+
+| Equalizer with presets | Daily mixes from your own library |
+| :---: | :---: |
+| ![Ten-band equalizer with the Bass Boost preset](docs/public/screenshots/equalizer.webp) | ![Page with genre, time of day and artist mixes](docs/public/screenshots/mixes.webp) |
+
+### Organize
+
+| Library | Album |
+| :---: | :---: |
+| ![Album grid with genre and release type filters](docs/public/screenshots/library.webp) | ![Album page with track list, format and lyrics state](docs/public/screenshots/album.webp) |
+| **Playlists** | **Artist subscriptions** |
+| ![Playlist with cover collage and tracks](docs/public/screenshots/playlist.webp) | ![Subscribed artists with check times and download settings](docs/public/screenshots/subscriptions.webp) |
+
+### Download
+
+Follow active workers, upcoming jobs and the estimated time left. Progress arrives live.
+
+![Download queue with two active workers](docs/public/screenshots/downloads.webp)
+
+### On your phone
+
+![Home, library and player on a phone](docs/public/screenshots/mobile.webp)
+
+<sub>The interface is in German. Every artist, album, cover and lyric shown is invented, and the download queue is simulated.</sub>
+
+## Upgrade from 2.0.0
+
+Stop YTMDL and back up PostgreSQL, the configuration and the persistent volumes.
+Verify and load the 2.0.1 image as shown below. Keep the existing Compose project,
+volumes and password. Change only `YTMDL_V2_IMAGE` in your saved configuration to
+`ytmdl-rust:2.0.1-amd64` or `ytmdl-rust:2.0.1-arm64` and run the Compose command
+below with that file. Skip the fresh install steps that generate a new password.
+The supplied Compose file enables `YTMDL_RUST_MIGRATE=1`. For custom deployments,
+enable it on the server for this upgrade. Schema 30 builds two indexes, so a large
+download history can extend startup. Verify the database health and queue before
+resuming normal use.
+
+## Install YTMDL 2.0.1
+
+The standalone server and host CLI use Rust. The redesigned web player runs in WebAssembly. Use a fresh directory and Docker Compose. Download `SHA256SUMS`, `local-compose.tar.gz` and the Linux image matching your Docker architecture from the [official release](https://github.com/Der-Felix/ytmdl/releases/tag/v2.0.1). On Apple Silicon choose arm64. Verify both archives before extracting them.
 
 ```sh
 set -e
 arch=arm64 # use amd64 on x86-64
-image="ytmdl-rust-2.0.0-linux-$arch.tar.gz"
+image="ytmdl-rust-2.0.1-linux-$arch.tar.gz"
 for file in local-compose.tar.gz "$image"; do
   awk -v file="$file" '$2 == file { print }' SHA256SUMS | shasum -a 256 -c -
 done
@@ -22,7 +73,7 @@ docker load --input "$image"
 tar -xzf local-compose.tar.gz
 umask 077
 config=$(mktemp "$HOME/.ytmdl-v2.XXXXXXXX")
-printf 'YTMDL_V2_DB_PASSWORD=%s\nYTMDL_V2_IMAGE=ytmdl-rust:2.0.0-%s\n' "$(openssl rand -hex 32)" "$arch" > "$config"
+printf 'YTMDL_V2_DB_PASSWORD=%s\nYTMDL_V2_IMAGE=ytmdl-rust:2.0.1-%s\n' "$(openssl rand -hex 32)" "$arch" > "$config"
 printf 'Save this configuration path for restarts: %s\n' "$config"
 docker compose --env-file "$config" -f compose.rust.yaml up --no-build -d
 ```
@@ -33,9 +84,7 @@ Open <http://127.0.0.1:18080/> and transfer the private setup token from `/data/
 
 ## Legacy v1 reference
 
-The screenshots, installation and update instructions below describe the previous Go and React distribution.
-
-![YTMDL listening page with personal mixes and the mini player](docs/public/screenshots/listen.png)
+The installation and update instructions below describe the previous Go and React distribution.
 
 ---
 
@@ -109,26 +158,6 @@ http://localhost:8080
 
 ---
 
-## Interface Showcase
-
-> The following captures show the stable v0.27.0 UI.
-
-### Web Player & Synchronized Lyrics
-
-Full-screen Now Playing experience with synchronized lyrics, spectrum visualizer, 10-band graphic equalizer, parametric audio filters, and queue management.
-
-![YTMDL Web Player](docs/public/screenshots/player.webp)
-
-### Downloads & Queue
-
-![YTMDL downloads and queue (v0.27.0)](docs/public/screenshots/downloads.webp)
-
-### Automated Artist Subscriptions
-
-Monitor artist discographies, track sync schedules, configure auto-download rules, and import or export subscriptions in portable JSON format.
-
-![YTMDL Artist Subscriptions](docs/public/screenshots/subscriptions.webp)
-
 ### Media Sources & YouTube Sessions (v0.20+)
 
 Configure and manage authenticated YouTube sessions under **Server Settings → Media Sources**:
@@ -143,6 +172,8 @@ Configure and manage authenticated YouTube sessions under **Server Settings → 
 Built-in update checker verifying official releases against GitHub Releases with zero telemetry and full privacy opt-out.
 
 ![YTMDL System and Updates](docs/public/screenshots/updates.webp)
+
+<sub>Screenshot of v1.</sub>
 
 ---
 

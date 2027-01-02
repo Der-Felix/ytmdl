@@ -301,6 +301,10 @@ fn shell(props: &PageProps) -> Html {
             </a>
         </>})
     };
+    let player_back = use_mut_ref(|| "/".to_owned());
+    if route != "/player" {
+        player_back.replace(props.path.clone());
+    }
     let screen = match route.split('/').nth(1).unwrap_or_default() {
         "subscriptions" => html! {<subscriptions::Subscriptions ..props.clone()/>},
         "users" if props.admin => html! {<account::Account ..props.clone()/>},
@@ -313,7 +317,10 @@ fn shell(props: &PageProps) -> Html {
         "library" => html! {<library::Library ..props.clone()/>},
         "playlists" | "favorites" => html! {<collections::Collections ..props.clone()/>},
         "listen" | "mixes" => html! {<listen::Listen ..props.clone()/>},
-        "player" => html! {<div id="now-playing"></div>},
+        "player" => {
+            let query = props.path.split_once('?').map_or("", |(_, query)| query);
+            html! {<player::full::Full query={query.to_owned()} back={player_back.borrow().clone()} />}
+        }
         _ => {
             html! {<div class="page"><h1>{"Seite nicht gefunden"}</h1><a href="/listen">{"Zur Startseite"}</a></div>}
         }
@@ -321,6 +328,12 @@ fn shell(props: &PageProps) -> Html {
     html! {<div class="shell">
         <aside class="rail" onkeydown={escape}>
             <a href="/" class="brand" onclick={close.clone()}><img src="/logo-mark.png" alt=""/>{"YTMDL"}</a>
+            <div class="rail-shortcuts">
+                {for [2,8,9].into_iter().map(|i| {
+                    let (to,label) = nav().nth(i).unwrap();
+                    html! {<a href={to} aria-label={label} title={label} onclick={close.clone()} aria-current={active(route,to).then_some("page")}>{icon(i)}</a>}
+                })}
+            </div>
             <button type="button" class="rail-toggle" ref={menu_button} aria-controls="navigation" aria-expanded={menu.to_string()} onclick={toggle}>
                 {if *menu { "Schließen" } else { "Menü" }}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">

@@ -1,5 +1,9 @@
 # Update Detection & Releases
 
+::: info Version 1
+This page describes version 1. Its installer, updater and containers are incompatible with [YTMDL 2](/getting-started).
+:::
+
 Starting with **v0.15**, YTMDL provides native update detection within the WebUI. Starting with **v0.16**, YTMDL introduces **`ytmdlctl`**, an official host-side lifecycle and update management CLI for transactional updates, verified database backups, and schema-neutral rollback. Starting with **v0.17**, `ytmdlctl` adds full schema-forward update orchestration (Schema 8 → 9), quiescent pre-migration backups, and explicit crash-boundary recovery (`ytmdlctl recover`).
 
 ![YTMDL System & Updates](/screenshots/updates.webp)

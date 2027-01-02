@@ -644,7 +644,11 @@ var (
 )
 
 func (b mixBuilder) candidates(ctx context.Context, mixID, candSQL string, extra ...any) ([]MixCandidate, error) {
-	query := strings.NewReplacer("{{candidates}}", candSQL, "{{exclusions}}", exclusionCTE, "{{filter}}", exclusionFilter("t")).Replace(mixSQL("common"))
+	query := strings.NewReplacer(
+		"{{candidates}}", candSQL, "{{exclusions}}", exclusionCTE, "{{filter}}", exclusionFilter("t"),
+		"{{affinity_column}}", "COALESCE(aa.affinity,0),",
+		"{{affinity_join}}", "LEFT JOIN ("+mixSQL("affinity")+") aa ON aa.artist_id=t.artist_id",
+	).Replace(mixSQL("common"))
 	args := append([]any{b.user, b.seed(mixID)}, extra...)
 	rows, err := b.c.db.QueryContext(ctx, query, args...)
 	if err != nil {

@@ -710,8 +710,8 @@ pub fn jobs_page(props: &JobsPageProps) -> Html {
                     <h1>{"Deine Aufträge"}</h1>
                     <p class="muted dl-wide">{"Fortschritt verfolgen, Wartezeiten verstehen und fehlgeschlagene Titel prüfen."}</p>
                 </div>
-                <button type="button" class="dl-btn" disabled={loading} onclick={refresh.reform(|_| ())}>
-                    {busy_icon(loading, "refresh-cw")}{"Aktualisieren"}
+                <button type="button" class="dl-btn dl-refresh" aria-label="Aktualisieren" disabled={loading} onclick={refresh.reform(|_| ())}>
+                    {busy_icon(loading, "refresh-cw")}<span>{"Aktualisieren"}</span>
                 </button>
                 if props.admin {
                     <button type="button" class="dl-btn icon dl-narrow" aria-label="Verwalten" aria-expanded={managing.to_string()}
@@ -740,10 +740,22 @@ pub fn jobs_page(props: &JobsPageProps) -> Html {
             } else if let Some(error) = &summary.error {
                 {failure(error, summary.reload())}
             } else {
-                {rows("Auftragsstatus wird geladen", 2)}
+                <div class="dl-stack dl-summary-loading" role="status" aria-busy="true">
+                    <span class="dl-sr">{"Auftragsstatus wird geladen"}</span>
+                    <div class="dl-skeleton" />
+                    <div class="dl-skeleton dl-fold" />
+                </div>
             }
 
             <div class="dl-toolbar">
+                <div class="dl-mobile-status">
+                    <Select label="Status" value={view.0} onchange={move |v: String| go(&v, priority, 1)}
+                        options={VIEWS.iter().map(|(key, label, count)| {
+                            let count = summary.data().map_or(0, |data| n(data, count));
+                            let title = if count > 0 { format!("{label} ({})", num(count)) } else { (*label).to_owned() };
+                            ((*key).to_owned(), title)
+                        }).collect::<Vec<_>>()} />
+                </div>
                 <div role="group" aria-label="Status" class="dl-tabs">
                     {for VIEWS.iter().map(|(key, label, count)| {
                         let count = summary.data().map_or(0, |data| n(data, count));

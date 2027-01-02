@@ -3,7 +3,7 @@
 //! a restored or taken-away session always comes back paused.
 mod bar;
 mod engine;
-mod full;
+pub(crate) mod full;
 mod js;
 mod queue;
 mod sound;
@@ -13,7 +13,7 @@ mod ui;
 use crate::api;
 use engine::Engine;
 use gloo_events::{EventListener, EventListenerOptions};
-use gloo_timers::callback::{Interval, Timeout};
+use gloo_timers::callback::Interval;
 use serde_json::{Value, json};
 use state::{Cmd, Key, Repeat, State, Status, Track, Tracker, id};
 use std::cell::{Cell, RefCell};
@@ -897,8 +897,7 @@ fn media_keys() -> Vec<(&'static str, Handler)> {
         .collect()
 }
 
-/// The player bar, and the large player while the path is `/player`. Mounted
-/// once for as long as somebody is signed in.
+/// Keep the engine mounted across routes. The full page replaces the bar on /player.
 #[component(Player)]
 pub fn player(props: &crate::PageProps) -> Html {
     let help = use_state(|| false);
@@ -982,41 +981,12 @@ pub fn player(props: &crate::PageProps) -> Html {
         });
     }
 
-    let (path, query) = props.path.split_once('?').unwrap_or((&props.path, ""));
-    let large = path == "/player";
-    // Where the large player's back button leads.
-    let origin = use_mut_ref(|| "/".to_owned());
-    if !large {
-        origin.replace(props.path.clone());
-    }
-    let place = use_state_eq(|| None::<web_sys::Element>);
-    {
-        let place = place.setter();
-        use_effect_with((large, props.path.clone()), move |(large, _)| {
-            let find = || js::document()?.get_element_by_id("now-playing");
-            place.set(if *large { find() } else { None });
-            // The page may be drawn a little after this component.
-            let search = Interval::new(50, move || {
-                if let Some(found) = find() {
-                    place.set(Some(found))
-                }
-            });
-            let end = Timeout::new(if *large { 3000 } else { 0 }, move || drop(search));
-            move || drop(end)
-        });
-    }
     let close_help = {
         let help = help.clone();
         Callback::from(move |()| help.set(false))
     };
     html! {<>
-        if large {
-            if let Some(place) = (*place).clone() {
-                {create_portal(html! {
-                    <full::Full query={query.to_owned()} back={origin.borrow().clone()} />
-                }, place)}
-            }
-        } else {
+        if crate::section(&props.path) != "/player" {
             <bar::Bar />
         }
         <ui::Notices />

@@ -483,6 +483,43 @@
   box-shadow: none !important;
 }
 
+/* Demo videos and screenshot gallery on the home page */
+.tour {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.tour-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 28px 24px;
+}
+
+.tour figure {
+  margin: 0;
+}
+
+.tour-grid + figure {
+  margin-top: 28px;
+}
+
+.tour :is(img, video) {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  border: 1px solid var(--vp-c-border);
+  border-radius: 12px;
+}
+
+.tour figcaption,
+.tour-note {
+  margin-top: 10px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--vp-c-text-2);
+}
+
 /* Quick Start Banner */
 .home-quickstart {
   margin: 40px auto 60px auto;

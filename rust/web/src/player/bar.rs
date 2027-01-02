@@ -98,6 +98,13 @@ pub fn bar() -> Html {
     let track = use_player(|s| s.current().cloned());
     let count = *use_player(|s| s.queue.len());
     let open = use_state(|| false);
+    let active = *use_player(|s| s.active() || s.status == Status::Error);
+    let expanded = use_state_eq(|| false);
+    {
+        let expanded = expanded.setter();
+        use_effect_with(active, move |_| expanded.set(false));
+    }
+    let compact = !active && !*expanded;
     let Some(track) = (*track).clone() else {
         return Html::default();
     };
@@ -106,7 +113,7 @@ pub fn bar() -> Html {
         Callback::from(move |()| open.set(to))
     };
     html! {<>
-        <aside class="player-bar" aria-label="Audioplayer">
+        <aside class={classes!("player-bar", compact.then_some("compact"))} aria-label="Audioplayer">
             <div class="player-now">
                 <a href="/player" aria-label="Player öffnen" tabindex="-1"><Cover track={track.clone()} size={128} /></a>
                 <div class="player-names">
@@ -117,6 +124,11 @@ pub fn bar() -> Html {
             </div>
             <div class="player-middle"><Transport /><SeekBar /></div>
             <div class="player-side">
+                if !active {
+                    <IconButton icon={if compact { "up" } else { "down" }}
+                        label={if compact { "Leiste ausklappen" } else { "Leiste einklappen" }}
+                        onclick={move |()| expanded.set(compact)} />
+                }
                 <Volume />
                 <IconButton icon="queue" label={format!("Warteschlange öffnen, {count} Titel")} onclick={toggle(true)} />
                 <a class="player-button player-expand" href="/player" title="Player öffnen" aria-label="Player öffnen">

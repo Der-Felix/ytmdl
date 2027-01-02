@@ -19,8 +19,7 @@ use crate::api;
 
 /* ----------------------------------------------------------- event stream */
 
-/// Emitted on every (re)connect: events sent while the stream was down are
-/// gone, so whoever shows live data has to load it again.
+/// Refresh after a disconnect. The first connection already has a page load.
 pub const CONNECTED: &str = "stream.connected";
 
 const EVENTS: [&str; 15] = [
@@ -49,6 +48,7 @@ struct Hub {
     handlers: BTreeMap<u32, Handler>,
     source: Option<(EventSource, Vec<EventListener>)>,
     retry_ms: u32,
+    connected_once: bool,
 }
 
 thread_local! {
@@ -69,8 +69,13 @@ fn connect() {
     };
     let mut listeners = vec![
         EventListener::new(&source, "open", |_| {
-            HUB.with_borrow_mut(|hub| hub.retry_ms = 3000);
-            emit(&json!({"type": CONNECTED}));
+            let reconnect = HUB.with_borrow_mut(|hub| {
+                hub.retry_ms = 3000;
+                std::mem::replace(&mut hub.connected_once, true)
+            });
+            if reconnect {
+                emit(&json!({"type": CONNECTED}));
+            }
         }),
         {
             let stream = source.clone();
@@ -123,7 +128,12 @@ impl Drop for Subscription {
     fn drop(&mut self) {
         let closed = HUB.with_borrow_mut(|hub| {
             hub.handlers.remove(&self.0);
-            hub.handlers.is_empty().then(|| hub.source.take()).flatten()
+            if hub.handlers.is_empty() {
+                hub.connected_once = false;
+                hub.source.take()
+            } else {
+                None
+            }
         });
         if let Some((source, _)) = closed {
             source.close();
@@ -163,6 +173,8 @@ pub struct Loaded {
     pub busy: bool,
     attempt: u32,
     quiet: bool,
+    fetching: bool,
+    refresh_pending: bool,
 }
 
 /// A change to the loaded envelope.
@@ -179,28 +191,37 @@ impl Reducible for Loaded {
     type Action = Act;
 
     fn reduce(self: Rc<Self>, action: Act) -> Rc<Self> {
+        // Keep the first response even when the stream is busier than the API.
+        if self.fetching && self.refresh_pending && matches!(action, Act::Reload { quiet: true }) {
+            return self;
+        }
         let mut next = (*self).clone();
         match action {
             Act::Start { same: false } => {
                 next = Self {
                     attempt: next.attempt,
+                    fetching: true,
                     ..Self::default()
                 };
             }
-            Act::Start { same: true } => {}
+            Act::Start { same: true } => next.fetching = true,
             Act::Done(Ok(body)) => {
+                next.fetching = false;
                 next.body = Some(body);
                 next.error = None;
                 next.busy = false;
             }
             Act::Done(Err(error)) => {
+                next.fetching = false;
                 // A failed background refresh keeps what is on screen.
                 if !next.quiet || next.body.is_none() {
                     next.error = Some(error);
                 }
                 next.busy = false;
             }
+            Act::Reload { quiet: true } if next.fetching => next.refresh_pending = true,
             Act::Reload { quiet } => {
+                next.refresh_pending = false;
                 next.attempt += 1;
                 next.quiet = quiet;
                 next.busy |= !quiet;
@@ -213,6 +234,10 @@ impl Reducible for Loaded {
                     patch(body);
                 }
             }
+        }
+        if !next.fetching && std::mem::take(&mut next.refresh_pending) {
+            next.attempt += 1;
+            next.quiet = true;
         }
         next.into()
     }
@@ -480,4 +505,25 @@ pub fn use_summary() -> Fetch {
 /// The summary's workers and next jobs, tolerating null lists.
 pub fn preview<'a>(summary: &'a Value, key: &str) -> &'a [Value] {
     list(&summary[key])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn event_bursts_keep_first_page_and_schedule_one_refresh() {
+        let mut state = Rc::new(Loaded::default()).reduce(Act::Start { same: false });
+        for _ in 0..50 {
+            state = state.reduce(Act::Reload { quiet: true });
+        }
+        assert_eq!(state.attempt, 0);
+        state = state.reduce(Act::Done(Ok(json!({"data": [1]}))));
+        assert_eq!(state.attempt, 1);
+        assert!(state.body.is_some());
+        state = state.reduce(Act::Start { same: true });
+        state = state.reduce(Act::Done(Err("offline".into())));
+        assert!(state.body.is_some() && state.error.is_none());
+        assert_eq!(state.attempt, 1);
+    }
 }
