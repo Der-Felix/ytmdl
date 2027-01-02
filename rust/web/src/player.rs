@@ -579,6 +579,10 @@ fn on_progress() {
             .map(|t| state::seconds(t))
             .filter(|seconds| *seconds > 0.)
             .unwrap_or(duration);
+        // A late waiting event can outlive the actual buffering period.
+        if p.state.status == Status::Buffering && engine.advancing_past(p.state.time) {
+            p.state.status = Status::Playing;
+        }
         engine.fade_if_due(duration);
         p.state.progress(time, duration);
         p.unsaved = true;
@@ -943,6 +947,19 @@ pub fn player(props: &crate::PageProps) -> Html {
             }
             let seconds = Cell::new(0u32);
             let clock = Interval::new(1000, move || {
+                // WebKit can throttle timeupdate even while audio keeps playing.
+                // Reuse the sleep timer and the same tracker, never a second counter.
+                let missed_progress = PLAYER.with(|p| {
+                    let p = p.borrow();
+                    p.state.active()
+                        && p.is_loaded()
+                        && p.engine.as_ref().is_some_and(|engine| {
+                            engine.advancing_past(p.state.time + 0.4 * p.state.sound.playback_rate)
+                        })
+                });
+                if missed_progress {
+                    on_progress();
+                }
                 seconds.set(seconds.get() + 1);
                 let now = js_sys::Date::now();
                 if read(|s| s.sleep_ends > 0. && now >= s.sleep_ends) {
